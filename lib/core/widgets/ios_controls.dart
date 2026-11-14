@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../platform/haptics.dart';
@@ -8,9 +10,7 @@ import 'quiet_surface.dart';
 
 /// `ios-toggle` — a 52×32 track with a 26px thumb that travels 20px.
 ///
-/// The prototype animates the thumb with a springy curve and briefly widens it
-/// while pressed; both are reproduced here because they are the most tactile
-/// detail in the settings screen.
+/// 滑块随拖动短暂拉伸，松手后沿同一方向平滑停靠。
 ///
 /// **开关可以拖。** 按住滑块横向拖动，滑块跟着手指走，松手时按位置与甩动速度
 /// 决定开 / 关；中途跨过中线补一次轻微触感。点击仍然是切换，两条路共用
@@ -24,7 +24,7 @@ class IosToggle extends StatefulWidget {
   });
 
   final bool value;
-  final ValueChanged<bool>? onChanged;
+  final FutureOr<void> Function(bool)? onChanged;
   final String? semanticLabel;
 
   @override
@@ -58,6 +58,7 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
 
   /// 这次拖拽是否已经跨过中线。跨过时补一次触感，一来一回只响两次。
   bool _crossed = false;
+  bool _committing = false;
 
   bool get _enabled => widget.onChanged != null;
 
@@ -84,35 +85,48 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
     _progress.animateTo(
       target,
       duration: AppDurations.springy,
-      curve: AppMotion.springyCurve,
+      curve: Curves.easeOutCubic,
     );
   }
 
   /// 提交一个目标值。
   ///
-  /// 先让滑块朝目标走，再通知父层。**父层没接住就弹回去**——权限被拒、写库失败
-  /// 时界面必须回到库里那个值，不能停在一个只是「看起来打开了」的位置。
-  void _commit(bool target) {
+  /// 父层确认新值时由 didUpdateWidget 完成停靠；未确认时回到原值。
+  Future<void> _commit(bool target) async {
+    final onChanged = widget.onChanged;
+    if (onChanged == null || _committing) return;
     final previous = widget.value;
-    _animateTo(target ? 1 : 0);
-    if (target == previous) return;
+    if (target == previous) {
+      _animateTo(previous ? 1 : 0);
+      return;
+    }
+    _committing = true;
     AppHaptics.select();
-    widget.onChanged?.call(target);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (widget.value == previous) _animateTo(previous ? 1 : 0);
-    });
+    try {
+      await onChanged(target);
+    } finally {
+      // 留一帧给父层提交确认的值。等待权限或写库期间保持当前滑块位置。
+      if (mounted) {
+        final binding = WidgetsBinding.instance;
+        binding.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _committing = false;
+          if (widget.value == previous) _animateTo(previous ? 1 : 0);
+        });
+        binding.ensureVisualUpdate();
+      }
+    }
   }
 
   void _onDragStart(DragStartDetails details) {
-    if (!_enabled) return;
+    if (!_enabled || _committing) return;
     _progress.stop();
     _crossed = _progress.value >= 0.5;
     _stretch.forward();
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
-    if (!_enabled) return;
+    if (!_enabled || _committing) return;
     final next = (_progress.value + details.delta.dx / _travel).clamp(0.0, 1.0);
     _progress.value = next;
     if ((next >= 0.5) != _crossed) {
@@ -122,7 +136,7 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
   }
 
   void _onDragEnd(DragEndDetails details) {
-    if (!_enabled) return;
+    if (!_enabled || _committing) return;
     _stretch.reverse();
     final velocity = details.primaryVelocity ?? 0;
     final target = velocity.abs() >= _flingVelocity
@@ -132,7 +146,7 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
   }
 
   void _onDragCancel() {
-    if (!_enabled) return;
+    if (!_enabled || _committing) return;
     _stretch.reverse();
     _animateTo(widget.value ? 1 : 0);
   }
@@ -161,11 +175,17 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
             child: AnimatedBuilder(
               animation: _repaint,
               builder: (context, _) {
-                // 拉伸只在拖拽时出现。位置按「轨道内剩余行程」算，于是滑块
-                // 拉长时两端仍然不会越界——拉长的是滑块，不是轨道。
-                final knobWidth = 26 + _maxStretch * _stretch.value;
+                // 先按固定行程定位中心，再限住拉伸量。手指停住时，
+                // 宽度动画也不会把中心推离原位，包括贴近端点时。
                 final t = _progress.value.clamp(0.0, 1.0);
-                final left = 3 + t * (46 - knobWidth);
+                final center = 16 + t * _travel;
+                final maxStretch = 2 * _travel * (t <= 0.5 ? t : 1 - t);
+                final stretch = (_maxStretch * _stretch.value).clamp(
+                  0.0,
+                  maxStretch,
+                );
+                final knobWidth = 26 + stretch;
+                final left = center - knobWidth / 2;
                 final trackColor = Color.lerp(
                   const Color(0x52787880),
                   tokens.accent,

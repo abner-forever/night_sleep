@@ -17,6 +17,8 @@
 
 ## 未发布（2026-10-25）
 
+修复开关拖拽时滑块偏移和松手后的反向跳动。
+
 睡眠目标改用带拖动回弹的刻度尺。
 
 天气接口不再把线上地址写进仓库：基址改为构建时注入，Android 发布按分支挂到对应 Environment（`beta` → `server-beta`，`main` → `server-prod`），从那里的 `WEATHER_API_BASE_URL` 变量取值；本地调试写在未入库的 `.env.local`（`tool/run_local.sh` 读取）。两处都没配时不发任何天气请求、首页不显示天气卡，而不是报错。接口同时从服务器 IP 的明文 HTTP 换成 HTTPS 域名，Android `network_security_config.xml` 与 iOS `Info.plist` 里的明文例外只保留本机调试地址，`APP_RELEASE_CHANNEL` 随之取消。域名连通已实测，Environment 注入、release 构建与真机安装未验证。
