@@ -43,7 +43,7 @@ import 'package:night_sleep/features/settings/presentation/insight_config_page.d
 import 'package:night_sleep/features/settings/presentation/settings_page.dart';
 import 'package:night_sleep/features/settings/presentation/sleep_import_page.dart';
 import 'package:night_sleep/features/settings/presentation/sleep_settings_page.dart';
-import 'package:night_sleep/features/settings/presentation/widgets/goal_slider.dart';
+import 'package:night_sleep/features/settings/presentation/widgets/wake_slider.dart';
 import 'package:night_sleep/features/sleep/data/demo_seed.dart';
 import 'package:night_sleep/features/sleep/data/session_repository.dart';
 import 'package:night_sleep/features/sleep/data/sleep_repository.dart';
@@ -1502,7 +1502,7 @@ void main() {
     testWidgets('睡眠目标滑块：按 0.5 小时吸附，两端不越界', (tester) async {
       await pumpRoute(tester, const SleepSettingsPage());
 
-      final slider = find.byType(GoalSlider);
+      final slider = find.byType(WakeSlider);
       expect(slider, findsOneWidget);
       final rect = tester.getRect(slider);
 
@@ -1518,7 +1518,7 @@ void main() {
         expect(minutes, inInclusiveRange(300, 720));
       }
 
-      // 两端夹住：按在轨道尽头之外（滑块只走到两端各让出的半个滑块处）
+      // 点击轨道两端时，取值夹在允许范围内。
       // 也停在 5 / 12 小时，不会越界。
       await tester.tapAt(Offset(rect.right - 1, rect.center.dy));
       await tester.pumpAndSettle();
@@ -1529,11 +1529,24 @@ void main() {
       expect((await database.getSettings()).sleepGoalMinutes, 300);
     });
 
+    testWidgets('睡眠目标刻度尺：横向拖动到末端并保存', (tester) async {
+      await pumpRoute(tester, const SleepSettingsPage());
+
+      final rect = tester.getRect(find.byType(WakeSlider));
+      final gesture = await tester.startGesture(rect.center);
+      await gesture.moveTo(Offset(rect.right - 1, rect.center.dy));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect((await database.getSettings()).sleepGoalMinutes, 720);
+    });
+
     testWidgets('睡眠目标滑块：读屏的增大 / 减小一步就是 0.5 小时', (tester) async {
       await pumpRoute(tester, const SleepSettingsPage());
 
       final handle = tester.ensureSemantics();
-      final node = tester.getSemantics(find.byType(GoalSlider));
+      final node = tester.getSemantics(find.byType(WakeSlider));
       // `tap` / `scrollLeft` / `scrollRight` 是 `GestureDetector` 自己并上来的动作，
       // 一并写进期望里：这一条要钉的是**滑块语义与步长**，不是「没有别的动作」。
       expect(

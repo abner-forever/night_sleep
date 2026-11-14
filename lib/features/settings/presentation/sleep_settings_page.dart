@@ -24,7 +24,7 @@ import '../../sleep/data/night_recorder.dart';
 import '../../sleep/data/sleep_repository.dart';
 import '../data/app_cache.dart';
 import 'settings_page.dart';
-import 'widgets/goal_slider.dart';
+import 'widgets/wake_slider.dart';
 import 'widgets/settings_footnote.dart';
 
 /// 麦克风权限最近一次被拒的观测。
@@ -296,8 +296,8 @@ class SleepSettingsPage extends ConsumerWidget {
                 goalFeedback(goalHours),
                 style: TextStyle(fontSize: 12, color: tokens.textMuted),
               ),
-              const SizedBox(height: 28),
-              GoalSlider(
+              const SizedBox(height: 12),
+              WakeSlider(
                 value: goalHours,
                 format: formatGoal,
                 onChanged: (hours) => _update(

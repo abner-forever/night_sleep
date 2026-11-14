@@ -17,6 +17,8 @@
 
 ## 未发布（2026-10-25）
 
+睡眠目标改用带拖动回弹的刻度尺。
+
 天气接口不再把线上地址写进仓库：基址改为构建时注入，Android 发布按分支挂到对应 Environment（`beta` → `server-beta`，`main` → `server-prod`），从那里的 `WEATHER_API_BASE_URL` 变量取值；本地调试写在未入库的 `.env.local`（`tool/run_local.sh` 读取）。两处都没配时不发任何天气请求、首页不显示天气卡，而不是报错。接口同时从服务器 IP 的明文 HTTP 换成 HTTPS 域名，Android `network_security_config.xml` 与 iOS `Info.plist` 里的明文例外只保留本机调试地址，`APP_RELEASE_CHANNEL` 随之取消。域名连通已实测，Environment 注入、release 构建与真机安装未验证。
 
 本地 `npm run start` 不再因为没设 `NODE_ENV` 就跳过 `.env`：是否读环境文件改按「是否跑在 Cloudflare Worker」判断，`server/.env` 里填好的天气配置不会再被判为空；缺配置的报错只列出缺哪个变量，不再把私钥等值回显到响应体与日志。
