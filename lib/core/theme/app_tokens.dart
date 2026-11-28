@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Figma Make Version 19 的颜色与材质令牌。
 @immutable

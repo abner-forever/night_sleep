@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 会话页的夜景氛围。id 与中文标签逐字取自原型的 `SLEEP_SCENES`。
 enum NightScene {
