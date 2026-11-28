@@ -7,6 +7,7 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var compassChannel: FlutterEventChannel?
   private var exportStorageChannel: FlutterMethodChannel?
+  private var iosGlassChannel: FlutterMethodChannel?
   private let compassHandler = CompassStreamHandler()
   private let exportStorageHandler = ExportStorageHandler()
   override func application(
@@ -26,6 +27,9 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightSleepIosGlass") {
+      iosGlassChannel = IosGlassControls.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightSleepCompass") {
       let channel = FlutterEventChannel(name: "night_sleep/compass", binaryMessenger: registrar.messenger())
       channel.setStreamHandler(compassHandler)

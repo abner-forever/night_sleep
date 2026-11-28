@@ -1,26 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/confirm_dialog.dart';
+import 'package:night_sleep/core/widgets/ios_glass_view.dart';
 
-/// 确认弹窗的护栏。
-///
-/// v3.6 之前这里钉的是「自绘 iOS 风格盒子」的特征——`Material` 祖先、两条
-/// `ColoredBox` 发丝线、`AppRadii.sheet` 圆角卡片。**那些断言随实现一起作废了**：
-/// 现在弹窗是 iOS **系统组件** [CupertinoAlertDialog]，布局、分隔线、底色、圆角
-/// 全在 SDK 里，断言它们等于在测 Flutter 自己。
-///
-/// 留在这里的是「换组件时最容易被顺手改坏、而调用方看不见」的四件事：
-///
-///  * **用的确实是系统组件。**这是主回归锚：退回任何自绘实现，第一条就红。
-///  * **返回值语义不变。**三处调用方都写 `if (confirmed != true) return;`：取消与
-///    点蒙层必须返回 `false`、不能是 `null`，否则「取消」会变成「照删不误」。
-///  * **按钮左右次序不变**：取消在左、确认在右，避免肌肉记忆错位。
-///  * **动作配色仍接令牌。**系统组件默认给 destructive 写死 `systemRed`，我们靠
-///    `CupertinoDialogAction.textStyle` 盖回 `tokens.danger` / `tokens.accent`
-///    ——这个覆盖一旦被人删掉，界面上不会有任何报错，只有颜色悄悄变成系统红。
 void main() {
   const message = '这一晚的睡眠记录、睡眠阶段与声音事件都会被永久删除，此操作无法撤销。';
 
@@ -29,11 +15,14 @@ void main() {
     WidgetTester tester, {
     required ValueChanged<bool> onResult,
     bool destructive = true,
+    bool useIosGlass = false,
     ThemeData? theme,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? AppTheme.light(),
+        builder: (context, child) =>
+            IosGlassScope(enabled: useIosGlass, child: child!),
         home: Scaffold(
           body: Center(
             child: Builder(
@@ -61,12 +50,14 @@ void main() {
     WidgetTester tester, {
     required ValueChanged<bool> onResult,
     bool destructive = true,
+    bool useIosGlass = false,
     ThemeData? theme,
   }) async {
     await pumpHost(
       tester,
       onResult: onResult,
       destructive: destructive,
+      useIosGlass: useIosGlass,
       theme: theme,
     );
     await tester.tap(find.text('触发'));
@@ -77,13 +68,13 @@ void main() {
   Color? actionColor(WidgetTester tester, String label) =>
       DefaultTextStyle.of(tester.element(find.text(label))).style.color;
 
-  testWidgets('用的是 iOS 系统组件，四条文案原样渲染', (tester) async {
+  testWidgets('Flutter 备用弹窗显示完整文案', (tester) async {
     await openDialog(tester, onResult: (_) {});
 
     expect(
       find.byType(CupertinoAlertDialog),
       findsOneWidget,
-      reason: '确认弹窗必须是 CupertinoAlertDialog。退回自绘实现会让这条变红',
+      reason: '备用弹窗应使用 CupertinoAlertDialog',
     );
 
     expect(find.text('删除这条记录？'), findsOneWidget, reason: '标题');
@@ -152,6 +143,45 @@ void main() {
       AppTokens.light.accent,
       reason: '非破坏性操作的确认按钮应取 tokens.accent',
     );
+  });
+
+  testWidgets('原生弹窗收到主题和按钮参数，透传确认与取消结果', (tester) async {
+    const channel = MethodChannel('night_sleep/ios_glass');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final results = <bool>[];
+    for (final confirmed in [true, false]) {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'confirm');
+        expect(call.arguments, {
+          'title': '删除这条记录？',
+          'message': message,
+          'confirmLabel': '删除',
+          'cancelLabel': '取消',
+          'destructive': true,
+          'dark': true,
+          'tint': AppTokens.dark.accent.toARGB32(),
+        });
+        return confirmed;
+      });
+      await openDialog(
+        tester,
+        onResult: results.add,
+        useIosGlass: true,
+        theme: AppTheme.dark(),
+      );
+      expect(find.byType(CupertinoAlertDialog), findsNothing);
+    }
+    expect(results, [true, false]);
+  });
+
+  testWidgets('原生宿主未能呈现时使用 Flutter 备用弹窗', (tester) async {
+    const channel = MethodChannel('night_sleep/ios_glass');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => null,
+    );
+    await openDialog(tester, onResult: (_) {}, useIosGlass: true);
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
   });
 
   testWidgets('深色主题下弹窗亮度跟随应用，而不是系统', (tester) async {

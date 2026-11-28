@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/ios_glass_view.dart';
+import '../../../core/widgets/subpage.dart';
 
 final privacyPolicyUrl =
     Uri.parse('https://abner-forever.github.io/night_sleep/#/privacy');
@@ -162,14 +164,16 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
         centerTitle: true,
         title: const Text('隐私协议',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-        leading: IconButton(
-          tooltip: '返回',
-          color: Theme.of(context).brightness == Brightness.dark
-              ? tokens.textPrimary
-              : Colors.black,
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => context.pop(),
-        ),
+        leading: IosGlassScope.of(context)
+            ? Center(child: SubpageBackButton(onTap: () => context.pop()))
+            : IconButton(
+                tooltip: '返回',
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? tokens.textPrimary
+                    : Colors.black,
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                onPressed: () => context.pop(),
+              ),
       ),
       body: SafeArea(
         top: false,

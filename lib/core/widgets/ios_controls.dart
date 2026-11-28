@@ -6,6 +6,7 @@ import '../platform/haptics.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'glass_surface.dart';
+import 'ios_glass_view.dart';
 import 'quiet_surface.dart';
 
 /// `ios-toggle` — a 52×32 track with a 26px thumb that travels 20px.
@@ -155,6 +156,27 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final enabled = _enabled;
+
+    if (IosGlassScope.of(context)) {
+      return SizedBox(
+        width: 68,
+        height: 44,
+        child: IosGlassView(
+          control: IosGlassControl.toggle,
+          properties: {
+            'value': widget.value,
+            'enabled': enabled,
+            'label': widget.semanticLabel,
+            'tint': tokens.accent.toARGB32(),
+          },
+          onAction: (value) {
+            if (value is bool && value != widget.value) {
+              widget.onChanged?.call(value);
+            }
+          },
+        ),
+      );
+    }
 
     return Semantics(
       label: widget.semanticLabel,

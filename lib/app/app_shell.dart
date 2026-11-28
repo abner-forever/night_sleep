@@ -9,6 +9,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/widgets/app_icons.dart';
 import '../core/widgets/app_logo.dart';
 import '../core/widgets/app_sheet.dart' show openSheetCount;
+import '../core/widgets/ios_glass_view.dart';
 import '../core/widgets/top_fade.dart';
 
 /// The four primary destinations. Order matches the prototype's `NAV`.
@@ -41,8 +42,12 @@ double tabBarFloat(BuildContext context) {
   return math.max(safeBottom, 10);
 }
 
-double tabBarReserve(BuildContext context) =>
-    4 + _tabBarHeight(context) + tabBarFloat(context) + 16;
+double tabBarReserve(BuildContext context) => IosGlassScope.of(context)
+    ? _nativeTabBarHeight(context) + 16
+    : 4 + _tabBarHeight(context) + tabBarFloat(context) + 16;
+
+double _nativeTabBarHeight(BuildContext context) =>
+    64 + MediaQuery.paddingOf(context).bottom;
 
 List<double> _tabBarSaturationMatrix(double saturation) {
   const lumR = 0.2126;
@@ -117,12 +122,14 @@ class AppShell extends StatefulWidget {
     required this.onSelect,
     required this.child,
     this.onOpenNoise,
+    this.showBottomNavigation = true,
   });
 
   final AppTab current;
   final ValueChanged<AppTab> onSelect;
   final Widget child;
   final VoidCallback? onOpenNoise;
+  final bool showBottomNavigation;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -144,7 +151,12 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= kWideLayoutBreakpoint;
+        final useIosGlass = IosGlassScope.of(context);
+        // 系统底栏与页面滚动留白按同一个窗口宽度判断，横屏安全区只影响内容宽度。
+        final width = useIosGlass
+            ? MediaQuery.sizeOf(context).width
+            : constraints.maxWidth;
+        final isWide = width >= kWideLayoutBreakpoint;
         final softHomeTopFade = widget.current == AppTab.home &&
             Theme.of(context).brightness == Brightness.light;
         return Row(
@@ -176,7 +188,7 @@ class _AppShellState extends State<AppShell> {
                         blurSigma: softHomeTopFade ? 8 : 14,
                       ),
                     ),
-                  if (!isWide)
+                  if (!isWide && (!useIosGlass || widget.showBottomNavigation))
                     Positioned(
                       left: 0,
                       right: 0,
@@ -189,7 +201,7 @@ class _AppShellState extends State<AppShell> {
                           maintainAnimation: true,
                           child: child!,
                         ),
-                        child: _TabBar(
+                        child: _BottomNavigation(
                           current: widget.current,
                           onSelect: widget.onSelect,
                         ),
@@ -201,6 +213,39 @@ class _AppShellState extends State<AppShell> {
           ],
         );
       },
+    );
+  }
+}
+
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({required this.current, required this.onSelect});
+
+  final AppTab current;
+  final ValueChanged<AppTab> onSelect;
+
+  static final _labels = [for (final tab in AppTab.values) tab.label];
+
+  @override
+  Widget build(BuildContext context) {
+    if (!IosGlassScope.of(context)) {
+      return _TabBar(current: current, onSelect: onSelect);
+    }
+    return SizedBox(
+      key: const ValueKey('app-bottom-navigation'),
+      height: _nativeTabBarHeight(context),
+      child: IosGlassView(
+        control: IosGlassControl.tabs,
+        properties: {
+          'selected': current.index,
+          'labels': _labels,
+          'tint': AppTokens.of(context).accent.toARGB32(),
+        },
+        onAction: (index) {
+          if (index is int && index >= 0 && index < AppTab.values.length) {
+            onSelect(AppTab.values[index]);
+          }
+        },
+      ),
     );
   }
 }

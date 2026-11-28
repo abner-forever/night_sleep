@@ -7,7 +7,9 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_basics.dart';
 import '../../../../core/widgets/app_icons.dart';
 import '../../../../core/widgets/app_sheet.dart';
+import '../../../../core/widgets/ios_glass_view.dart';
 import '../../../../core/widgets/quiet_surface.dart';
+import '../../../../core/widgets/subpage.dart';
 import '../../data/noise_asset.dart';
 import '../../data/noise_player.dart';
 import '../widgets/noise_controls.dart';
@@ -336,28 +338,34 @@ class _NoiseHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Row(
         children: [
-          Semantics(
-            button: true,
-            label: '关闭助眠音效',
-            child: Pressable(
-              haptic: false,
+          if (IosGlassScope.of(context))
+            SubpageBackButton(
+              semanticLabel: '关闭助眠音效',
               onTap: onClose,
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
-                  child: Transform.rotate(
-                    angle: 3.1415926535897932,
-                    child: AppIcons.chevronRight(
-                      size: 21,
-                      color: tokens.textPrimary,
-                      strokeWidth: 1.9,
+            )
+          else
+            Semantics(
+              button: true,
+              label: '关闭助眠音效',
+              child: Pressable(
+                haptic: false,
+                onTap: onClose,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: Transform.rotate(
+                      angle: 3.1415926535897932,
+                      child: AppIcons.chevronRight(
+                        size: 21,
+                        color: tokens.textPrimary,
+                        strokeWidth: 1.9,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           Expanded(
             child: Column(
               children: [

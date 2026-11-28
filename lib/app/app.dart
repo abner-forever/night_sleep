@@ -11,6 +11,7 @@ import '../core/telemetry/event_log.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/widgets/atmosphere.dart';
+import '../core/widgets/ios_glass_view.dart';
 import '../features/compass/presentation/compass_manual_page.dart';
 import '../features/compass/presentation/compass_page.dart';
 import '../features/home/presentation/home_page.dart';
@@ -56,6 +57,10 @@ final themeModeProvider = Provider<ThemeMode>((ref) {
     'dark' => ThemeMode.dark,
     _ => ThemeMode.system,
   };
+});
+
+final iosGlassSupportProvider = FutureProvider<bool>((ref) {
+  return loadIosGlassSupport();
 });
 
 /// Sub-pages are declared as children of `/`, so pushing them covers the shell
@@ -188,6 +193,7 @@ class NightSleepApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final useIosGlass = ref.watch(iosGlassSupportProvider).valueOrNull ?? false;
 
     return MaterialApp.router(
       title: '夜深',
@@ -198,7 +204,10 @@ class NightSleepApp extends ConsumerWidget {
       routerConfig: _router,
       // 系统栏（状态栏 / 导航栏）的样式。**必须挂在 `builder` 上**：这里在主题
       // 之内、路由之上下，`Theme.of(context)` 拿到的才是应用当前生效的明暗。
-      builder: appSystemUiOverlayRegion,
+      builder: (context, child) => IosGlassScope(
+        enabled: useIosGlass,
+        child: appSystemUiOverlayRegion(context, child),
+      ),
     );
   }
 }
@@ -355,6 +364,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
                 current: tab,
                 onSelect: _selectTab,
                 onOpenNoise: _openNoiseSheet,
+                showBottomNavigation: !splashVisible && !showOnboarding,
                 child: _TabContent(
                   tab: tab,
                   ringHasPlayed: _ringHasPlayed,

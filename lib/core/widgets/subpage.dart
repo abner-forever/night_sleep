@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../theme/app_tokens.dart';
 import 'atmosphere.dart';
 import 'app_basics.dart';
+import 'ios_glass_view.dart';
 
 /// 返回箭头本身的尺寸（原型里 `polyline points="8,1 1,7.5 8,14"`）。
 const double _chevronWidth = 9;
@@ -25,6 +26,16 @@ class SubpageBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (IosGlassScope.of(context)) {
+      return SizedBox.square(
+        dimension: kSubpageNavigationHeight,
+        child: IosGlassView(
+          control: IosGlassControl.back,
+          properties: {'label': semanticLabel},
+          onAction: (_) => onTap(),
+        ),
+      );
+    }
     final tokens = AppTokens.of(context);
     return Pressable(
       semanticLabel: semanticLabel,
@@ -234,10 +245,10 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   Widget _headerRow(BuildContext context) {
-    // **返回箭头与正文左边缘齐平**（和隐私协议页那个 AppBar 返回键同一个位置），
-    // 所以触控区整体向左探出留白：44×44 的点击范围不变，只是不再从留白处起算。
-    // 标题仍按两侧各让出一个按钮宽居中。
-    final backLeft = sideInset - (kSubpageNavigationHeight - _chevronWidth) / 2;
+    // 系统玻璃按钮按外缘对齐。原有返回键按箭头对齐，因此点击区向左探出。
+    final backLeft = IosGlassScope.of(context)
+        ? sideInset - 4
+        : sideInset - (kSubpageNavigationHeight - _chevronWidth) / 2;
 
     return Stack(
       children: [
