@@ -19,13 +19,16 @@ export default function ThemeToggle({ className = '' }) {
 
   const onKeyDown = (e) => {
     const index = OPTIONS.findIndex((o) => o.value === mode)
+    let nextIndex
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault()
-      setMode(OPTIONS[(index + 1) % OPTIONS.length].value)
+      nextIndex = (index + 1) % OPTIONS.length
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault()
-      setMode(OPTIONS[(index - 1 + OPTIONS.length) % OPTIONS.length].value)
-    }
+      nextIndex = (index - 1 + OPTIONS.length) % OPTIONS.length
+    } else return
+    setMode(OPTIONS[nextIndex].value)
+    e.currentTarget.querySelectorAll('[role="radio"]')[nextIndex].focus()
   }
 
   return (

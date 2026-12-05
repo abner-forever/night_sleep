@@ -27,7 +27,6 @@ export default function PrivacyPolicy() {
     <div className={`privacy-policy${embedded ? ' privacy-policy--embedded' : ''}`} data-theme={embedded ? theme : undefined} lang="zh-CN">
       <article className="privacy-policy__document" aria-labelledby="privacy-title">
         <header className="privacy-policy__header">
-          <p className="privacy-policy__eyebrow">夜深 · 数据与隐私</p>
           <h1 id="privacy-title">隐私协议</h1>
           <p className="privacy-policy__date">更新日期：2026 年 12 月 5 日<br />生效日期：2026 年 12 月 5 日</p>
           <p>「夜深」是一款本地优先的睡眠记录应用，由个人开发者（项目账号：abner-forever，以下简称“我们”）开发与维护。本协议适用于夜深 App 及其官方网站，说明我们如何处理信息，以及你如何管理自己的数据。</p>
@@ -41,7 +40,7 @@ export default function PrivacyPolicy() {
             <li>夜间录音与联网洞察均为可选功能。<strong>睡眠健康信息和可能包含人声的录音涉及敏感个人信息，请谨慎启用及分享。</strong></li>
             <li>只有你主动生成联网洞察时，所选服务商才会收到该晚的结构化睡眠字段；录音文件和自由文本备注不发送。</li>
             <li>首页天气信息需要联网。在手机和平板上授权天气定位后，App 会发送保留两位小数的经纬度，用于查询所在城市的天气。天气请求不会携带睡眠记录或录音。</li>
-            <li>检查版本、下载更新和打开官网页面会访问 GitHub 服务，对方会接收正常网络连接所需的信息。</li>
+            <li>打开官网时，相应托管方会接收正常网络连接信息。查询公开版本或下载安装包时会访问 GitHub 服务。</li>
           </ul>
         </aside>
 
@@ -65,7 +64,7 @@ export default function PrivacyPolicy() {
           <p><strong>联网洞察会使上述健康相关信息离开设备。服务商可能在境外处理数据，其处理地域、留存及使用规则以该服务商当时适用的政策和你的账户约定为准。若你不希望数据发送至第三方，请不要使用该功能；本地记录与统计仍可使用。</strong>我们不提供医疗诊断，自动分析结果仅供日常记录参考。</p>
           <h3>6. 应用更新与网页访问</h3>
           <p>Android 设置页面展示版本信息时会检查一次公开版本，你也可以点击版本号主动检查。检查与下载通过 GitHub API、GitHub Releases 及其下载服务完成；App 在本机比较版本、校验安装包并交给系统安装。不会向 GitHub 发送睡眠记录、录音或 API Key，也不会未经你操作自动安装更新。</p>
-          <p>在 App 中查看本协议会通过系统 WebView 加载官网。访问官网、查询版本、下载文件或打开第三方链接时，网络服务提供方会接收 IP 地址、请求时间、请求地址、浏览器或客户端类型等连接信息，并可能按照其政策保留访问日志。官网由 GitHub Pages 托管。</p>
+          <p>在 App 中查看本协议会通过系统 WebView 加载官网。访问官网、查询版本、下载文件或打开第三方链接时，网络服务提供方会接收 IP 地址、请求时间、请求地址、浏览器或客户端类型等连接信息，并可能按照其政策保留访问日志。正式 API 域名下的官网由项目服务器提供，GitHub Pages 地址由 GitHub 托管。</p>
           <h3>7. 你主动联系我们</h3>
           <p>当你通过邮箱或 GitHub 反馈问题时，我们会收到你主动发送的邮箱地址、账号、反馈内容和附件，仅用于答复、排查问题和处理隐私请求。请勿发送 API Key、完整录音或不必要的健康记录；如确需提供示例，请先去除个人信息。</p>
         </section>
@@ -90,7 +89,7 @@ export default function PrivacyPolicy() {
             <li><strong>DeepSeek：</strong>你选择时用于模型列表、连通性测试、余额查询及联网洞察。接口域名：api.deepseek.com。<a href="https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html" rel="noreferrer">查看 DeepSeek 隐私政策</a>。</li>
             <li><strong>OpenAI：</strong>你选择时用于模型列表、连通性测试及联网洞察。接口域名：api.openai.com。<a href="https://openai.com/policies/privacy-policy/" rel="noreferrer">查看 OpenAI 隐私政策</a>。</li>
             <li><strong>Anthropic：</strong>当前版本仅支持使用你的认证信息获取模型列表，未接通其洞察生成与余额接口。接口域名：api.anthropic.com。<a href="https://www.anthropic.com/legal/privacy" rel="noreferrer">查看 Anthropic 隐私政策</a>。</li>
-            <li><strong>GitHub：</strong>提供官网托管、公开版本查询、安装包下载及你主动使用的问题反馈。<a href="https://docs.github.com/zh/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">查看 GitHub 隐私声明</a>。</li>
+            <li><strong>GitHub：</strong>提供 GitHub Pages 镜像托管、公开版本查询、安装包下载及你主动使用的问题反馈。<a href="https://docs.github.com/zh/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">查看 GitHub 隐私声明</a>。</li>
             <li><strong>夜深天气服务：</strong>接收请求 IP，以及天气查询所用的城市名称或保留两位小数的经纬度，返回当地天气。该服务由本项目维护，不接收睡眠记录、录音或 API Key。</li>
             <li><strong>和风天气（QWeather）：</strong>接收由夜深天气服务转发的城市级位置或坐标及请求时间，用于返回天气实况和预报。接口域名：qweather.com。天气服务不会把你的昼夜记录发送给和风天气。</li>
             <li><strong>IP 城市定位：</strong>在支持按 IP 查城市的环境中，未指定位置时，天气服务可使用 Cloudflare 提供的大致位置，或向 IP 定位服务（默认 ipwho.is）发送请求 IP 查询城市。在手机和平板上，未取得位置时不会按请求 IP 猜测城市。</li>

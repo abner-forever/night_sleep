@@ -8,7 +8,8 @@
    语义令牌 — 亮色（默认）
    -------------------------------------------------------------------------- */
 
-:root {
+:root,
+[data-theme='light'] {
   color-scheme: light;
 
   /* 表面 —— 沿用应用的燕麦底色与暖白卡片 */
@@ -128,7 +129,7 @@
   /* 布局 */
   --container: 1280px;
   --container-narrow: 820px;
-  --nav-height: 88px;
+  --nav-height: 72px;
 }
 
 /* --------------------------------------------------------------------------
@@ -313,10 +314,31 @@ p {
   text-wrap: pretty;
 }
 
+/* 触屏只改变控件本身的透明度，避免浏览器额外绘制矩形点按层。 */
+:where(a[href], button, summary) {
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 4px;
+}
+
+:where(button, summary, nav a, .btn, .logo, .dl-action) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:where(a[href], button:enabled, summary):active,
+[data-touch-pressed] {
+  opacity: .82;
+}
+
+/* 焦点沿用元素自身的轮廓，胶囊和圆形按钮聚焦时保持原形。 */
 :focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline: 2px solid;
+  outline-color: var(--focus-color, var(--ring));
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
 }
 
 ::selection {
@@ -392,28 +414,18 @@ p {
 }
 
 .section {
-  padding-block: var(--space-20);
+  padding-block: clamp(48px, 6vw, 88px);
   position: relative;
 }
 
 .section--lg {
-  padding-block: var(--space-24);
+  padding-block: clamp(56px, 7vw, 104px);
 }
 
 /* 半透明色带，光斑会隐约透出来 */
 .section--alt {
   background: var(--bg-tint);
   border-block: 1px solid var(--border);
-}
-
-@media (min-width: 768px) {
-  .section {
-    padding-block: var(--space-24);
-  }
-
-  .section--lg {
-    padding-block: var(--space-32);
-  }
 }
 
 @media (max-width: 640px) {
@@ -426,27 +438,9 @@ p {
    区块标题
    -------------------------------------------------------------------------- */
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-5);
-  padding: 7px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--accent-hover);
-}
-
-[data-theme='dark'] .eyebrow {
-  color: var(--accent);
-}
-
 .section-head {
   max-width: 700px;
-  margin-bottom: var(--space-16);
+  margin-bottom: clamp(24px, 3.5vw, 48px);
 }
 
 .section-head--center {
@@ -512,12 +506,6 @@ p {
   box-shadow: var(--shadow-brand);
 }
 
-.btn--primary:hover {
-  background: var(--action-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-brand-hover);
-}
-
 /* 深色实心按钮（参考文件的 btn-primary） */
 .btn--dark {
   background: var(--text);
@@ -525,21 +513,10 @@ p {
   box-shadow: var(--shadow-sm);
 }
 
-.btn--dark:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
 .btn--outline {
   background: transparent;
   color: var(--text);
   border-color: var(--border-strong);
-}
-
-.btn--outline:hover {
-  background: var(--surface-hover);
-  border-color: var(--text-4);
-  transform: translateY(-2px);
 }
 
 .btn--secondary {
@@ -549,18 +526,37 @@ p {
   box-shadow: var(--shadow-xs);
 }
 
-.btn--secondary:hover {
-  background: var(--surface-hover);
-  transform: translateY(-2px);
-}
-
 .btn--ghost {
   color: var(--text-2);
 }
 
-.btn--ghost:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+@media (hover: hover) {
+  .btn--primary:hover {
+    background: var(--action-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-brand-hover);
+  }
+
+  .btn--dark:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .btn--outline:hover {
+    background: var(--surface-hover);
+    border-color: var(--text-4);
+    transform: translateY(-2px);
+  }
+
+  .btn--secondary:hover {
+    background: var(--surface-hover);
+    transform: translateY(-2px);
+  }
+
+  .btn--ghost:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
 }
 
 .btn--lg {
@@ -570,7 +566,7 @@ p {
 }
 
 .btn--sm {
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: var(--space-5);
   font-size: 0.875rem;
 }
@@ -592,7 +588,8 @@ p {
   transition-delay: var(--reveal-delay, 0ms);
 }
 
-.reveal.is-visible {
+.reveal.is-visible,
+.reveal:focus-within {
   opacity: 1;
   transform: none;
 }
@@ -608,7 +605,7 @@ p {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }

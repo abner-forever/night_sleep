@@ -37,26 +37,6 @@
       })()
     </script>
 
-    <!--
-      字体走 fonts.loli.net —— Google Fonts 的国内可用镜像。
-      直接用 fonts.googleapis.com 在中国大陆无法访问（会一直挂到超时），
-      而这个镜像可正常解析，因此中文用户也能拿到 Inter。
-      仍然保持非阻塞加载：即使镜像也挂了，页面会立刻回退到系统字体，不会白屏。
-    -->
-    <link rel="preconnect" href="https://fonts.loli.net" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.loli.net/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.loli.net/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      />
-    </noscript>
   </head>
   <body>
     <div id="root"></div>

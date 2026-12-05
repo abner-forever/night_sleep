@@ -11,7 +11,7 @@ const SCREEN_NAMES = {
   sounds: '助眠音效目录',
 }
 
-export default function PhoneScreen({ screen = 'home', device = 'phone' }) {
+export default function PhoneScreen({ screen = 'home', device = 'phone', loading = 'lazy' }) {
   const { resolved } = useTheme()
   const prefix = device === 'tablet' ? 'ipad-' : ''
   const suffix = resolved === 'dark' ? '-dark' : ''
@@ -19,10 +19,10 @@ export default function PhoneScreen({ screen = 'home', device = 'phone' }) {
     <img
       className="actual-screen"
       src={`${import.meta.env.BASE_URL}screenshots/${prefix}${screen}${suffix}.webp`}
-      alt={`夜深 · ${SCREEN_NAMES[screen]} · ${device === 'tablet' ? 'iPad' : 'iPhone'} ${resolved === 'dark' ? '深色' : '浅色'}主题下的模拟器截图，含演示数据`}
+      alt={`${device === 'tablet' ? 'iPad' : 'iPhone'} 上的${SCREEN_NAMES[screen]}界面`}
       width={device === 'tablet' ? 1000 : 720}
       height={device === 'tablet' ? 1451 : 1565}
-      loading={screen === 'home' ? 'eager' : 'lazy'}
+      loading={loading}
       decoding="async"
     />
   )

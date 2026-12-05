@@ -51,8 +51,10 @@
     background-color var(--duration) var(--ease-out);
 }
 
-.faq-item__trigger:hover .faq-item__icon {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .faq-item__trigger:hover .faq-item__icon {
+    background: var(--surface-hover);
+  }
 }
 
 .faq-item.is-open .faq-item__icon {
@@ -82,4 +84,18 @@
   font-size: 0.9375rem;
   line-height: 1.8;
   color: var(--text-2);
+}
+
+#faq {
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+@media (min-width: 760px) {
+  .faq__layout {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    align-items: start;
+    gap: var(--space-16);
+  }
 }

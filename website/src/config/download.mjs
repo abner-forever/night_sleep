@@ -68,11 +68,9 @@ export function createDownloadClient({ fetcher = globalThis.fetch, storage, now 
   function cached(channel, maxAge) {
     const entry = memory?.[channel]
     const age = now() - entry?.time
-    return {
-      valid: age >= 0 && age < maxAge && Array.isArray(entry?.releases),
-      download: age >= 0 && age < maxAge ? selectLatestDownload(entry?.releases, channel) : null,
-      releases: Array.isArray(entry?.releases) ? entry.releases : [],
-    }
+    const valid = age >= 0 && age < maxAge && Array.isArray(entry?.releases)
+    const releases = valid ? entry.releases : []
+    return { valid, releases, download: selectLatestDownload(releases, channel) }
   }
 
   async function requestChannel(channel) {

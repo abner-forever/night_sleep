@@ -7,12 +7,10 @@ export default function HowItWorks() {
   const steps = tList('how.steps')
 
   return (
-    <section className="section" id="how">
-      <div className="container">
-        <Reveal className="section-head section-head--center">
-          <span className="eyebrow">{t('how.eyebrow')}</span>
+    <section className="how" id="how">
+      <div className="container how__layout">
+        <Reveal>
           <h2 className="section-title">{t('how.title')}</h2>
-          <p className="section-subtitle">{t('how.subtitle')}</p>
         </Reveal>
 
         <ol className="how__steps">
@@ -23,7 +21,7 @@ export default function HowItWorks() {
               delay={i * 90}
               className="how-step"
             >
-              <span className="how-step__num">
+              <span className="how-step__num" aria-hidden="true">
                 {String(i + 1).padStart(2, '0')}
               </span>
               <h3 className="how-step__title">{step.title}</h3>

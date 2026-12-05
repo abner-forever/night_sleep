@@ -6,19 +6,10 @@
   margin: 0;
 }
 
-.qr__box {
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  /* 固定白底：反色二维码在部分扫码器上识别率会下降 */
-  background: #ffffff;
-}
-
-.qr__box svg {
-  width: var(--qr-size);
-  height: var(--qr-size);
+.qr > svg {
+  display: block;
+  background: #fff;
+  border-radius: var(--radius-sm);
 }
 
 .qr__label {

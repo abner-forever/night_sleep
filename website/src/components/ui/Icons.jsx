@@ -61,6 +61,12 @@ export const Play = (p) => (
   </Svg>
 )
 
+export const Pause = (p) => (
+  <Svg {...p}>
+    <path d="M9 5v14m6-14v14" strokeWidth="3" />
+  </Svg>
+)
+
 export const Star = ({ size = 16, ...p }) => (
   <svg
     width={size}
@@ -137,7 +143,11 @@ export const Mic = (p) => (
 
 export const AudioLines = (p) => (
   <Svg {...p}>
-    <path d="M3.8 11v2m4.1-4.9v7.8M12 4.7v14.6m4.1-10.6v6.6m4.1-4.3v2" />
+    <path d="M3.8 11v2" />
+    <path d="M7.9 8.1v7.8" />
+    <path d="M12 4.7v14.6" />
+    <path d="M16.1 8.7v6.6" />
+    <path d="M20.2 11v2" />
   </Svg>
 )
 
@@ -212,6 +222,24 @@ export const Trash = (p) => (
 )
 
 /* --- 品牌（第三方应用商店） --- */
+
+export const DownloadIcon = (p) => (
+  <Svg {...p}><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></Svg>
+)
+
+export const QrIcon = (p) => (
+  <Svg {...p}>
+    <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3m-6 0v3h3m3-9v2" />
+  </Svg>
+)
+
+export const AndroidLogo = (p) => (
+  <Svg {...p}>
+    <path d="m6.4 7.5-2-3.2m13.2 3.2 2-3.2" />
+    <path d="M1 18a11 11 0 0 1 22 0z" fill="currentColor" stroke="none" />
+    <path d="M7 13h.1m9.8 0h.1" stroke="var(--android-eye, white)" strokeWidth="1.8" />
+  </Svg>
+)
 
 export const AppleLogo = ({ size = 20, ...p }) => (
   <svg

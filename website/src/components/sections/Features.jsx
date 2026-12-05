@@ -1,8 +1,8 @@
 import { useI18n } from '../../i18n/index.jsx'
 import Reveal from '../ui/Reveal.jsx'
+import NoiseSample from './NoiseSample.jsx'
 import {
   Alarm,
-  AudioLines,
   Mic,
   Sun,
   Chart,
@@ -10,43 +10,36 @@ import {
 } from '../ui/Icons.jsx'
 import './Features.css'
 
-// 与 locale 中 features.items 的顺序一一对应
-const ICONS = [Waves, AudioLines, Mic, Sun, Chart, Alarm]
-
-// 每个功能对应的辅助图示标签（取自同一份文案）
-const TAGS = [
-  '开始 → 结束',
-  '8 种夜景 · 5 种声音',
-  '端侧模型',
-  '当地天气',
-  '月历 · 全部数据',
-  '提醒 · 评星',
-]
+// 顺序对应 features.items，音效卡在图标位置提供试听。
+const ICONS = [Waves, null, Mic, Sun, Chart, Alarm]
 
 export default function Features() {
   const { t, tList } = useI18n()
   const items = tList('features.items')
 
   return (
-    <section className="section section--lg" id="features">
+    <section className="section section--lg section--alt" id="features">
       <div className="container">
-        <Reveal className="section-head section-head--center">
-          <span className="eyebrow">{t('features.eyebrow')}</span>
+        <Reveal className="section-head">
           <h2 className="section-title">{t('features.title')}</h2>
-          <p className="section-subtitle">{t('features.subtitle')}</p>
         </Reveal>
 
         <div className="features__grid">
           {items.map((item, i) => {
-            const Icon = ICONS[i] ?? Waves
-            return (
-              <Reveal key={item.title} delay={i * 60} className="feature">
-                <span className="feature__icon">
-                  <Icon size={20} />
-                </span>
+            const Icon = ICONS[i]
+            const copy = (
+              <>
                 <h3 className="feature__title">{item.title}</h3>
                 <p className="feature__desc">{item.desc}</p>
-                <span className="feature__tag">{TAGS[i]}</span>
+              </>
+            )
+            if (!Icon) {
+              return <NoiseSample key={item.title} delay={i * 60}>{copy}</NoiseSample>
+            }
+            return (
+              <Reveal key={item.title} delay={i * 60} className="feature">
+                <span className="feature__icon"><Icon size={20} /></span>
+                {copy}
               </Reveal>
             )
           })}

@@ -1,171 +1,226 @@
+/* 同一片山湖随睡前与晨起预览换光，文字一侧始终保留暗底。 */
 .hero {
+  --focus-color: var(--on-dark);
+  --moonlight: #f1e9c4;
   position: relative;
-  overflow: clip;
-  padding-top: calc(var(--nav-height) + var(--space-12));
-  padding-bottom: var(--space-16);
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: var(--nav-height);
+  color: var(--on-dark);
+  background: #12212d;
 }
 
-.hero__inner {
+.hero__scene,
+.hero__lake,
+.hero__dawn,
+.hero__clouds,
+.hero__scene::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hero__scene {
+  z-index: -1;
+  overflow: hidden;
+}
+
+.hero__lake {
+  background: url('../../assets/moon-lake.webp') center 40% / cover;
+  transform: scale(1.045);
+}
+
+.hero__dawn {
+  background: linear-gradient(170deg, rgba(251, 200, 148, .65), rgba(253, 192, 141, .19) 45%, transparent 72%);
+  opacity: 0;
+}
+
+.hero__moon {
+  position: absolute;
+  top: 7%;
+  left: 38%;
+  width: clamp(55px, 6.4vw, 100px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff5ce;
+  box-shadow: 0 0 20px #ffedb943, 0 0 90px #ffedb944;
+}
+
+.hero__clouds {
+  background: url('../../../../assets/images/launch-clouds.png') 50% 12% / min(90%, 1000px) auto no-repeat;
+  opacity: .5;
+}
+
+.hero__scene::after {
+  content: '';
+  background: linear-gradient(to top, rgba(5, 18, 25, .84), rgba(7, 18, 27, .28) 48%, transparent 72%);
+}
+
+.hero[data-scene='morning'] .hero__lake {
+  transform: scale(1.09) translateY(1%);
+}
+
+.hero[data-scene='morning'] .hero__dawn {
+  opacity: 1;
+}
+
+.hero[data-scene='morning'] .hero__moon {
+  transform: translate(55%, -30%) scale(.9);
+  background: #ffe0ab;
+}
+
+.hero[data-scene='morning'] .hero__clouds {
+  transform: translateX(7%);
+  opacity: .28;
+}
+
+.hero__landscape {
   display: grid;
-  gap: var(--space-16);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
-}
-
-/* --- 文案 --- */
-
-.hero__content {
-  max-width: 560px;
+  gap: var(--space-8);
+  padding-block: clamp(40px, 3.4vw, 60px);
 }
 
 .hero__title {
-  margin-bottom: var(--space-6);
-  font-size: clamp(2.5rem, 1.4rem + 4.4vw, 4rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
-  color: var(--text);
+  font-size: clamp(2.6rem, 5.2vw, 5.1rem);
+  line-height: 1.18;
+  letter-spacing: -.055em;
+}
+
+.hero__title span {
+  color: var(--moonlight);
+  font-family: 'Songti SC', 'Noto Serif CJK SC', 'SimSun', serif;
+  font-weight: 600;
 }
 
 .hero__subtitle {
-  max-width: 520px;
-  margin-bottom: var(--space-10);
-  font-size: 1.1875rem;
-  line-height: 1.6;
-  color: var(--text-2);
+  max-width: 24em;
+  margin-block: var(--space-6) var(--space-8);
+  color: var(--on-dark-2);
+  font-size: 1.0625rem;
+  line-height: 1.8;
 }
 
-.hero__stores {
-  margin-bottom: var(--space-5);
+.hero__actions,
+.hero__preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
 }
 
-.hero__note {
-  font-size: 0.8125rem;
-  color: var(--text-3);
-}
-
-.hero__stores a.store-btn {
-  background: var(--action-fill);
-  border-color: var(--action-fill);
-  color: var(--on-accent);
-}
-
-.hero__stores a.store-btn:hover {
-  background: var(--action-hover);
-}
-
-.hero__stores a.store-btn small {
+.hero__preview {
+  min-height: 48px;
+  gap: var(--space-2);
   color: inherit;
+  font-weight: 600;
 }
 
-/* --- 视觉 --- */
+.hero__preview:hover {
+  text-decoration: underline;
+}
 
 .hero__visual {
   position: relative;
   isolation: isolate;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-5);
-}
-
-.hero__visual::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 12% 0 16%;
-  border-radius: var(--radius-2xl);
-  background: var(--surface-inset) url('../../assets/moon-lake.webp') center / cover;
-}
-
-/* 宽度必须显式给到 100%：本元素是 align-items:center 的 flex 列子项，
-   否则宽度由内容决定，而内容的 min(100%, 310px) 又依赖父宽 —— 循环依赖会塌缩 */
-.hero__device {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-}
-
-/* 鼠标视差：只在精确指针设备上生效，且尊重减弱动效 */
-@media (hover: hover) and (pointer: fine) {
-  .hero__device {
-    perspective: 1200px;
-  }
-
-  .hero__device .device {
-    transition: transform 300ms var(--ease-out);
-    will-change: transform;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero__device .device {
-    transform: none !important;
-  }
-}
-
-.hero__caption {
-  font-size: 0.75rem;
-  color: var(--text-4);
-  text-align: center;
-}
-
-/* --- 指标条 --- */
-
-.hero__stats {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-8) var(--space-6);
-  margin-top: var(--space-20);
-  padding-top: var(--space-10);
-  border-top: 1px solid var(--border);
+  justify-items: center;
+  gap: var(--space-6);
 }
 
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.hero__device {
+  width: clamp(190px, 16.5vw, 255px);
+  transform: perspective(1100px) rotateY(-9deg) rotateZ(4deg);
 }
 
-.stat__value {
-  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 1.75rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--text);
+.hero[data-scene='morning'] .hero__device {
+  transform: perspective(1100px) rotateY(6deg) rotateZ(-3deg);
 }
 
-.stat__label {
-  font-size: 0.875rem;
-  color: var(--text-3);
+.hero__device .device__bezel {
+  padding: 5px;
+  border-color: #9baba1;
+  background: #1d2c30;
 }
 
-/* --- 断点 --- */
+.hero__switch {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(241, 233, 196, .38);
+  background: #18292d;
+}
 
-@media (max-width: 640px) {
-  .hero__inner {
-    gap: var(--space-8);
+.hero__switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  border-radius: inherit;
+  color: var(--on-dark);
+}
+
+.hero__switch button[aria-pressed='true'] {
+  background: var(--moonlight);
+  color: #243030;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero__lake, .hero__moon, .hero__clouds {
+    transition: transform 1250ms ease-in-out, opacity 1000ms ease, background-color 800ms ease;
   }
 
-  .hero__stores .store-btn {
-    padding-inline: var(--space-4);
+  .hero__dawn {
+    transition: opacity 1000ms ease;
+  }
+
+  .hero__device {
+    transition: transform 450ms var(--ease-out);
   }
 }
 
-@media (min-width: 768px) {
-  .hero {
-    padding-top: calc(var(--nav-height) + var(--space-16));
-    padding-bottom: var(--space-20);
+@media (max-width: 760px) {
+  .hero__scene::after {
+    background: linear-gradient(110deg, rgba(5, 18, 25, .72), transparent 78%);
   }
 
-  .hero__stats {
-    grid-template-columns: repeat(4, 1fr);
+  .hero__landscape {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--space-8);
+    gap: var(--space-6);
   }
-}
 
-@media (min-width: 1024px) {
-  /* 右列必须给固定宽度：auto 列会与外层 aspect-ratio 形成循环依赖而塌缩 */
-  .hero__inner {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    gap: var(--space-12);
+  .hero__visual {
+    gap: var(--space-4);
+  }
+
+  .hero__switch {
+    grid-row: 1;
+  }
+
+  .hero__moon {
+    left: auto;
+    right: 11%;
+    top: var(--space-6);
+    width: clamp(36px, 8vw, 54px);
+  }
+
+  .hero__device {
+    width: min(52%, 210px);
+  }
+
+  .hero__device .device__bezel {
+    border-radius: 30px;
+  }
+
+  .hero__device .device__screen {
+    border-radius: 25px;
+  }
+
+  .hero__subtitle {
+    margin-block: var(--space-4) var(--space-5);
   }
 }

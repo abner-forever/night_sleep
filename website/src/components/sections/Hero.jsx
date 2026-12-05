@@ -1,95 +1,52 @@
-import { useEffect, useRef } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useI18n } from '../../i18n/index.jsx'
-import StoreButtons from '../download/StoreButtons.jsx'
+import DownloadLink from '../download/DownloadLink.jsx'
+import { ArrowRight, Moon, Sun } from '../ui/Icons.jsx'
 import DeviceFrame from '../visuals/DeviceFrame.jsx'
 import PhoneScreen from '../visuals/PhoneScreen.jsx'
-import Reveal from '../ui/Reveal.jsx'
 import './Hero.css'
 
-const MAX_TILT = 3
-
 export default function Hero() {
-  const { t, tList } = useI18n()
-  const stats = tList('stats')
-  const visualRef = useRef(null)
-
-  // 鼠标视差：仅精确指针设备 + 未开启减弱动效时启用
-  useEffect(() => {
-    const host = visualRef.current
-    if (!host) return
-    const device = host.querySelector('.device')
-    if (!device) return
-
-    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    if (!finePointer.matches || reduced.matches) return
-
-    let frame = 0
-    const onMove = (e) => {
-      if (frame) return
-      // 用 rAF 节流，避免每次 mousemove 都写样式
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        const x = (e.clientX / window.innerWidth - 0.5) * MAX_TILT
-        const y = (e.clientY / window.innerHeight - 0.5) * MAX_TILT
-        device.style.transform = `rotateY(${x}deg) rotateX(${-y}deg)`
-      })
-    }
-
-    const onLeave = () => {
-      if (frame) cancelAnimationFrame(frame)
-      frame = 0
-      device.style.transform = ''
-    }
-
-    window.addEventListener('mousemove', onMove)
-    document.addEventListener('mouseleave', onLeave)
-    return () => {
-      if (frame) cancelAnimationFrame(frame)
-      window.removeEventListener('mousemove', onMove)
-      document.removeEventListener('mouseleave', onLeave)
-      device.style.transform = ''
-    }
-  }, [])
+  const { t } = useI18n()
+  const [scene, setScene] = useState('night')
 
   return (
-    <section className="hero" id="top">
-      <div className="container hero__inner">
-        <Reveal className="hero__content">
-          <span className="eyebrow">{t('hero.eyebrow')}</span>
+    <section className="hero" id="top" data-scene={scene}>
+      <div className="hero__scene" aria-hidden="true">
+        <div className="hero__lake" />
+        <div className="hero__dawn" />
+        <div className="hero__moon" />
+        <div className="hero__clouds" />
+      </div>
+      <div className="container hero__landscape">
+        <div className="hero__content">
           <h1 className="hero__title">
-            {t('hero.titleLead')}
-            <span className="gradient-text">{t('hero.titleAccent')}</span>
+            {t('hero.titleLead')}<br /><span>{t('hero.titleAccent')}</span>
           </h1>
-
           <p className="hero__subtitle">{t('hero.subtitle')}</p>
-
-          <StoreButtons size="lg" className="hero__stores" showBeta={false} />
-
-          <p className="hero__note">{t('hero.note')}</p>
-        </Reveal>
-
-        <Reveal className="hero__visual" delay={120}>
-          {/* 视差作用在这一层：perspective 只对直接子元素生效，
-              而 Reveal 内部已占用 ref，不能直接挂到它上面 */}
-          <div className="hero__device" ref={visualRef}>
+          <div className="hero__actions">
+            <DownloadLink />
+            <Link to="/?section=devices" className="hero__preview">
+              {t('nav.devices')} <ArrowRight size={17} />
+            </Link>
+          </div>
+        </div>
+        <div className="hero__visual">
+          <div className="hero__device" id="hero-screen">
             <DeviceFrame type="phone">
-              <PhoneScreen />
+              <PhoneScreen screen={scene === 'night' ? 'session' : 'home'} loading="eager" />
             </DeviceFrame>
           </div>
-          <p className="hero__caption">{t('hero.previewCaption')}</p>
-        </Reveal>
-      </div>
-
-      <div className="container">
-        <Reveal className="hero__stats" delay={200}>
-          {stats.map((s) => (
-            <div className="stat" key={s.label}>
-              <span className="stat__value">{s.value}</span>
-              <span className="stat__label">{s.label}</span>
-            </div>
-          ))}
-        </Reveal>
+          <div className="hero__switch" role="group" aria-label="预览睡前或醒来时的界面">
+            <button type="button" aria-pressed={scene === 'night'} aria-controls="hero-screen" onClick={() => setScene('night')}>
+              <Moon size={16} aria-hidden="true" />睡前
+            </button>
+            <button type="button" aria-pressed={scene === 'morning'} aria-controls="hero-screen" onClick={() => setScene('morning')}>
+              <Sun size={16} aria-hidden="true" />醒来
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   )

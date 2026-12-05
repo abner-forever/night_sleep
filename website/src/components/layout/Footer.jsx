@@ -17,7 +17,7 @@ export default function Footer() {
     {
       title: '开始使用',
       links: [
-        ['下载 Android', '/download'],
+        [t('nav.download'), '/download'],
         ['使用方式', '/?section=how'],
         ['常见问题', '/?section=faq'],
       ],
@@ -38,10 +38,6 @@ export default function Footer() {
         <div className="footer__top">
           <div className="footer__brand">
             <Logo />
-            <p className="footer__desc">{t('footer.desc')}</p>
-            <Link className="footer__download" to="/download">
-              获取夜深 →
-            </Link>
           </div>
           <nav className="footer__columns" aria-label="页脚导航">
             {groups.map((g) => (
@@ -66,6 +62,7 @@ export default function Footer() {
         </div>
         <div className="footer__bottom">
           <p>{t('footer.copyright').replace('{year}', String(SITE.year))}</p>
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">蜀ICP备18037467号-1</a>
         </div>
       </div>
     </footer>

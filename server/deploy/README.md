@@ -131,7 +131,7 @@ ssh -i night-sleep-ci ubuntu@<服务器IP> "echo connected"
 仓库 **Settings → Environments → New environment**，建两个：
 
 - `server-beta` —— 对应 `beta` 分支
-- `server-prod` —— 对应 `main` 分支（建议加 Required reviewers，上线前人工确认）
+- `server-prod` —— 服务端从 `main` 自动部署。官网也复用此环境的 SSH 配置，分支与审批要求见[官网双发](../../website/README.md#官网双发)。
 
 两个环境里填**同名**的 Variables，值按环境不同。同一台服务器示例：
 
@@ -185,26 +185,9 @@ Secret 按环境隔离，所以两个环境都要各填一次。
 
 ### 3.2 Nginx 反向代理
 
-完整示例见 `server/deploy/nginx.conf.example`，核心是 `server_name` 区分环境：
+[Nginx 示例](nginx.conf.example) 按域名和路径区分流量。正式域名从 `/var/www/night-sleep/website/current` 提供官网静态文件，`/api/` 转发到正式 PM2 进程（默认 8080）。测试域名的 `/api/` 转发到测试进程（默认 8081）。
 
-```nginx
-server {
-    listen 80;
-    server_name xxx.com www.xxx.com;
-    location /api/ { proxy_pass http://127.0.0.1:8080; }
-}
-
-server {
-    listen 80;
-    server_name beta.xxx.com;
-    location /api/ { proxy_pass http://127.0.0.1:8081; }
-}
-```
-
-- 原生 Nginx：放到 `/etc/nginx/conf.d/night-sleep.conf`，`nginx -t && nginx -s reload`。
-- 宝塔面板：网站 → 添加站点 `xxx.com` / `beta.xxx.com` → 设置 → 反向代理，
-  目标 URL 分别填 `http://127.0.0.1:8080`、`http://127.0.0.1:8081`。
-- `proxy_pass` **不要加尾斜杠**，否则 `/api` 前缀会被去掉，后端收到的是 `/weather`。
+已有 HTTPS 或宝塔站点时，把示例的静态目录与对应 location 合并到现有站点。保留原有证书，将原先代理整个站点的规则缩小到 `/api/`。`proxy_pass` 的目标地址末尾不要加斜杠，以保留 NestJS 使用的 `/api` 前缀。先完成[官网首次发布](../../website/README.md#官网双发)，再执行 `sudo nginx -t` 并重载。
 
 ### 3.3 HTTPS
 

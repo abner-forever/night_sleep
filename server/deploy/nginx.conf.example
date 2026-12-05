@@ -1,12 +1,13 @@
 # 夜深应用服务：Nginx 反向代理示例
 #
 # 目标：
+#   https://xxx.com/             → 官网当前版本（与 GitHub Pages 双发）
 #   https://xxx.com/api/*        → 本机 127.0.0.1:8080（正式服）
 #   https://beta.xxx.com/api/*   → 本机 127.0.0.1:8081（测试服）
 #
 # 原生 Nginx：放到 /etc/nginx/conf.d/night-sleep.conf，然后 nginx -t && nginx -s reload。
-# 宝塔面板：网站 → 添加站点 → 设置 → 反向代理，目标 URL 填 http://127.0.0.1:8080；
-#          或把下面的 server 块粘进该站点的配置文件（/www/server/panel/vhost/nginx/）。
+# 已有 HTTPS / 宝塔站点：在该域名原有 server 块内合并 root、index 和 location。
+# 保留现有域名、证书、ACME 验证及实际 API 端口。
 #
 # 注意 proxy_pass 后面不要加尾斜杠：加了会把 /api 前缀去掉，后端收到的是 /weather。
 
@@ -14,8 +15,16 @@ server {
     listen 80;
     server_name xxx.com www.xxx.com;
 
+    root /var/www/night-sleep/website/current;
+    index index.html;
+
+    # 官网使用 HashRouter，下载页和协议页都从根目录的 index.html 进入。
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
     # 如果前面还有 CDN，按实际代理层数调整 .env 里的 TRUST_PROXY。
-    location /api/ {
+    location ^~ /api/ {
         proxy_pass http://127.0.0.1:8080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

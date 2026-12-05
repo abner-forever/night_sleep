@@ -13,11 +13,9 @@ export default function FAQ() {
 
   return (
     <section className="section" id="faq">
-      <div className="container container--narrow">
-        <Reveal className="section-head section-head--center">
-          <span className="eyebrow">{t('faq.eyebrow')}</span>
+      <div className="container faq__layout">
+        <Reveal className="section-head">
           <h2 className="section-title">{t('faq.title')}</h2>
-          <p className="section-subtitle">{t('faq.subtitle')}</p>
         </Reveal>
 
         <div className="faq__list">
@@ -49,6 +47,7 @@ export default function FAQ() {
                 <div
                   id={`faq-panel-${i}`}
                   role="region"
+                  inert={!isOpen}
                   aria-labelledby={`faq-trigger-${i}`}
                   className="faq-item__panel"
                 >
