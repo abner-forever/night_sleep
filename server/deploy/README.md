@@ -11,8 +11,8 @@ npm ci / typecheck / test / build
         │
         ├─ rsync dist、package*.json、ecosystem.config.cjs、deploy/*.sh、.env.example
         ▼
-/var/www/night-sleep/beta   ← PM2: night-sleep-beta，端口 8081
-/var/www/night-sleep/prod   ← PM2: night-sleep-prod，端口 8080
+测试环境部署目录   ← PM2: night-sleep-beta，端口 8081
+正式环境部署目录   ← PM2: night-sleep-prod，端口 8080
 
 域名（Nginx 反向代理）：
   https://beta.xxx.com/api  → 127.0.0.1:8081
@@ -24,19 +24,9 @@ npm ci / typecheck / test / build
 
 ## 一、服务器一次性准备
 
-以腾讯云 Hermes Agent 镜像默认的 `ubuntu` 用户为例（Ubuntu 24.04）。下面三种做法选一种：
-
 ### 1.1 目录与权限
 
-`/var/www` 通常是 root 所有，**只把 `night-sleep` 子目录交给部署用户**，不要动 `/var/www` 本身：
-
-```bash
-sudo mkdir -p /var/www/night-sleep/beta /var/www/night-sleep/prod
-sudo chown -R ubuntu:ubuntu /var/www/night-sleep
-```
-
-> 如果你用 `root` 登录部署，可以跳过 `chown`，并把 GitHub 里的 `SERVER_USER` 设为 `root`。
-> 不建议长期用 root，能免密 SSH 的 root 账号风险更高。
+分别为测试和正式环境准备部署目录，并授予对应部署账号写权限。下方初始化脚本可以完成目录创建和授权。
 
 ### 1.2 安装 Node.js 22 与 pm2
 
@@ -44,7 +34,7 @@ sudo chown -R ubuntu:ubuntu /var/www/night-sleep
 
 ```bash
 # 做法 A：仓库里的初始化脚本（装 Node 22、rsync、pm2，并建好上面两个目录）
-sudo DEPLOY_USER=ubuntu bash server/deploy/bootstrap-server.sh
+sudo DEPLOY_USER="${SERVER_USER:?请先设置部署账号}" bash server/deploy/bootstrap-server.sh
 
 # 做法 B：手动
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
@@ -61,8 +51,9 @@ npm 安装 pm2，并确保**非交互式 SSH 登录**也能找到 node（部署�
 首次部署前先把配置文件建好（或者先跑一次部署，让 CI 把 `.env.example` 传上来）：
 
 ```bash
-cp /var/www/night-sleep/prod/.env.example /var/www/night-sleep/prod/.env   # 首次部署后会有模板
-nano /var/www/night-sleep/prod/.env
+# 在目标环境的部署目录执行，首次部署后会有模板
+cp -n .env.example .env
+nano .env
 ```
 
 必填和风天气五项：`QWEATHER_API_HOST`、`QWEATHER_PRIVATE_KEY`、`QWEATHER_PROJECT_ID`、
@@ -79,7 +70,8 @@ CORS_ORIGINS=https://xxx.com,https://beta.xxx.com   # 只有网页端需要；Ap
 ### 1.4 开机自启
 
 ```bash
-pm2 startup systemd -u ubuntu --hp /home/ubuntu   # 按提示执行输出的那条 sudo 命令
+# 以部署账号登录后执行
+pm2 startup systemd -u "$(id -un)" --hp "$HOME"   # 按提示执行输出的那条 sudo 命令
 ```
 
 之后每次部署脚本都会 `pm2 save`。重启服务器后 PM2 会自动拉起两个应用。
@@ -102,25 +94,20 @@ ssh-keygen -t ed25519 -C "night-sleep-ci" -f night-sleep-ci -N ""
 ### 2.2 把公钥装到服务器
 
 ```bash
-# 本机执行（把 IP 换成你的服务器）
-ssh-copy-id -i night-sleep-ci.pub ubuntu@<服务器IP>
+# 本机执行，先设置部署账号 SERVER_USER 和服务器地址 SERVER_HOST
+ssh-copy-id -i night-sleep-ci.pub "${SERVER_USER:?}@${SERVER_HOST:?}"
 ```
 
-没有 `ssh-copy-id`（Windows 常见）时，二选一：
+没有 `ssh-copy-id` 时，以部署账号登录，把公钥完整的一行追加到该账号的 `~/.ssh/authorized_keys`，然后设置权限：
 
-- 用腾讯云 OrcaTerm / 宝塔终端登录，把 `night-sleep-ci.pub` **一整行**追加到
-  `/home/ubuntu/.ssh/authorized_keys`，然后：
-
-  ```bash
-  chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
-  ```
-
-- 登录用的用户如果是 `root`，就写到 `/root/.ssh/authorized_keys`。
+```bash
+chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
+```
 
 验证连接（本机）：
 
 ```bash
-ssh -i night-sleep-ci ubuntu@<服务器IP> "echo connected"
+ssh -i night-sleep-ci "${SERVER_USER:?}@${SERVER_HOST:?}" "echo connected"
 ```
 
 云安全组/防火墙要放行 SSH 端口（默认 22）。GitHub 托管 Runner 的出口 IP 不固定，
@@ -137,10 +124,10 @@ ssh -i night-sleep-ci ubuntu@<服务器IP> "echo connected"
 
 | 类型 | 名称 | `server-beta` | `server-prod` |
 | --- | --- | --- | --- |
-| Variable | `SERVER_HOST` | `1.2.3.4`（也可填域名） | `1.2.3.4`（也可填域名） |
-| Variable | `SERVER_USER` | `ubuntu` | `ubuntu` |
+| Variable | `SERVER_HOST` | 服务器 IP 或主机名 | 服务器 IP 或主机名 |
+| Variable | `SERVER_USER` | 测试部署账号 | 正式部署账号 |
 | Variable | `SERVER_PORT` | `22`（可留空） | `22`（可留空） |
-| Variable | `DEPLOY_PATH` | `/var/www/night-sleep/beta` | `/var/www/night-sleep/prod` |
+| Variable | `DEPLOY_PATH` | 测试部署目录（可留空） | 正式部署目录（可留空） |
 | Variable | `APP_PORT` | `8081` | `8080` |
 | Variable | `NPM_REGISTRY` | `https://registry.npmmirror.com`（可选） | 同左 |
 | Variable | `WEATHER_API_BASE_URL` | `https://beta.<域名>/api`（可选） | `https://<域名>/api`（可选） |
@@ -148,8 +135,7 @@ ssh -i night-sleep-ci ubuntu@<服务器IP> "echo connected"
 
 三点说明：
 
-- `DEPLOY_PATH`、`APP_PORT` 不填也能用，工作流默认取 `/var/www/night-sleep/<环境>`
-  和 `8081`/`8080`；填了以你填的为准。
+- `DEPLOY_PATH`、`APP_PORT` 不填也能用，工作流默认使用对应环境的目录和端口。
 - 两台服务器分别部署时，只需要把两个环境的 `SERVER_HOST` 改成各自的 IP。
 - `SERVER_HOST` **只填主机名或 IP**，不带 `https://`、不带端口、不带路径和结尾斜杠——
   它直接交给 `ssh` / `rsync` / `ssh-keyscan`，端口单独走 `SERVER_PORT`（填错时工作流会
@@ -185,7 +171,7 @@ Secret 按环境隔离，所以两个环境都要各填一次。
 
 ### 3.2 Nginx 反向代理
 
-[Nginx 示例](nginx.conf.example) 按域名和路径区分流量。正式域名从 `/var/www/night-sleep/website/current` 提供官网静态文件，`/api/` 转发到正式 PM2 进程（默认 8080）。测试域名的 `/api/` 转发到测试进程（默认 8081）。
+[Nginx 示例](nginx.conf.example) 按域名和路径区分流量。正式域名的根路径提供官网静态文件，`/api/` 转发到正式 PM2 进程（默认 8080）。测试域名的 `/api/` 转发到测试进程（默认 8081）。
 
 已有 HTTPS 或宝塔站点时，把示例的静态目录与对应 location 合并到现有站点。保留原有证书，将原先代理整个站点的规则缩小到 `/api/`。`proxy_pass` 的目标地址末尾不要加斜杠，以保留 NestJS 使用的 `/api` 前缀。先完成[官网首次发布](../../website/README.md#官网双发)，再执行 `sudo nginx -t` 并重载。
 
@@ -224,7 +210,7 @@ secret 也能读到，工作流优先读变量）。**没配也能出包**，只
 ## 四、手动操作（在服务器上）
 
 ```bash
-cd /var/www/night-sleep/prod
+# 以部署账号进入正式环境的部署目录后执行
 
 # 重新部署当前目录里的构建产物（例如只改了 .env 后重启）
 APP_ENV=prod PORT=8080 bash deploy/remote-deploy.sh
@@ -240,9 +226,9 @@ pm2 restart night-sleep-prod --update-env
 
 ## 五、常见问题
 
-**`Permission denied` 写不进 `/var/www/night-sleep`**
-目录属主不是部署用户。执行 `sudo chown -R ubuntu:ubuntu /var/www/night-sleep`，
-或者把 `SERVER_USER` 改成实际拥有该目录的用户。
+**部署时提示 `Permission denied`**
+
+核对目标环境的部署目录与 `SERVER_USER`，确认该账号对目标目录有写权限。
 
 **非交互 SSH 找不到 node / pm2**
 GitHub Actions 的 SSH 命令不加载 `~/.bashrc`。把 Node 装在 `/usr/bin`（NodeSource），

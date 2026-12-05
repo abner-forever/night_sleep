@@ -15,7 +15,7 @@
 
 ## 开发命令
 
-CI 使用 Flutter `3.47.5`、Java 17；官网使用 Node.js 22。iOS 插件通过 CocoaPods 解析，`pubspec.yaml` 已关闭 Swift Package Manager。
+CI 使用 Flutter `3.50.1`、Java 17；官网使用 Node.js 22。iOS 插件通过 CocoaPods 解析，`pubspec.yaml` 已关闭 Swift Package Manager。
 
 ```bash
 flutter pub get

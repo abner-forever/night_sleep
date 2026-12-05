@@ -36,10 +36,9 @@ python3 tool/update_website_screenshots.py screenshots/<本轮目录>
 
 **正式服务器首次接入**
 
-1. 在正式 API 服务器创建官网目录并交给已有部署账号。例如 `server-prod.SERVER_USER` 为 `ubuntu` 时，执行 `sudo install -d -m 0755 -o ubuntu /var/www/night-sleep/website`。Nginx 用户需能读取静态文件。发布命令使用 Linux 的 `tar`、`flock` 和 GNU coreutils。
-2. 官网直接使用现有 GitHub Environment `server-prod` 中的 `SERVER_HOST`、`SERVER_USER`、`SERVER_PORT`（默认 22）和 Secret `SERVER_SSH_KEY`。官网和后端使用同一个 SSH 初始化脚本，默认在每次部署时通过 `ssh-keyscan` 获取主机公钥。官网若已有 `SERVER_KNOWN_HOSTS`，仍优先校验固定记录。若 `server-prod` 配置了分支或审批保护，官网发布同样受其约束。要从 `beta` 自动发布，环境需允许受信任的 `beta` 分支使用正式环境凭据。仅允许 `main` 时，可以在已有该工作流的 `main` 上手动触发，官网源码仍取自 `beta`。
-3. 运行官网工作流。上传会在 `website/site-a` 和 `website/site-b` 两个专用槽位间交替，接收完整产物并检查入口后，原子切换 `website/current`。下一次发布会重建非活动槽位，请勿在槽位内存放其他文件。
-4. 首次发布成功后，将 [Nginx 示例](../server/deploy/nginx.conf.example) 中的静态目录和路由合并到正式域名现有的 HTTPS 站点，保留证书及实际后端端口。运行 `sudo nginx -t` 通过后重载。后续官网发布只切换静态目录。
+官网复用后端正式环境的部署配置。首次发布会自动创建站点目录，部署账号需有创建权限。若正式环境启用了分支保护或审批，官网发布也须满足相同要求。
+
+首次发布成功后，按 [Nginx 示例](../server/deploy/nginx.conf.example) 配置正式域名的 HTTPS 站点。根路径提供官网，`/api/` 转发给后端。后续发布会在静态文件校验通过后切换版本。
 
 **上线验收**：在正式域名访问 `/`、`/#/download`、`/#/privacy`，确认截图、样式和音效加载正常。`/api/health` 应返回服务 JSON，缺失的静态资源应返回 404。在 GitHub Pages 的 `/night_sleep/#/download` 和 `/night_sleep/#/privacy` 复查镜像及旧版 App 的协议入口。Vite 的相对资源路径可同时用于这两个站点。
 

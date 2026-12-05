@@ -7,8 +7,8 @@
 **本地优先的睡眠记录应用。数据留在设备上，不上传。**
 
 [![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android-lightgrey)](#平台支持)
-[![Flutter](https://img.shields.io/badge/Flutter-3.47.5-02569B?logo=flutter)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.13.4-0175C2?logo=dart)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.50.1-02569B?logo=flutter)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.14.0-0175C2?logo=dart)](https://dart.dev)
 [![Local-first](https://img.shields.io/badge/data-local--first-3E8E7E)](#数据与隐私)
 
 界面为中文：山湖夜色、清晰的实体卡片、自绘描边图标，支持浅色 / 深色主题。
@@ -132,7 +132,7 @@ python3 tool/update_website_screenshots.py screenshots/<本轮目录>
 
 ### 环境要求
 
-- **Flutter stable**，本仓基线 `3.47.5`（Dart `3.13.4`）
+- **Flutter stable**，本仓基线 `3.50.1`（Dart `3.14.0`）
 - **iOS**：需要 Xcode 26 或更新版本和 CocoaPods。`tflite_flutter` 尚不支持 Swift Package
   Manager，项目通过 `pubspec.yaml` 关闭 SwiftPM，使用 CocoaPods 解析插件依赖
 - **Android**：需要 Android SDK 与 **JDK 17**（`flutter_local_notifications` 要求 Java 17）。
@@ -290,7 +290,7 @@ export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
 官网源码位于 [`website/`](website/README.md)，与 Flutter 共用本仓库；同一份静态构建产物发布到正式 API 域名的根路径和 [GitHub Pages](https://abner-forever.github.io/night_sleep/)，不构建 Flutter Web。
 
 - 修改 `website/` 并推送到 `beta` 或 `main`，官网工作流会检查并部署，构建源码始终取自 `beta`。
-- Android 工作流使用 Flutter 3.47.5 / Java 17，生成 Drift 代码、执行检查与测试，再构建关闭演示数据的 release APK。
+- Android 工作流使用 Flutter 3.50.1 / Java 17，生成 Drift 代码、执行检查与测试，再构建关闭演示数据的 release APK。
 - 在仓库 **Actions → Android · APK 版本构建 → 成功运行 → Artifacts** 下载构建包，同时附带包信息、签名检查和 SHA-256。下载 Actions artifact 需要登录 GitHub，保留 30 天。
 - `0.49.0-beta.2+3` 起配置项目专用长期签名，`beta` 分支的应用变更检查通过后自动发布 Beta；仅在明确要求发布正式版时合并到 `main`，自动发布正式包。旧测试签名版本需先导出记录，再卸载安装新版。签名保管与恢复见 [`docs/android-signing.md`](docs/android-signing.md)。
 - 公开安装包与校验文件见 [GitHub Releases](https://github.com/abner-forever/night_sleep/releases)；Android 7.0+，当前安装包尚未完成真机验证。
