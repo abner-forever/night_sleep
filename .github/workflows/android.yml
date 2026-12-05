@@ -83,6 +83,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - name: 恢复项目长期签名（缺失时终止 release 构建）
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -133,10 +134,22 @@ jobs:
       - name: 构建 Android release APK（项目长期签名，关闭演示数据）
         # 测试会生成包含 integration_test 的插件注册；release 构建需重新生成，
         # 不能使用 --no-pub，否则会保留测试注册而缺少对应的 release 插件。
-        run: >-
-          flutter build apk --release
-          --dart-define=DEMO_DATA=false
-          --dart-define=WEATHER_API_BASE_URL=$WEATHER_API_BASE_URL
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if flutter build apk --release \
+              --dart-define=DEMO_DATA=false \
+              --dart-define=WEATHER_API_BASE_URL="$WEATHER_API_BASE_URL"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              exit 1
+            fi
+            delay=$((attempt * 15))
+            echo "Gradle 构建失败，第 $attempt 次重试前等待 ${delay}s。"
+            sleep "$delay"
+          done
       - name: 检查安装包与签名并生成校验文件
         shell: bash
         run: |

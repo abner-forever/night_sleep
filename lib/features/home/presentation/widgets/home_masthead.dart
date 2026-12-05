@@ -189,6 +189,8 @@ class LakeMoon extends StatelessWidget {
 
   // 1200 × 800 原图中的月心和直径，与 iOS 原生启动图的位置一致。
   static Rect openingRect(Size viewport) {
+    // Android 首帧可能先以 0×0 viewport 布局，避免下面的缩放计算产生 NaN。
+    if (viewport.isEmpty) return Rect.zero;
     const photo = Size(1200, 800);
     final fit = applyBoxFit(BoxFit.cover, photo, viewport);
     final crop = Alignment.center.inscribe(fit.source, Offset.zero & photo);
