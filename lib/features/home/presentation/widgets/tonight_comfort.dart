@@ -191,7 +191,11 @@ class TonightComfortSheet extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${weather.city} · ${weather.weatherText} · ${advice.basis}',
+            [
+              if (weather.city case final city?) city,
+              weather.weatherText,
+              advice.basis,
+            ].join(' · '),
             style:
                 TextStyle(fontSize: 11, height: 1.5, color: tokens.textMuted),
           ),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
@@ -101,19 +102,23 @@ SleepEntry _nightDaysAgo(int daysAgo) {
 
 /// 假定位，避免 widget 测试真去碰平台通道。
 ///
-/// 位置解析本身的行为在 `test/weather_location_test.dart` 里测；这里只关心
-/// **首页在拿不到位置时给出了什么出路**。
 class _FakeDeviceLocation implements DeviceLocation {
   _FakeDeviceLocation(this.result);
 
   final DeviceLocationResult result;
+  int permissionRequests = 0;
+  int appSettingsOpens = 0;
 
   @override
-  Future<DeviceLocationResult> current({bool interactive = false}) async =>
-      result;
+  Future<DeviceLocationResult> current({bool interactive = false}) async {
+    if (interactive) permissionRequests++;
+    return result;
+  }
 
   @override
-  Future<void> openAppSettings() async {}
+  Future<void> openAppSettings() async {
+    appSettingsOpens++;
+  }
 
   @override
   Future<void> openLocationSettings() async {}
@@ -186,8 +191,7 @@ void main() {
     SleepSession? activeSession,
     DateTime? clock,
     WeatherSnapshot? weather,
-    // 传了就模拟「天气请求失败」，用来验证卡片在拿不到天气时的出路。
-    Object? weatherError,
+    Future<WeatherSnapshot?> Function()? loadWeather,
     List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = surface;
@@ -205,10 +209,8 @@ void main() {
           // 会话也走 provider 覆盖：真订阅 `activeSessionWatchProvider` 会留下
           // pending timer（见文件头的说明）。默认 null = 没有会话在跑。
           activeSessionProvider.overrideWith((ref) => activeSession),
-          weatherProvider.overrideWith((ref) async {
-            if (weatherError != null) throw weatherError;
-            return weather;
-          }),
+          weatherProvider.overrideWith((ref) =>
+              loadWeather == null ? Future.value(weather) : loadWeather()),
           // 冻住「现在」，好让「已睡 3h 42m」这类读数与跑测试的日期无关。
           if (clock != null) homeNowProvider.overrideWithValue(() => clock),
           ...overrides,
@@ -230,7 +232,7 @@ void main() {
     SleepSession? activeSession,
     DateTime? clock,
     WeatherSnapshot? weather,
-    Object? weatherError,
+    Future<WeatherSnapshot?> Function()? loadWeather,
     List<Override> overrides = const [],
   }) {
     return pumpWithOverrides(
@@ -242,7 +244,7 @@ void main() {
       activeSession: activeSession,
       clock: clock,
       weather: weather,
-      weatherError: weatherError,
+      loadWeather: loadWeather,
       overrides: overrides,
     );
   }
@@ -460,51 +462,66 @@ void main() {
       expect(find.byKey(const ValueKey('comfort-start-sleep')), findsNothing);
     });
 
-    testWidgets('天气不可用时不出现「今晚怎么睡」，也不留占位', (tester) async {
+    testWidgets('天气请求失败时隐藏天气卡和「今晚怎么睡」', (tester) async {
       await pumpPage(
         tester,
         home(),
         entries: await demoEntries(),
         clock: DateTime(2026, 10, 25, 21, 8),
         surface: const Size(430, 2600),
-        weatherError: const WeatherServiceException(503),
+        loadWeather: () async => throw const WeatherServiceException(503),
       );
 
-      // 没有天气就没有建议：这里既不该有卡片，也不该有一句「暂无建议」。
+      expect(find.byKey(const ValueKey('home-weather')), findsNothing);
       expect(find.byKey(const ValueKey('home-comfort')), findsNothing);
-      expect(find.text('今晚怎么睡'), findsNothing);
+      expect(find.text('21:08'), findsOneWidget);
     });
 
-    testWidgets('天气失败且没有位置时，卡片给出「使用我的位置」入口', (tester) async {
-      final location = _FakeDeviceLocation(
-        const DeviceLocationMiss(DeviceLocationFailure.permissionDeniedForever),
-      );
+    testWidgets('宽屏在等待天气和定位失败时都只显示时间和日期', (tester) async {
+      final request = Completer<WeatherSnapshot?>();
       await pumpPage(
         tester,
         home(),
         entries: await demoEntries(),
         clock: DateTime(2026, 10, 25, 21, 8),
-        surface: const Size(430, 932),
-        weatherError: const WeatherServiceException(503),
-        overrides: [deviceLocationProvider.overrideWithValue(location)],
+        surface: const Size(1024, 1200),
+        loadWeather: () => request.future,
       );
 
-      // 没有位置时不能只说「天气暂不可用」——那句之后用户无事可做。
-      expect(find.byKey(const ValueKey('home-weather')), findsOneWidget);
-      expect(find.text('位置未知'), findsOneWidget);
-      expect(find.text('使用我的位置'), findsOneWidget);
-
-      final locate = find.byKey(const ValueKey('home-weather-locate'));
-      expect(tester.getSize(locate).height, greaterThanOrEqualTo(44));
-      expect(find.bySemanticsLabel('使用我的位置'), findsOneWidget);
-      tester.semantics.tap(find.semantics.byLabel('使用我的位置'));
+      expect(find.byKey(const ValueKey('home-weather')), findsNothing);
+      expect(find.text('21:08'), findsOneWidget);
+      request.completeError(const WeatherLocationRequired());
       await tester.pumpAndSettle();
 
-      // 权限被永久拒绝时只能去设置；写成「重试」等于给一个永远点不好的按钮。
-      expect(find.text('定位权限已关闭'), findsOneWidget);
-      expect(find.text('去设置'), findsOneWidget);
-      expect(find.bySemanticsLabel('去设置'), findsOneWidget);
-      tester.semantics.tap(find.semantics.byLabel('去设置'));
+      expect(find.byKey(const ValueKey('home-weather')), findsNothing);
+      expect(find.text('位置未知'), findsNothing);
+      expect(find.text('21:08'), findsOneWidget);
+    });
+
+    testWidgets('只有天气时仍显示温度和建议，省略城市名', (tester) async {
+      await pumpPage(
+        tester,
+        Theme(data: AppTheme.dark(), child: home()),
+        weather: const WeatherSnapshot(
+          temperature: 24.4,
+          temperatureMax: 27,
+          temperatureMin: 19,
+          weatherCode: 1,
+          weatherText: '多云',
+          weatherEmoji: '⛅',
+          isDay: false,
+          windspeed: 12,
+        ),
+      );
+
+      expect(find.text('24°'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^多云，24 度')), findsOneWidget);
+      final comfort = find.byKey(const ValueKey('home-comfort'));
+      await tester.ensureVisible(comfort);
+      await tester.tap(comfort);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('多云 · '), findsOneWidget);
+      expect(find.textContaining('null'), findsNothing);
     });
 
     testWidgets('宽屏顶部同样显示时间和天气', (tester) async {
@@ -1204,6 +1221,30 @@ void main() {
   });
 
   group('设置页', () {
+    testWidgets('天气定位由用户主动授权，永久拒绝后可以打开系统设置', (tester) async {
+      final location = _FakeDeviceLocation(
+        const DeviceLocationMiss(DeviceLocationFailure.permissionDeniedForever),
+      );
+      await pumpPage(
+        tester,
+        const SettingsPage(),
+        overrides: [deviceLocationProvider.overrideWithValue(location)],
+      );
+
+      final row = find.text('天气定位');
+      expect(row, findsOneWidget);
+      expect(location.permissionRequests, 0);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(location.permissionRequests, 1);
+      expect(find.text('定位权限已关闭，点击去设置'), findsOneWidget);
+      expect(location.appSettingsOpens, 0);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(location.appSettingsOpens, 1);
+    });
+
     testWidgets('关于入口打开应用信息页，返回后仍在设置页', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;

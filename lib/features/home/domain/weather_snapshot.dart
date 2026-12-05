@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 @immutable
 class WeatherSnapshot {
   const WeatherSnapshot({
-    required this.city,
     required this.temperature,
     required this.temperatureMax,
     required this.temperatureMin,
@@ -13,12 +12,13 @@ class WeatherSnapshot {
     required this.weatherEmoji,
     required this.isDay,
     required this.windspeed,
+    this.city,
     this.forecastDate,
     this.precipitation,
     this.humidity,
   });
 
-  final String city;
+  final String? city;
   final double temperature;
   final double temperatureMax;
   final double temperatureMin;
@@ -40,7 +40,6 @@ class WeatherSnapshot {
       throw const FormatException('天气服务未解析出城市');
     }
 
-    final city = _string(json, 'city');
     final weatherText = _string(json, 'weatherText');
     final weatherEmoji = _string(json, 'weatherEmoji');
     final temperature = _double(json, 'temperature');
@@ -49,7 +48,7 @@ class WeatherSnapshot {
     final windspeed = _double(json, 'windspeed');
 
     return WeatherSnapshot(
-      city: city,
+      city: _optionalString(json['city']),
       temperature: temperature,
       temperatureMax: temperatureMax,
       temperatureMin: temperatureMin,
@@ -67,11 +66,17 @@ class WeatherSnapshot {
   }
 
   static String _string(Map<String, dynamic> json, String key) {
-    final value = json[key];
-    if (value is! String || value.trim().isEmpty) {
+    final value = _optionalString(json[key]);
+    if (value == null) {
       throw FormatException('天气字段 $key 缺失');
     }
-    return value.trim();
+    return value;
+  }
+
+  static String? _optionalString(Object? value) {
+    if (value is! String) return null;
+    final text = value.trim();
+    return text.isEmpty ? null : text;
   }
 
   static double _double(Map<String, dynamic> json, String key) {

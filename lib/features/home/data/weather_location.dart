@@ -10,7 +10,7 @@ enum WeatherLocationStatus {
   /// 联调时想固定看某个城市，不该被设备定位覆盖。
   configured,
 
-  /// 还没有位置，也还没问过用户。卡片给一个「使用我的位置」入口。
+  /// 还没有主动取位，也还没问过用户。
   idle,
 
   /// 系统权限框或定位本身正在进行。
@@ -54,13 +54,11 @@ class WeatherLocationState {
 /// 天气位置来源。
 ///
 /// **启动时不弹权限框。** `AGENTS.md` 的规矩是「权限在用户启用对应功能时申请」，
-/// 而天气卡片是首页自动加载的——一进首页就弹定位框，等于在用户没表达意图时
-/// 索要权限。所以这里只在 [requestPermission]（用户点了「使用我的位置」）里
-/// 调 `requestPermission`，其余路径一律静默。
+/// 首页自动加载天气，用户在设置页主动开启天气定位时才调用 [requestPermission]。
 ///
 /// 已经授权过的设备不会每次都点：`weatherProvider` 在没有显式位置时会先走一次
 /// 静默尝试（[DeviceLocation.current] 的 `interactive: false`），有权限就直接
-/// 出天气，没权限才落到 [WeatherLocationState.idle] 等用户点。
+/// 出天气，没权限时等用户从设置页开启。
 class WeatherLocationController extends Notifier<WeatherLocationState> {
   bool _disposed = false;
 

@@ -22,7 +22,6 @@ import '../../sleep/presentation/sheets/detail_sheet.dart';
 import '../../sleep/presentation/widgets/stage_chart.dart';
 import '../../sleep/presentation/widgets/sleep_summary.dart';
 import '../../sleep/presentation/widgets/stage_style.dart';
-import '../data/weather_location.dart';
 import '../data/weather_service.dart';
 import '../domain/home_insight.dart';
 import '../domain/weather_snapshot.dart';
@@ -67,7 +66,9 @@ class HomePage extends ConsumerWidget {
     final session = ref.watch(activeSessionProvider).valueOrNull;
     final clock = ref.watch(homeNowProvider);
     final now = clock();
-    final weather = ref.watch(weatherProvider);
+    final weather = ref.watch(weatherProvider.select(
+      (state) => state.isLoading || state.hasError ? null : state.valueOrNull,
+    ));
 
     // 外壳不再兜底留白，状态栏留白由页面自己补（见 [pageTopInset]），
     // 所以加载与错误分支也要和数据分支的 ListView 用同一套顶部与横向留白。
@@ -124,7 +125,7 @@ class _HomeContent extends StatelessWidget {
   final SleepSession? session;
   final DateTime now;
   final DateTime Function() clock;
-  final AsyncValue<WeatherSnapshot?> weather;
+  final WeatherSnapshot? weather;
   final bool animateRing;
   final VoidCallback onRingConsumed;
   final VoidCallback onOpenNoise;
@@ -277,7 +278,7 @@ class _HomeContent extends StatelessWidget {
           const SizedBox(height: 17),
         ],
         if (insight != null) ...[insight, const SizedBox(height: 17)],
-        if (weather.valueOrNull case final snapshot?) ...[
+        if (weather case final snapshot?) ...[
           TonightComfortCard(
             weather: snapshot,
             largeText: largeText,
@@ -435,7 +436,7 @@ class _HomeContent extends StatelessWidget {
     bool wide,
     bool largeText,
     DateTime Function() clock,
-    AsyncValue<WeatherSnapshot?> weather,
+    WeatherSnapshot? weather,
   ) {
     final tokens = AppTokens.of(context);
     final foreground = wide ? tokens.textPrimary : Colors.white;
@@ -640,7 +641,7 @@ class _HomeClock extends StatefulWidget {
   });
 
   final DateTime Function() clock;
-  final AsyncValue<WeatherSnapshot?> weather;
+  final WeatherSnapshot? weather;
   final bool wide;
 
   @override
@@ -700,11 +701,7 @@ class _HomeClockState extends State<_HomeClock> {
     final minute = _now.minute.toString().padLeft(2, '0');
     final weekday = const ['一', '二', '三', '四', '五', '六', '日'][_now.weekday - 1];
     final date = '${_now.month} 月 ${_now.day} 日';
-    final hasWeather = widget.weather.when(
-      loading: () => true,
-      error: (error, stack) => true,
-      data: (snapshot) => snapshot != null,
-    );
+    final weather = widget.weather;
     final onImage = !widget.wide;
     final primary = onImage ? Colors.white : tokens.textPrimary;
     final muted = onImage ? _onNightPhotoSecondary : tokens.textSecondary;
@@ -724,11 +721,11 @@ class _HomeClockState extends State<_HomeClock> {
     return LayoutBuilder(
       key: const ValueKey('home-clock'),
       builder: (context, constraints) {
-        if (!hasWeather) return timeReadout;
+        if (weather == null) return timeReadout;
         final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final stacked = constraints.maxWidth < 350 * textScale;
         final weatherReadout = _HomeWeather(
-          weather: widget.weather,
+          snapshot: weather,
           wide: widget.wide,
         );
 
@@ -830,324 +827,111 @@ class _HomeTimeReadout extends StatelessWidget {
   }
 }
 
-class _HomeWeather extends ConsumerWidget {
+class _HomeWeather extends StatelessWidget {
   const _HomeWeather({
-    required this.weather,
+    required this.snapshot,
     required this.wide,
   });
 
-  final AsyncValue<WeatherSnapshot?> weather;
+  final WeatherSnapshot snapshot;
   final bool wide;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final onImage = !wide;
     final primary = onImage ? Colors.white : tokens.textPrimary;
     final muted = onImage ? _onNightPhotoSecondary : tokens.textSecondary;
-    final location = ref.watch(weatherLocationProvider);
-
-    return weather.when(
-      loading: () => _WeatherSurface(
+    final city = snapshot.city;
+    final weatherLabel = [
+      if (city != null) city,
+      snapshot.weatherText,
+      '${snapshot.temperature.round()} 度',
+      '最高 ${snapshot.temperatureMax.round()} 度',
+      '最低 ${snapshot.temperatureMin.round()} 度',
+      if (snapshot.humidity case final humidity?) '湿度 ${humidity.round()}%',
+    ].join('，');
+    return Semantics(
+      container: true,
+      label: weatherLabel,
+      excludeSemantics: true,
+      child: _WeatherSurface(
         onImage: onImage,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                color: muted,
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text(
+                snapshot.weatherEmoji,
+                style: const TextStyle(fontSize: 29),
               ),
             ),
             const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                '正在获取天气',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: primary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      error: (error, stack) => _WeatherUnavailable(
-        onImage: onImage,
-        location: location,
-        onLocate: () =>
-            ref.read(weatherLocationProvider.notifier).requestPermission(),
-        onOpenAppSettings: () =>
-            ref.read(weatherLocationProvider.notifier).openAppSettings(),
-        onOpenLocationSettings: () =>
-            ref.read(weatherLocationProvider.notifier).openLocationSettings(),
-      ),
-      data: (snapshot) {
-        if (snapshot == null) return const SizedBox.shrink();
-        final weatherLabel = [
-          snapshot.city,
-          snapshot.weatherText,
-          '${snapshot.temperature.round()} 度',
-          '最高 ${snapshot.temperatureMax.round()} 度',
-          '最低 ${snapshot.temperatureMin.round()} 度',
-          if (snapshot.humidity case final humidity?) '湿度 ${humidity.round()}%',
-        ].join('，');
-        return Semantics(
-          container: true,
-          label: weatherLabel,
-          excludeSemantics: true,
-          child: _WeatherSurface(
-            onImage: onImage,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Text(
-                    snapshot.weatherEmoji,
-                    style: const TextStyle(fontSize: 29),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            '${snapshot.temperature.round()}°',
-                            style: AppTheme.num(
-                              context,
-                              size: 29,
-                              weight: FontWeight.w600,
-                              color: primary,
-                              letterSpacing: -1,
-                            ),
-                          ),
-                          Text(
-                            snapshot.weatherText,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
                       Text(
-                        snapshot.city,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: muted,
+                        '${snapshot.temperature.round()}°',
+                        style: AppTheme.num(
+                          context,
+                          size: 29,
+                          weight: FontWeight.w600,
+                          color: primary,
+                          letterSpacing: -1,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 3,
-                        children: [
-                          _WeatherMetric(
-                            text: '↑ ${snapshot.temperatureMax.round()}°',
-                            color: muted,
-                          ),
-                          _WeatherMetric(
-                            text: '↓ ${snapshot.temperatureMin.round()}°',
-                            color: muted,
-                          ),
-                          if (snapshot.humidity != null)
-                            _WeatherMetric(
-                              text: '湿度 ${snapshot.humidity!.round()}%',
-                              color: muted,
-                            ),
-                        ],
+                      Text(
+                        snapshot.weatherText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: primary,
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// 天气没出来时卡片显示什么。
-///
-/// 要分开的两种情况：**有位置、只是请求失败**（那是网络或服务端的锅，用户没有
-/// 任何可做的事，只能说「稍后自动重试」），和**根本没有位置**（这里必须给一条
-/// 出路，否则那张卡片就是一个永远点不动的死物）。
-///
-/// 失败原因不同，出路也不同：能再问的给「重试」，被永久拒绝或系统定位关着的
-/// 只能去设置。把三种都写成「稍后自动重试」，等于让用户一直点一个不会好的按钮。
-class _WeatherUnavailable extends StatelessWidget {
-  const _WeatherUnavailable({
-    required this.onImage,
-    required this.location,
-    required this.onLocate,
-    required this.onOpenAppSettings,
-    required this.onOpenLocationSettings,
-  });
-
-  final bool onImage;
-  final WeatherLocationState location;
-  final VoidCallback onLocate;
-  final VoidCallback onOpenAppSettings;
-  final VoidCallback onOpenLocationSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final primary = onImage ? Colors.white : tokens.textPrimary;
-    final muted = onImage ? _onNightPhotoSecondary : tokens.textSecondary;
-
-    if (location.status == WeatherLocationStatus.locating) {
-      return _WeatherSurface(
-        onImage: onImage,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                color: muted,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                '正在获取位置',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: primary,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final (String title, String? action, VoidCallback? onTap) =
-        switch (location.status) {
-      WeatherLocationStatus.idle => ('位置未知', '使用我的位置', onLocate),
-      WeatherLocationStatus.permissionDenied => ('未获得定位权限', '重试', onLocate),
-      WeatherLocationStatus.permissionDeniedForever => (
-          '定位权限已关闭',
-          '去设置',
-          onOpenAppSettings,
-        ),
-      WeatherLocationStatus.serviceDisabled => (
-          '系统定位未开启',
-          '去设置',
-          onOpenLocationSettings,
-        ),
-      WeatherLocationStatus.unavailable => ('无法获取位置', '重试', onLocate),
-      _ => ('天气暂不可用', null, null),
-    };
-
-    return _WeatherSurface(
-      onImage: onImage,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: primary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (action != null && onTap != null)
-            _LocationAction(label: action, onTap: onTap, onImage: onImage)
-          else
-            Text(
-              '稍后自动重试',
-              style: TextStyle(fontSize: 11, color: muted),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 「使用我的位置 / 重试 / 去设置」那颗小胶囊。
-///
-/// 做成按钮而不是把整张卡变成可点区域：卡片平时是纯展示，一旦整块可点，
-/// 用户会以为点它能看到更详细的天气，结果弹出一个权限框。
-class _LocationAction extends StatelessWidget {
-  const _LocationAction({
-    required this.label,
-    required this.onTap,
-    required this.onImage,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final bool onImage;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final foreground = onImage ? Colors.white : tokens.textPrimary;
-
-    return Pressable(
-      key: const ValueKey('home-weather-locate'),
-      onTap: onTap,
-      semanticLabel: label,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          widthFactor: 1,
-          heightFactor: 1,
-          child: ExcludeSemantics(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(10, 5, 8, 5),
-              decoration: BoxDecoration(
-                color: onImage
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : tokens.accentSoft,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: onImage
-                      ? Colors.white.withValues(alpha: 0.22)
-                      : tokens.border,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
+                  if (city != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      city,
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: foreground,
+                        fontWeight: FontWeight.w500,
+                        color: muted,
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 3,
+                    children: [
+                      _WeatherMetric(
+                        text: '↑ ${snapshot.temperatureMax.round()}°',
+                        color: muted,
+                      ),
+                      _WeatherMetric(
+                        text: '↓ ${snapshot.temperatureMin.round()}°',
+                        color: muted,
+                      ),
+                      if (snapshot.humidity != null)
+                        _WeatherMetric(
+                          text: '湿度 ${snapshot.humidity!.round()}%',
+                          color: muted,
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 2),
-                  AppIcons.chevronRight(size: 13, color: foreground),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

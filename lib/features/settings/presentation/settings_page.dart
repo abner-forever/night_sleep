@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +16,8 @@ import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/ios_controls.dart';
+import '../../home/data/weather_location.dart';
+import '../../home/data/weather_service.dart';
 import '../data/app_cache.dart';
 import '../data/insight_credentials.dart';
 import '../data/model_catalog.dart';
@@ -70,6 +73,10 @@ class SettingsPage extends ConsumerWidget {
 
     final themeMode = settings?.themeMode ?? 'system';
     final goalHours = (settings?.sleepGoalMinutes ?? 480) / 60;
+    final showWeatherLocation = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS) &&
+        (kDebugMode || ref.watch(weatherBaseUrlProvider).trim().isNotEmpty);
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -113,6 +120,7 @@ class SettingsPage extends ConsumerWidget {
               subtitle: '使用手机传感器判断当前方位',
               onTap: () => context.go('/settings/compass'),
             ),
+            if (showWeatherLocation) const _WeatherLocationRow(),
           ],
         ),
         const SizedBox(height: 22),
@@ -238,6 +246,49 @@ class SettingsPage extends ConsumerWidget {
       hours % 1 == 0 ? '${hours.toInt()}' : hours.toStringAsFixed(1);
 }
 
+class _WeatherLocationRow extends ConsumerWidget {
+  const _WeatherLocationRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = AppTokens.of(context);
+    final status = ref.watch(weatherLocationProvider).status;
+    return _NavRow(
+      background: tokens.accentSoft,
+      icon: AppIcons.sun(size: 18, color: tokens.accent),
+      title: '天气定位',
+      subtitle: switch (status) {
+        WeatherLocationStatus.idle => '使用我的位置获取首页天气',
+        WeatherLocationStatus.locating => '正在获取位置',
+        WeatherLocationStatus.configured => '使用已配置的城市',
+        WeatherLocationStatus.ready => '已获取当前位置',
+        WeatherLocationStatus.permissionDenied => '未获得定位权限，点击重试',
+        WeatherLocationStatus.permissionDeniedForever => '定位权限已关闭，点击去设置',
+        WeatherLocationStatus.serviceDisabled => '系统定位未开启，点击去设置',
+        WeatherLocationStatus.unavailable => '无法获取位置，点击重试',
+      },
+      onTap: status == WeatherLocationStatus.locating ||
+              status == WeatherLocationStatus.ready ||
+              status == WeatherLocationStatus.configured
+          ? null
+          : () async {
+              final controller = ref.read(weatherLocationProvider.notifier);
+              // 用户可能已在系统设置中开启权限，先重试，再决定是否跳转。
+              await controller.requestPermission();
+              if (!context.mounted ||
+                  ref.read(weatherLocationProvider).status != status) {
+                return;
+              }
+              if (status == WeatherLocationStatus.permissionDeniedForever) {
+                await controller.openAppSettings();
+              } else if (status == WeatherLocationStatus.serviceDisabled) {
+                await controller.openLocationSettings();
+              }
+            },
+    );
+  }
+}
+
 /// 一条**导航行**：图标底板 + 两行文案 + 右侧箭头，整行可点。
 /// 「清除缓存」那一行。
 ///
@@ -357,7 +408,7 @@ class _NavRow extends StatelessWidget {
   final Widget icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -393,11 +444,12 @@ class _NavRow extends StatelessWidget {
               ],
             ),
           ),
-          AppIcons.chevronRight(
-            size: 18,
-            color: tokens.textMuted,
-            strokeWidth: 2,
-          ),
+          if (onTap != null)
+            AppIcons.chevronRight(
+              size: 18,
+              color: tokens.textMuted,
+              strokeWidth: 2,
+            ),
         ],
       ),
     );

@@ -142,6 +142,29 @@ void main() {
     );
   });
 
+  test('城市名缺失或为空时仍解析天气实况', () {
+    const weather = {
+      'temperature': 24.4,
+      'temperatureMax': 27,
+      'temperatureMin': 19,
+      'weatherCode': 1,
+      'weatherText': '多云',
+      'weatherEmoji': '⛅',
+      'isDay': false,
+      'windspeed': 12,
+    };
+
+    for (final payload in [
+      weather,
+      {...weather, 'city': '  '}
+    ]) {
+      final snapshot = WeatherSnapshot.fromJson(payload);
+      expect(snapshot.city, isNull);
+      expect(snapshot.temperature, 24.4);
+      expect(snapshot.weatherText, '多云');
+    }
+  });
+
   test('provider 层把请求失败上报为埋点，异常继续往上抛', () async {
     final log = _RecordingLog();
     final client = MockClient(

@@ -36,9 +36,7 @@ final weatherProvider = FutureProvider<WeatherSnapshot?>((ref) async {
 
   // 移动端有自己的定位能力，**拿不到位置就不该让服务端按请求 IP 猜城市**：
   // 国内宽带与移动网络的 IP 归属地登记经常不在所在城市（深圳的出口写成广州
-  // 是典型），用户会把那个错误城市当成真的。宁可让卡片走「使用我的位置」，
-  // 也不显示一个可能错到隔壁市的天气。桌面端没有定位能力，IP 兜底是唯一
-  // 来源，保持不变。
+  // 是典型）。这时等用户在设置页开启定位。桌面端仍使用 IP 兜底。
   //
   // 这一跳排在解析基址**之前**：既然注定不请求，就不该先花时间探本机服务。
   if (location == null && _deviceCanLocate) {
@@ -63,8 +61,7 @@ final weatherProvider = FutureProvider<WeatherSnapshot?>((ref) async {
       location: location ?? '',
     ).fetchCurrent();
   } on Object catch (error) {
-    // 埋点上报失败。异常继续往上抛：界面该显示什么错误仍显示什么，
-    // 埋点只是旁路，不改变任何一条既有路径。
+    // 埋点只记失败类别，原异常继续交给 provider。
     ref
         .read(eventLogProvider)
         .track('weather_fetch_failed', weatherFailureFields(error));
@@ -124,8 +121,7 @@ bool get _deviceCanLocate {
   return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
 }
 
-/// 移动端这次没有可靠位置。界面不看异常类型，而是按 [weatherLocationProvider]
-/// 的状态给出对应出路（「使用我的位置 / 重试 / 去设置」）。
+/// 移动端这次没有可靠位置。
 class WeatherLocationRequired implements Exception {
   const WeatherLocationRequired();
 }
@@ -148,7 +144,7 @@ Future<String?> _resolveLocationQuery(Ref ref) async {
 
   // 定位是**旁路**，不能拖死天气：插件缺失、平台不支持、权限接口本身卡住时，
   // 这里一律退成「不带位置」，让服务端按 IP 兜底。没有这层兜底，一个卡住的
-  // 平台调用会让卡片永远停在「正在获取天气」。
+  // 平台调用会让天气请求一直等待。
   try {
     final result = await ref
         .read(deviceLocationProvider)
