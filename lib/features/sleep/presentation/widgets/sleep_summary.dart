@@ -51,12 +51,14 @@ class SleepTimes extends StatelessWidget {
                   ? AppIcons.bed(size: 12, color: tokens.textSecondary)
                   : AppIcons.sun(size: 12, color: tokens.textSecondary),
               const SizedBox(width: 4),
-              Text(
-                '${bedtime ? entry.bedtimeLabel : entry.wakeLabel} ${bedtime ? '入睡' : '起床'}',
-                style: AppTheme.num(context,
-                    size: size,
-                    weight: FontWeight.w400,
-                    color: tokens.textSecondary),
+              Flexible(
+                child: Text(
+                  '${bedtime ? entry.bedtimeLabel : entry.wakeLabel} ${bedtime ? '入睡' : '起床'}',
+                  style: AppTheme.num(context,
+                      size: size,
+                      weight: FontWeight.w400,
+                      color: tokens.textSecondary),
+                ),
               ),
             ],
           ),
@@ -267,15 +269,22 @@ class _MetricDivider extends StatelessWidget {
 }
 
 class SleepStageSummary extends StatelessWidget {
-  const SleepStageSummary(
-      {super.key, required this.entry, this.horizontal = false});
+  const SleepStageSummary({
+    super.key,
+    required this.entry,
+    this.horizontal = false,
+    this.highContrastText = false,
+  });
 
   final SleepEntry entry;
   final bool horizontal;
+  final bool highContrastText;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final captionColor =
+        highContrastText ? tokens.textSecondary : tokens.textMuted;
     final total =
         entry.stages.fold<int>(0, (sum, segment) => sum + segment.minutes);
     final stages = [
@@ -296,8 +305,10 @@ class SleepStageSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          Text(stage.label,
-              style: TextStyle(fontSize: 12, color: tokens.textSecondary)),
+          Flexible(
+            child: Text(stage.label,
+                style: TextStyle(fontSize: 12, color: tokens.textSecondary)),
+          ),
         ],
       );
       final duration = Text(
@@ -305,12 +316,14 @@ class SleepStageSummary extends StatelessWidget {
         style: AppTheme.num(context,
             size: horizontal ? 16 : 12,
             weight: FontWeight.w500,
-            color: total > 0 ? tokens.accent : tokens.textMuted),
+            color: total > 0
+                ? (highContrastText ? tokens.textPrimary : tokens.accent)
+                : captionColor),
       );
       final percent = Text(
         total > 0 ? '${(minutes / total * 100).round()}%' : '未测量',
         style: AppTheme.num(context,
-            size: 11, weight: FontWeight.w400, color: tokens.textMuted),
+            size: 11, weight: FontWeight.w400, color: captionColor),
       );
       return horizontal
           ? Expanded(
@@ -370,8 +383,7 @@ class SleepStageSummary extends StatelessWidget {
         if (total == 0)
           Text(
             '这一晚没有睡眠阶段数据。手写记录只有起止时间和主观质量；深睡、浅睡、REM 要等设备测量或导入之后才会显示。',
-            style:
-                TextStyle(fontSize: 11, height: 1.6, color: tokens.textMuted),
+            style: TextStyle(fontSize: 11, height: 1.6, color: captionColor),
           ),
       ],
     );

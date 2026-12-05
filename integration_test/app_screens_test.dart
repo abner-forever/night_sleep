@@ -36,7 +36,7 @@ void main() {
   );
 
   Future<void> settle(WidgetTester tester) async {
-    // 先推一帧：刚触发的导航（比如点「开始入睡」）要在这一帧之后才把目标页建出来，
+    // 先推一帧：刚触发的导航（比如点「进入睡眠模式」）要在这一帧之后才把目标页建出来，
     // 会话页的判据才有意义。
     await tester.pump();
     // 会话页两态（v3.2 的进行中、v3.3 的入睡前）的背景都是一个 60 秒循环的夜景动画，
@@ -143,26 +143,6 @@ void main() {
     }
   }
 
-  /// 同 [tapText]，但按子串找——会话页那条摘要读作「白噪音 · 音量 50%」，
-  /// 音量是变的，整串匹配不上。
-  Future<void> tapContaining(WidgetTester tester, String text) async {
-    final finder = find.textContaining(text);
-    if (finder.evaluate().isEmpty) {
-      try {
-        await tester.scrollUntilVisible(
-          finder,
-          240,
-          scrollable: find.byType(Scrollable).first,
-          maxScrolls: 12,
-        );
-      } catch (_) {
-        throw StateError('找不到「$text」');
-      }
-    }
-    await tester.tap(finder.first);
-    await settle(tester);
-  }
-
   /// 长按「结束睡眠」并显式推帧。
   ///
   /// 不能只 `await Future.delayed`：这一轮实测下来，集成测试的 live binding 里
@@ -234,8 +214,8 @@ void main() {
     });
 
     // ── 会话页：入睡前态 ───────────────────────────────────────────────────
-    // **趁状态干净时走**：会话要「先开一个」才到得了，而开完会把首页从「开始入睡」
-    // 换成「正在睡眠」。放在首页步骤之后、其余步骤之前，末尾按住到底把会话结束，
+    // **趁状态干净时走**：会话要「先开一个」才到得了，而开完会把首页从「进入睡眠模式」
+    // 换成「返回睡眠会话」。放在首页步骤之后、其余步骤之前，末尾按住到底把会话结束，
     // 首页也就还原了——顺带把「按住 → 评星」这条链路也拍进巡检。
     //
     // v3.3 起进页面还**没有**开始记录：首页那颗按钮只进页面，页内那颗「开始睡眠」
@@ -249,11 +229,11 @@ void main() {
       await settle(tester);
       await goHome(tester);
 
-      // 上一轮巡检可能留下一个没结束的会话，那首页就没有「开始入睡」。
-      if (find.text('开始入睡').evaluate().isNotEmpty) {
-        await tapText(tester, '开始入睡');
+      // 上一轮巡检可能留下一个没结束的会话，那首页就没有「进入睡眠模式」。
+      if (find.text('进入睡眠模式').evaluate().isNotEmpty) {
+        await tapText(tester, '进入睡眠模式');
       } else {
-        await tapContaining(tester, '正在睡眠');
+        await tapText(tester, '返回睡眠会话');
       }
       await settle(tester);
 
@@ -391,7 +371,7 @@ void main() {
 
     await step(tester, 'detail-sheet', () async {
       await selectTab(tester, AppTab.home);
-      await tapText(tester, '昨夜睡眠', reveal: true);
+      await tapText(tester, '最近一次睡眠', reveal: true);
       await Future<void>.delayed(hold);
       // Expanded, so the waveform and transcript are on screen too.
       //

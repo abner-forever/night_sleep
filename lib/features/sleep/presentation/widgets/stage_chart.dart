@@ -164,7 +164,12 @@ class StageLegend extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 stage.label,
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: style == StageLegendStyle.labelled
+                      ? tokens.textSecondary
+                      : tokens.textMuted,
+                ),
               ),
               const SizedBox(width: 4),
               Text(

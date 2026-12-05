@@ -63,7 +63,8 @@ class ScoreRing extends StatelessWidget {
               if (prominent) ...[
                 const SizedBox(height: 3),
                 Text(estimated ? '估算评分' : '睡眠评分',
-                    style: TextStyle(fontSize: 9, color: tokens.textSecondary)),
+                    style:
+                        TextStyle(fontSize: 11, color: tokens.textSecondary)),
               ],
             ],
           ),

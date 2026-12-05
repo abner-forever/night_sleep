@@ -20,13 +20,15 @@ class TonightComfortCard extends StatelessWidget {
   const TonightComfortCard({
     super.key,
     required this.weather,
+    required this.largeText,
     required this.actionLabel,
     required this.onAction,
   });
 
   final WeatherSnapshot weather;
+  final bool largeText;
 
-  /// 详情底部那颗按钮的文案。有会话在跑时不是「开始入睡」，而是回到会话。
+  /// 详情底部沿用首页会话入口的文案。
   final String actionLabel;
   final VoidCallback onAction;
 
@@ -53,23 +55,28 @@ class TonightComfortCard extends StatelessWidget {
               children: [
                 AppIcons.moon(size: 15, color: tokens.accent),
                 const SizedBox(width: 7),
-                Text(
-                  '今晚怎么睡',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: tokens.textMuted,
+                Expanded(
+                  child: Text(
+                    '今晚怎么睡',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                      color: tokens.textSecondary,
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Text(
-                  '夜里最低 ${advice.nightLow}°',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                    color: tokens.textMuted,
-                    fontFeatures: AppTheme.tabular,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '夜里最低 ${advice.nightLow}°',
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textSecondary,
+                      fontFeatures: AppTheme.tabular,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -90,7 +97,7 @@ class TonightComfortCard extends StatelessWidget {
             const SizedBox(height: 11),
             for (final (index, tip) in advice.tips.indexed) ...[
               if (index > 0) const SizedBox(height: 7),
-              _ComfortRow(tip: tip),
+              _ComfortRow(tip: tip, largeText: largeText),
             ],
           ],
         ),
@@ -101,36 +108,48 @@ class TonightComfortCard extends StatelessWidget {
 
 /// 首页卡片里的一行：话题 + 短结论。
 class _ComfortRow extends StatelessWidget {
-  const _ComfortRow({required this.tip});
+  const _ComfortRow({required this.tip, required this.largeText});
 
   final ComfortTip tip;
+  final bool largeText;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final label = Text(
+      _label(tip.topic),
+      style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+    );
+    final action = Text(
+      tip.action,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: tokens.textPrimary,
+      ),
+    );
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _iconFor(tip.topic, size: 14, color: tokens.accent),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 28,
-          child: Text(
-            _label(tip.topic),
-            style: TextStyle(fontSize: 10, color: tokens.textMuted),
-          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: _iconFor(tip.topic, size: 14, color: tokens.accent),
         ),
+        const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            tip.action,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: tokens.textSecondary,
-            ),
-          ),
+          child: largeText
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [label, const SizedBox(height: 2), action],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    label,
+                    const SizedBox(width: 8),
+                    Expanded(child: action),
+                  ],
+                ),
         ),
       ],
     );

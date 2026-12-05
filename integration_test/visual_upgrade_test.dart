@@ -175,7 +175,7 @@ void main() {
         }
         if (homePullOnly) continue;
         await Scrollable.ensureVisible(
-          tester.element(find.text('最近 7 条平均时长')),
+          tester.element(find.byKey(const ValueKey('home-noise-card'))),
           alignment: 0.4,
         );
         await checkpoint(tester, 'home-utilities-$mode');
@@ -191,7 +191,7 @@ void main() {
 
         final entries = container.read(sleepEntriesProvider).valueOrNull ?? [];
         if (entries.isNotEmpty) {
-          await tester.tap(find.text('昨夜睡眠'));
+          await tester.tap(find.text('最近一次睡眠'));
           await settle(tester);
           expect(find.byType(DetailSheet), findsOneWidget);
           await checkEdges(tester, 'detail-$mode');
