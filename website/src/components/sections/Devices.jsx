@@ -37,7 +37,7 @@ export default function Devices() {
             ))}
           </div>
           <p className="devices__theme-note">
-            {activeScreen === 'session' || activeScreen === 'sounds'
+            {activeScreen === 'session'
               ? '睡前会话始终使用深色夜景'
               : `${resolved === 'dark' ? '深色界面' : '浅色界面'} · 可在导航栏切换主题`}
           </p>
@@ -53,9 +53,9 @@ export default function Devices() {
             <div className="devices__meta">
               <span className="devices__tag">
                 <Smartphone size={14} />
-                {activeScreen === 'session' || activeScreen === 'sounds'
+                {activeScreen === 'session'
                   ? 'iPhone · 睡前会话'
-                  : 'iPhone · 底部导航'}
+                  : 'iPhone · 竖屏'}
               </span>
               <h3 className="devices__title">{selected.phoneTitle}</h3>
               <p className="devices__desc">{selected.phoneDesc}</p>

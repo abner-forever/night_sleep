@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_tokens.dart';
 import 'ios_glass_view.dart';
 
-/// 应用内共用的二次确认弹窗。iOS 液态玻璃可用时交给 UIKit，其他平台使用
+/// 应用内共用的二次确认弹窗。iOS 交给 UIKit，其他平台使用
 /// [CupertinoAlertDialog]。取消和点击蒙层都返回 `false`。
 Future<bool> showConfirmDialog(
   BuildContext context, {
@@ -19,19 +19,17 @@ Future<bool> showConfirmDialog(
   // 系统亮度可能仍是浅色，照抄会让弹窗底色与整个应用相反。
   final brightness = Theme.of(context).brightness;
 
-  if (IosGlassScope.of(context)) {
-    final confirmed = await tryShowIosGlassConfirmation({
-      'title': title,
-      'message': message,
-      'confirmLabel': confirmLabel,
-      'cancelLabel': cancelLabel,
-      'destructive': destructive,
-      'dark': brightness == Brightness.dark,
-      'tint': tokens.accent.toARGB32(),
-    });
-    if (!context.mounted) return false;
-    if (confirmed != null) return confirmed;
-  }
+  final nativeResult = await tryShowIosGlassConfirmation({
+    'title': title,
+    'message': message,
+    'confirmLabel': confirmLabel,
+    'cancelLabel': cancelLabel,
+    'destructive': destructive,
+    'dark': brightness == Brightness.dark,
+    'tint': tokens.accent.toARGB32(),
+  });
+  if (!context.mounted) return false;
+  if (nativeResult != null) return nativeResult;
 
   final confirmed = await showCupertinoDialog<bool>(
     context: context,

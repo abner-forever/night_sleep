@@ -71,21 +71,10 @@ class _QualityRatingSheetState extends State<_QualityRatingSheet> {
                       : () => Navigator.of(context).pop(_choice),
                 ),
                 const SizedBox(height: 10),
-                Pressable(
+                AppButton(
+                  label: '跳过',
                   onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      '跳过',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                  ),
+                  foregroundColor: tokens.textMuted,
                 ),
               ],
             ),

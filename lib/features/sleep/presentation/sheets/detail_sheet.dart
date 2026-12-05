@@ -11,7 +11,6 @@ import '../../../../core/config/app_config.dart';
 // `Insight` 行类，与本文件用的领域模型 `Insight` 同名。
 import '../../../../core/database/app_database.dart'
     show AppSetting, databaseProvider;
-import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_basics.dart';
@@ -30,6 +29,7 @@ import '../../data/sleep_repository.dart';
 import '../../domain/insight_prompt.dart';
 import '../../domain/sleep_entry.dart';
 import '../../domain/sleep_insight.dart';
+import '../../domain/sleep_math.dart';
 import '../widgets/sleep_summary.dart';
 import '../widgets/stage_chart.dart';
 import 'sound_card.dart';
@@ -120,12 +120,15 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
       if (refreshedEntry != null) {
         setState(() => _entry = refreshedEntry);
       }
-      ref
-          .read(toastProvider.notifier)
-          .show(_analysisSummary(settled, refreshedEntry));
+      ref.read(toastProvider.notifier).show(
+            _analysisSummary(settled, refreshedEntry),
+            type: settled > 0 ? ToastType.success : ToastType.info,
+          );
     } catch (error) {
       if (!mounted) return;
-      ref.read(toastProvider.notifier).show('分析失败：$error');
+      ref
+          .read(toastProvider.notifier)
+          .show('分析失败：$error', type: ToastType.error);
     } finally {
       if (mounted) setState(() => _analysingSounds = false);
     }
@@ -280,7 +283,7 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
     );
     if (!mounted) return;
     Navigator.of(context).pop();
-    ref.read(toastProvider.notifier).show('记录已删除。');
+    ref.read(toastProvider.notifier).show('记录已删除。', type: ToastType.success);
   }
 
   @override
@@ -293,6 +296,12 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
     final tokens = AppTokens.of(context);
     final entry = _entry;
     final score = entry.score;
+    final hours = entry.duration.inHours;
+    final minutes = entry.durationMinutes.remainder(60);
+    final metricLabel = TextStyle(fontSize: 12, color: tokens.textSecondary);
+    final metricUnit = metricLabel.copyWith(fontSize: 14, letterSpacing: 0);
+    final durationStyle =
+        AppTheme.num(context, size: 42, weight: FontWeight.w500);
     // The tag has to describe the text printed next to it, so both come from
     // the same place: model output when the model produced usable content,
     // otherwise the local rule-based summary. A model insight that came back
@@ -316,39 +325,65 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
                   size: 11,
                   weight: FontWeight.w400,
                   color: tokens.textSecondary)),
-          const SizedBox(height: 13),
-          Wrap(
-              spacing: 23,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SleepDuration(hours: entry.durationHours, size: 46),
-                if (score != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 17, vertical: 9),
-                    decoration: BoxDecoration(
-                        color: const Color(0x5C3478F6),
-                        border: Border.all(color: const Color(0x3073A8FF)),
-                        borderRadius: BorderRadius.circular(25)),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text('$score 分',
-                          style: AppTheme.num(context,
-                              size: 22, weight: FontWeight.w500)),
-                      const SizedBox(height: 3),
-                      Text(entry.isEstimated ? '本地估算' : '睡眠评分',
-                          style: TextStyle(
-                              fontSize: 9, color: tokens.textSecondary)),
-                    ]),
-                  ),
-              ]),
           const SizedBox(height: 15),
-          SleepTimes(entry: entry, size: 11),
+          Wrap(
+            spacing: 30,
+            runSpacing: 12,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('睡眠时长', style: metricLabel),
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    TextSpan(children: [
+                      if (hours > 0) ...[
+                        TextSpan(text: '$hours'),
+                        TextSpan(text: '\u00a0小时', style: metricUnit),
+                      ],
+                      if (minutes > 0 || hours == 0) ...[
+                        if (hours > 0) const TextSpan(text: ' '),
+                        TextSpan(text: '$minutes'),
+                        TextSpan(
+                          text: hours > 0 ? '\u00a0分' : '\u00a0分钟',
+                          style: metricUnit,
+                        ),
+                      ],
+                    ]),
+                    semanticsLabel: formatDuration(entry.duration),
+                    style: durationStyle,
+                  ),
+                ],
+              ),
+              if (score != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(entry.isEstimated ? '本地估算' : '睡眠评分',
+                        style: metricLabel),
+                    const SizedBox(height: 4),
+                    Text.rich(
+                      TextSpan(text: '$score', children: [
+                        TextSpan(text: '\u00a0分', style: metricUnit),
+                      ]),
+                      strutStyle: StrutStyle.fromTextStyle(durationStyle),
+                      style: AppTheme.num(
+                        context,
+                        size: 29,
+                        weight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SleepTimes(entry: entry, size: 12),
         ]),
       ),
       QuietSurface(
-        tint: const Color(0xDD10243C),
-        borderColor: const Color(0x0DADC9ED),
+        tint: const Color(0xDD293F32),
+        borderColor: const Color(0x0DD8DDCE),
         borderRadius: BorderRadius.circular(20),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -388,23 +423,12 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
           // 这一个在本机跑声学特征：不联网、不花 API 钱、随时可以重跑。
           // 它只在真有片段可分析时出现——没录到东西时点它没有任何意义。
           if (entry.hasSoundEvents)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            AppButton(
+              label: _analysingSounds ? '分析中…' : '重新分析',
               onTap: _analysingSounds ? null : _reanalyseSounds,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 2,
-                ),
-                child: Text(
-                  _analysingSounds ? '分析中…' : '重新分析',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: _analysingSounds ? tokens.textMuted : tokens.accent,
-                  ),
-                ),
-              ),
+              loading: _analysingSounds,
+              textStyle: const TextStyle(fontSize: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
         ],
       ),
@@ -529,12 +553,13 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
             // —— 这条被连着报回来两次。改成一个变灰的按钮 + 下方一句
             // 指名道姓的说明，与 `PrimaryAction` 的禁用态同一套做法：
             // 不假装可用，但把入口和原因都摆在明面上。
-            _InsightAction(
+            AppButton(
               label: _generating ? '生成中…' : '重新生成',
-              busy: _generating,
-              enabled: generation != null,
-              // 生成中禁用，避免连点发出多次计费请求。
+              loading: _generating,
               onTap: _generating || generation == null ? null : _regenerate,
+              variant: AppButtonVariant.outlined,
+              textStyle: const TextStyle(fontSize: 12),
+              haptic: false,
             ),
             if (generation == null) ...[
               const SizedBox(height: 8),
@@ -598,23 +623,25 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
         Row(
           children: [
             Expanded(
-              child: _SheetAction(
+              child: AppButton(
                 label: '编辑记录',
-                icon: AppIcons.pen(
+                leading: AppIcons.pen(
                     size: 16, color: tokens.accent, strokeWidth: 2),
-                foreground: tokens.accent,
-                background: tokens.accentSoft,
+                variant: AppButtonVariant.tonal,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                 onTap: _edit,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _SheetAction(
+              child: AppButton(
                 label: '删除记录',
-                icon: AppIcons.trash(
+                leading: AppIcons.trash(
                     size: 16, color: tokens.danger, strokeWidth: 2),
-                foreground: tokens.danger,
-                background: tokens.danger.withValues(alpha: 0.12),
+                variant: AppButtonVariant.destructive,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                 onTap: _delete,
               ),
             ),
@@ -685,10 +712,10 @@ class _DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
   static const double _rowHeight = kSubpageNavigationHeight;
 
   @override
-  double get minExtent => topInset + _rowHeight;
+  double get minExtent => maxExtent;
 
   @override
-  double get maxExtent => topInset + _rowHeight;
+  double get maxExtent => topInset + _rowHeight + 2 * kSubpageToolbarPadding;
 
   @override
   Widget build(
@@ -714,9 +741,9 @@ class _DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Color(0xF2061426),
-                      Color(0xCC061426),
-                      Color(0x00061426),
+                      Color(0xF2192A22),
+                      Color(0xCC192A22),
+                      Color(0x00192A22),
                     ],
                     stops: [0, 0.72, 1],
                   ),
@@ -728,8 +755,8 @@ class _DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
         Positioned(
           left: 16,
           right: 16,
-          top: topInset,
-          bottom: 0,
+          top: topInset + kSubpageToolbarPadding,
+          bottom: kSubpageToolbarPadding,
           child: Row(
             children: [
               SubpageBackButton(
@@ -762,66 +789,12 @@ class _DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
 }
 
 /// A full-width action button in the detail sheet's footer.
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.label,
-    required this.foreground,
-    required this.background,
-    required this.onTap,
-    this.icon,
-  });
-
-  final String label;
-  final Color foreground;
-  final Color background;
-  final VoidCallback onTap;
-  final Widget? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: () {
-        AppHaptics.tap();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(AppRadii.panel),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              IconTheme.merge(
-                data: IconThemeData(color: foreground),
-                child: icon!,
-              ),
-              const SizedBox(width: 7),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: foreground,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _DetailBackground extends StatelessWidget {
   const _DetailBackground();
 
   @override
   Widget build(BuildContext context) => const ColoredBox(
-        color: Color(0xFF061426),
+        color: DuskColors.canvas,
         child: Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
@@ -835,19 +808,17 @@ class _DetailBackground extends StatelessWidget {
                       alignment: Alignment(0, -.12))),
               child: DecoratedBox(
                   decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                    Color(0xED0D2B60),
-                    Color(0x99102950),
-                    Color(0xFF061426)
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xED475344),
+                    Color(0xCE293F32),
+                    DuskColors.canvas,
                   ],
-                          stops: [
-                    0,
-                    .48,
-                    1
-                  ]))),
+                  stops: [0, .48, 1],
+                ),
+              )),
             ),
           ),
         ),
@@ -859,68 +830,6 @@ class _DetailBackground extends StatelessWidget {
 /// 与洞察配置页那三个动作同一套观感（胶囊 + 转圈），但底色用卡片自身的
 /// 强调色系而不是 `accentSoft`：它嵌在已经铺了 `accentSoft` 的洞察卡里，
 /// 同色会糊成一片。
-class _InsightAction extends StatelessWidget {
-  const _InsightAction({
-    required this.label,
-    this.onTap,
-    this.busy = false,
-    this.enabled = true,
-  });
-
-  final String label;
-  final VoidCallback? onTap;
-  final bool busy;
-
-  /// False draws the muted "can't run yet" state. The caller pairs it with a
-  /// line saying exactly what is missing — never leave a disabled control
-  /// unexplained.
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Opacity(
-      opacity: enabled ? 1 : 0.55,
-      child: Pressable(
-        onTap: onTap,
-        haptic: false,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: enabled ? tokens.bgCard : tokens.bgMuted,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(
-              color: enabled
-                  ? tokens.accent.withValues(alpha: 0.35)
-                  : tokens.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (busy) ...[
-                const SizedBox(
-                  width: 11,
-                  height: 11,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: enabled ? tokens.accent : tokens.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// The provider and model a 「重新生成」 would use.
 ///

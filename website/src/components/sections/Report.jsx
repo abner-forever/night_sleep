@@ -16,12 +16,12 @@ export default function Report() {
           <div className="actual-report__copy">
             <span className="eyebrow">从一晚，到每一晚</span>
             <h3>
-              记录夜晚的细节，
+              昨晚睡了多久，
               <br />
-              <span className="gradient-text">也听听自己的感受。</span>
+              <span className="gradient-text">醒来感觉如何？</span>
             </h3>
             <p>
-              睡眠时间、夜间声音与醒后感受，各自有自己的位置。从记录出发，慢慢找到自己的节奏。
+              在睡眠详情里核对入睡和起床时间，回听有声响的片段。在「全部数据」里按周、月或年翻看，比较不同时期的作息。
             </p>
             <div className="actual-report__tags">
               <span>本地声音分析</span>
@@ -29,7 +29,7 @@ export default function Report() {
               <span>长期记录导出</span>
             </div>
             <small>
-              当前 iPhone 模拟器截图 · 包含演示数据
+              开发版 iPhone 模拟器截图 · 含演示数据
               <br />
               没有睡眠阶段数据时，不会推算深睡、浅睡或 REM。
             </small>

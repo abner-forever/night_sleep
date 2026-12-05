@@ -22,7 +22,9 @@
 - **Medium** · 快捷按钮、弹层把手和导航需要跟随文字放大、较大点击区和减弱动态效果。使用共享样式实现可复用修复。依据 `typography.md › Supporting Dynamic Type`、`motion.md › Leveraging platform capabilities`。
 - **Medium** · 保留紧凑窗口的四个同级标签和常规宽度的侧栏。使用宽度及安全区判断当前布局。iPhone Duo 折叠与保留区需要对应姿态验证。依据 `tab-bars.md › Platform considerations`、`designing-for-iphone-duo.md › Reserved regions`。
 
-## 令牌与布局
+## 审核时的令牌与布局
+
+下表记录本轮审核时的蓝色主题。当前暖色主题取值见 `lib/core/theme/app_tokens.dart`。
 
 | 全局角色 | 浅色 | 深色 | 对比检验 |
 | --- | --- | --- | --- |

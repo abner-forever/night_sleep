@@ -1124,10 +1124,11 @@ void main() {
 
     expect(await database.allRecords(), isEmpty);
     expect(find.text('昨晚睡得怎么样？'), findsNothing);
-    // 测试树里没有 ToastOverlay（它活在外壳里），只能直接读 provider。
+    // 单独挂载的会话页通过 provider 检查反馈。
     expect(
       ProviderScope.containerOf(tester.element(find.byType(SleepSessionPage)))
-          .read(toastProvider),
+          .read(toastProvider)
+          ?.message,
       contains('按住不放'),
       reason: '短按必须告诉用户正确的操作方式',
     );

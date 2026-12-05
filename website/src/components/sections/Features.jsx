@@ -4,21 +4,22 @@ import {
   Alarm,
   AudioLines,
   Mic,
+  Sun,
   Chart,
   Waves,
 } from '../ui/Icons.jsx'
 import './Features.css'
 
 // 与 locale 中 features.items 的顺序一一对应
-const ICONS = [Waves, AudioLines, Mic, AudioLines, Chart, Alarm]
+const ICONS = [Waves, AudioLines, Mic, Sun, Chart, Alarm]
 
 // 每个功能对应的辅助图示标签（取自同一份文案）
 const TAGS = [
   '开始 → 结束',
   '8 种夜景 · 5 种声音',
   '端侧模型',
-  '手动标注优先',
-  '趋势 · 备份 · 导出',
+  '当地天气',
+  '月历 · 全部数据',
   '提醒 · 评星',
 ]
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/haptics.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_icons.dart';
 import '../night_scene.dart';
 import '../night_style.dart';
@@ -154,15 +155,12 @@ class NightSceneChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelWidth = MediaQuery.textScalerOf(context).scale(_labelSize) *
         scene.label.runes.length;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
       onTap: onTap,
-      child: Semantics(
-        selected: selected,
-        button: true,
-        label: scene.label,
-        // 卡片里的标签 `Text` 会再生成一份语义，不排掉的话读屏会把「银河」念两遍。
-        excludeSemantics: true,
+      haptic: false,
+      selected: selected,
+      semanticLabel: scene.label,
+      child: ExcludeSemantics(
         child: SizedBox(
           width:
               labelWidth.clamp(NightStyle.scenePreviewWidth, double.infinity),

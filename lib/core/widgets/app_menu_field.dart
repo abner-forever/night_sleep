@@ -1,21 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
 import 'app_icons.dart';
+import 'ios_glass_view.dart';
+import 'liquid_glass.dart';
 
-/// 紧凑下拉选择器——原型里的 `ai-select-trigger` / `appearance-select-trigger`。
-///
-/// 菜单由 [PopupMenuButton] 渲染，**不画在树内**：调用点常常落在
-/// `GlassSurface` 里，而它的 `ClipRRect` 会把树内浮层裁掉，设计里那个悬空菜单
-/// 因此只能活在应用 overlay 上（洞察配置页那片卡片注释记的就是这个坑）。
-///
-/// 两种版式，由 [expand] 选：
-/// * `true`（默认）——标签在上、字段在下的竖排，字段撑满父级宽度。调用方必须用
-///   `Expanded` 之类**有界宽度**把它包住，否则内部的 `Expanded` 会报
-///   「无界约束下使用 flex」。
-/// * `false`——只有触发器本身，按内容收缩（配合 [minWidth]），用作列表行内
-///   右对齐的下拉。这一支不用 flex 子项，因此在**无界**宽度的行里也安全。
-class AppMenuField extends StatelessWidget {
+/// 行内或表单里的玻璃下拉，菜单挂在根 Overlay 上以避开列表裁剪。
+class AppMenuField extends StatefulWidget {
   const AppMenuField({
     super.key,
     required this.value,
@@ -28,117 +22,144 @@ class AppMenuField extends StatelessWidget {
     this.minWidth = 0,
   });
 
-  /// 字段上方的标签，仅在 [expand] 为真时渲染。
   final String? label;
-
-  /// 触发器上显示的文字。
   final String value;
-
   final List<String> options;
-
-  /// 当前选中项；为 `null` 时不画对勾。
   final String? selected;
-
   final ValueChanged<int> onPick;
-
-  /// 为假时只渲染一枚不可用的触发器，不接下拉。
   final bool enabled;
-
   final bool expand;
-
-  /// [expand] 为假时的最小宽度。
   final double minWidth;
+
+  @override
+  State<AppMenuField> createState() => _AppMenuFieldState();
+}
+
+class _AppMenuFieldState extends State<AppMenuField> {
+  static const _radius = BorderRadius.all(Radius.circular(AppRadii.panel));
+  static const _surfacePadding = 5.0;
+  static const _optionPadding = 9.0;
+  static const _checkSize = 15.0;
+  static const _checkGap = 6.0;
+  static const _minMenuWidth = 112.0;
+  static const _maxFormMenuWidth = 234.0;
+  static const _maxInlineMenuWidth = 170.0;
+  static const _menuScreenInset = 18.0;
+
+  final _focusNode = FocusNode();
+  final _triggerKey = GlobalKey();
+  bool _open = false;
+  double _triggerWidth = 0;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-
-    final trigger = Container(
-      constraints: BoxConstraints(minWidth: minWidth),
-      padding: EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: expand ? 10 : 9,
+    final enabled = widget.enabled && widget.options.isNotEmpty;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final hasNativeGlass = IosGlassScope.of(context);
+    final (menuWidth, horizontalPadding) = _menuGeometry(context);
+    final field = MenuAnchor(
+      childFocusNode: _focusNode,
+      useRootOverlay: true,
+      consumeOutsideTap: true,
+      animated: !reduceMotion,
+      onOpen: () {
+        final width =
+            _triggerKey.currentContext?.size?.width ?? widget.minWidth;
+        setState(() {
+          _open = true;
+          _triggerWidth = width;
+        });
+      },
+      onClose: () => setState(() => _open = false),
+      alignmentOffset: Offset(widget.expand ? 0 : -menuWidth, 6),
+      reservedPadding: const EdgeInsets.symmetric(vertical: 8),
+      clipBehavior: Clip.none,
+      style: MenuStyle(
+        alignment: widget.expand
+            ? AlignmentDirectional.bottomStart
+            : AlignmentDirectional.bottomEnd,
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        elevation: const WidgetStatePropertyAll(0),
+        backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      decoration: BoxDecoration(
-        color: tokens.bgInput,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        // 箭头贴右靠的是这一行。竖排版式里文字由 `Expanded` 吃满剩余宽度，
-        // 箭头自然被顶到最右，`start` 与 `spaceBetween` 没有区别；
-        // **行内版式没有 flex 子项**，而 `Container` 的 `minWidth` 会让 `Row` 比
-        // 内容宽出一截——不显式 `spaceBetween` 的话，多出来的宽度全留在右边，
-        // 箭头就浮在文字后面而不是贴着右端（原型 `.appearance-select-trigger`
-        // 正是 `justify-content: space-between`）。
-        mainAxisAlignment:
-            expand ? MainAxisAlignment.start : MainAxisAlignment.spaceBetween,
-        children: [
-          _value(tokens),
-          // 行内版式两侧挨在一起会粘住，按原型的 `gap: 8px` 留出间距；
-          // 它是 `spaceBetween` 之外的**最小**间距。
-          if (!expand) const SizedBox(width: 8),
-          AppIcons.chevronDown(
-            size: 15,
-            color: tokens.textMuted,
-            strokeWidth: 2,
+      builder: (context, controller, _) => LiquidGlass(
+        key: _triggerKey,
+        expandWidth: widget.expand,
+        blur: enabled && !hasNativeGlass ? 10 : 0,
+        rimOpacity: 0.55,
+        shadow: const [],
+        borderRadius: _radius,
+        tint:
+            enabled ? tokens.bgRaised.withValues(alpha: 0.92) : tokens.bgInput,
+        child: Pressable(
+          focusNode: _focusNode,
+          semanticLabel: widget.value,
+          feedbackRadius: _radius,
+          onTap: enabled
+              ? () {
+                  if (controller.isOpen) {
+                    controller.close();
+                  } else {
+                    controller.open();
+                  }
+                }
+              : null,
+          child: ExcludeSemantics(
+            child: DefaultTextStyle.merge(
+              style: TextStyle(
+                  color: enabled ? tokens.textPrimary : tokens.textMuted),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    minWidth: widget.minWidth,
+                    minHeight: appButtonTarget(context)),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: _trigger(context, tokens),
+                ),
+              ),
+            ),
           ),
-        ],
+        ),
       ),
+      menuChildren: [
+        LiquidGlass(
+          expandWidth: false,
+          blur: hasNativeGlass ? 0 : 18,
+          tint: tokens.sheetBg.withValues(alpha: hasNativeGlass ? 0.97 : 0.88),
+          borderRadius: _radius,
+          rimOpacity: 0.75,
+          padding: EdgeInsets.symmetric(
+              horizontal: horizontalPadding, vertical: _surfacePadding),
+          child: SizedBox(
+            width: menuWidth - 2 * horizontalPadding,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < widget.options.length; i++)
+                  _option(tokens, i),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
 
-    // 「没有可选项」是一个真实状态——服务商的模型列表还没拉回来——那时的空弹层
-    // 读起来像控件坏了，而不像「还没取到」。
-    final field = enabled
-        ? PopupMenuButton<int>(
-            tooltip: '',
-            position: PopupMenuPosition.under,
-            color: tokens.bgCardSolid,
-            elevation: 8,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: tokens.border),
-            ),
-            onSelected: onPick,
-            itemBuilder: (context) => [
-              for (var i = 0; i < options.length; i++)
-                PopupMenuItem<int>(
-                  value: i,
-                  height: 42,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          options[i],
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: options[i] == selected
-                                ? tokens.accent
-                                : tokens.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (options[i] == selected)
-                        AppIcons.check(
-                          size: 14,
-                          color: tokens.accent,
-                          strokeWidth: 2.5,
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-            child: trigger,
-          )
-        : trigger;
-
-    if (label == null) return field;
-
+    if (widget.label == null) return field;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label!,
+          widget.label!,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -151,18 +172,138 @@ class AppMenuField extends StatelessWidget {
     );
   }
 
-  /// 触发器上的当前值。竖排版式把它交给 `Expanded` 撑开，行内版式让它按内容收缩。
-  Widget _value(AppTokens tokens) {
-    final text = Text(
-      value,
+  (double, double) _menuGeometry(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final availableWidth = math.max(
+      0.0,
+      media.size.width - media.padding.horizontal - media.viewInsets.horizontal,
+    );
+    if (widget.expand && _triggerWidth > 0) {
+      final width = math.min(_triggerWidth, availableWidth);
+      return (width, math.min(_surfacePadding, width / 2));
+    }
+    final contentLimit =
+        widget.expand ? _maxFormMenuWidth : _maxInlineMenuWidth;
+    final triggerMinimum = _triggerWidth + 2 * _surfacePadding;
+    // 内容宽度上限让位于锚点，只有可用窗口宽度是硬限制。
+    final maxWidth = math.min(
+        availableWidth,
+        math.max(triggerMinimum,
+            math.min(contentLimit, availableWidth - 2 * _menuScreenInset)));
+    final horizontalPadding = math.min(
+      _surfacePadding,
+      math.max(0.0, (maxWidth - _triggerWidth) / 2),
+    );
+    final minWidth =
+        math.min(math.max(_minMenuWidth, triggerMinimum), maxWidth);
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    );
+    final labelStyle = Theme.of(context).textTheme.labelLarge;
+    // 所有选项按选中时的字重测量，切换选中项不会改变弹层宽度。
+    final measurementStyle =
+        labelStyle?.merge(_optionTextStyle(true)) ?? _optionTextStyle(true);
+    var width = minWidth;
+    for (final option in widget.options) {
+      painter.text = TextSpan(text: option, style: measurementStyle);
+      painter.layout();
+      final optionWidth = painter.width.ceilToDouble() +
+          2 * (horizontalPadding + _optionPadding) +
+          _checkSize +
+          _checkGap;
+      width = math.max(width, optionWidth);
+      if (width >= maxWidth) break;
+    }
+    painter.dispose();
+    return (math.min(width, maxWidth), horizontalPadding);
+  }
+
+  TextStyle _optionTextStyle(bool selected) => TextStyle(
+        fontSize: 14,
+        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      );
+
+  Widget _trigger(BuildContext context, AppTokens tokens) {
+    final label = Text(
+      widget.value,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
-        fontSize: expand ? 14 : 13,
-        fontWeight: expand ? FontWeight.w500 : FontWeight.w600,
-        color: enabled ? tokens.textPrimary : tokens.textMuted,
+        fontSize: widget.expand ? 14 : 13,
+        fontWeight: FontWeight.w600,
       ),
     );
-    return expand ? Expanded(child: text) : text;
+    final minWidth = math.max(0.0, widget.minWidth - 24);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: minWidth,
+        maxWidth: widget.expand
+            ? double.infinity
+            : math.max(minWidth, MediaQuery.sizeOf(context).width * 0.45),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          Flexible(child: label),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppDurations.control,
+              curve: AppMotion.standardCurve,
+              child:
+                  AppIcons.chevronDown(size: 16, color: tokens.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _option(AppTokens tokens, int index) {
+    final option = widget.options[index];
+    final selected = option == widget.selected;
+    return Semantics(
+      selected: selected,
+      child: MenuItemButton(
+        onPressed: () => widget.onPick(index),
+        style: MenuItemButton.styleFrom(
+          minimumSize: Size(0, appButtonTarget(context)),
+          padding: const EdgeInsets.symmetric(
+            horizontal: _optionPadding,
+            vertical: 8,
+          ),
+          foregroundColor: selected ? tokens.accent : tokens.textPrimary,
+          backgroundColor: selected ? tokens.accentSoft : null,
+          shape: const RoundedRectangleBorder(borderRadius: _radius),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                option,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _optionTextStyle(selected),
+              ),
+            ),
+            if (selected) ...[
+              const SizedBox(width: _checkGap),
+              AppIcons.check(
+                size: _checkSize,
+                color: tokens.accent,
+                strokeWidth: 2.1,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }

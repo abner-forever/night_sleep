@@ -11,7 +11,7 @@ SCREENS = {
     'all-data': 'history',
     'detail': 'detail',
     'settings': 'settings',
-    'sounds': 'session-sounds',
+    'sounds': 'sound-sheet',
 }
 TABLET_SCREENS = {'home', 'session', 'stats', 'settings', 'sounds'}
 README_IMAGES = {
@@ -26,6 +26,9 @@ def main():
     )
     parser.add_argument(
         'capture_directory', type=Path, help='包含 iphone / ipad 目录的截图路径',
+    )
+    parser.add_argument(
+        '--website-only', action='store_true', help='仅更新官网的 WebP 图片',
     )
     arguments = parser.parse_args()
     repository = Path(__file__).resolve().parent.parent
@@ -54,7 +57,7 @@ def main():
                 repository / 'website/public/screenshots' / f'{name}.webp',
                 quality=86, method=6,
             )
-            if name in README_IMAGES:
+            if not arguments.website_only and name in README_IMAGES:
                 image.save(repository / 'docs/images' / f'{name}.png', optimize=True)
             print(f'{name}: {image.width} × {image.height}')
 

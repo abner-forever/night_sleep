@@ -3,52 +3,47 @@ import 'package:material_ui/material_ui.dart';
 
 import '../night_style.dart';
 
-/// 原型 `SleepMoonMark` 的月亮，逐字转写它的 SVG。
-///
-/// **`<filter>` 那一段被去掉了**，这是实测的结果而不是偷懒：`flutter_svg` 2.3 会
-/// 静默丢弃 `<filter>`（控制台打一行 `unhandled element <filter/>`），渐变与裁剪
-/// 都正常、外发光却不在，而且不抛异常。发光改由 [SleepMoonOrbit] 那圈径向光晕
-/// 近似——原型自己的 `.sleep-moon-orbit::before/::after` 也各画了一圈光晕，
-/// 所以这里近似的是同一层东西，不是凭空补一个形状。
-///
-/// 月亮的**上下浮动**动画与轨道光晕都在 [SleepMoonOrbit] 里，本组件只管月亮本身
-/// （没有缩放或透明度那一层）。
+const _sleepMoonOutline =
+    'M76 16C51 20 32 39 32 63c0 25 20 45 45 45 15 0 28-7 36-19'
+    '-9 4-19 5-29 3-22-4-36-23-33-45 2-14 11-25 25-31Z';
+
+/// 会话页的月牙轮廓。浮动和外部光晕由 [SleepMoonOrbit] 绘制。
 const String sleepMoonSvg = '''
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="14 0 120 120">
   <defs>
     <linearGradient id="sleep-moon-body" x1="24" y1="18" x2="96" y2="104"
       gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f5f7ff"/>
-      <stop offset=".42" stop-color="#c8d4ff"/>
-      <stop offset="1" stop-color="#8299eb"/>
+      <stop offset="0" stop-color="#fff7e6"/>
+      <stop offset=".42" stop-color="#e2d7ba"/>
+      <stop offset="1" stop-color="#9ba88d"/>
     </linearGradient>
     <linearGradient id="sleep-moon-edge" x1="42" y1="24" x2="83" y2="93"
       gradientUnits="userSpaceOnUse">
       <stop stop-color="#ffffff" stop-opacity=".78"/>
-      <stop offset="1" stop-color="#9cafef" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#d7dfc9" stop-opacity=".08"/>
     </linearGradient>
     <radialGradient id="sleep-moon-crater">
-      <stop stop-color="#6f82c8" stop-opacity=".5"/>
-      <stop offset=".72" stop-color="#aebcf2" stop-opacity=".18"/>
-      <stop offset="1" stop-color="#eef2ff" stop-opacity=".45"/>
+      <stop stop-color="#7f927f" stop-opacity=".5"/>
+      <stop offset=".72" stop-color="#bdc8ad" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#fff0da" stop-opacity=".45"/>
     </radialGradient>
     <clipPath id="sleep-moon-clip">
-      <path d="M78 17C53 20 34 39 34 63c0 25 20 44 45 42 14-1 26-8 34-19-8 4-17 6-26 4-22-4-36-24-33-46 2-13 11-23 24-27Z"/>
+      <path d="$_sleepMoonOutline"/>
     </clipPath>
   </defs>
-  <path d="M78 17C53 20 34 39 34 63c0 25 20 44 45 42 14-1 26-8 34-19-8 4-17 6-26 4-22-4-36-24-33-46 2-13 11-23 24-27Z"
+  <path d="$_sleepMoonOutline"
     fill="url(#sleep-moon-body)"/>
   <g clip-path="url(#sleep-moon-clip)">
-    <ellipse cx="45" cy="62" rx="9" ry="7" fill="url(#sleep-moon-crater)"
+    <ellipse cx="43" cy="63" rx="7" ry="5" fill="url(#sleep-moon-crater)"
       transform="rotate(-18 45 62)"/>
-    <ellipse cx="61" cy="87" rx="6.5" ry="5" fill="url(#sleep-moon-crater)"
+    <ellipse cx="63" cy="91" rx="6" ry="4" fill="url(#sleep-moon-crater)"
       transform="rotate(22 61 87)"/>
-    <ellipse cx="49" cy="39" rx="4" ry="3" fill="url(#sleep-moon-crater)"/>
-    <path d="M27 77c18-8 35-24 47-48" fill="none" stroke="url(#sleep-moon-edge)"
+    <ellipse cx="48" cy="38" rx="3.5" ry="2.5" fill="url(#sleep-moon-crater)"/>
+    <path d="M29 74c17-9 32-24 41-44" fill="none" stroke="url(#sleep-moon-edge)"
       stroke-width="5" stroke-linecap="round"/>
   </g>
-  <path d="M78 17C53 20 34 39 34 63c0 25 20 44 45 42" fill="none"
-    stroke="rgba(255,255,255,.58)" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M76 16C51 20 32 39 32 63c0 25 20 45 45 45" fill="none"
+    stroke="#FFFFFF" stroke-opacity=".58" stroke-width="1.2" stroke-linecap="round"/>
 </svg>
 ''';
 

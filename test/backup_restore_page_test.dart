@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/database/app_database.dart' show AppDatabase;
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/widgets/app_button.dart';
 import 'package:night_sleep/features/settings/data/export_storage.dart';
 import 'package:night_sleep/features/settings/data/sleep_backup_service.dart';
 import 'package:night_sleep/features/settings/domain/sleep_backup.dart';
@@ -151,7 +152,7 @@ void main() {
 
   testWidgets('辅助字号下主次动作独立纵排，吸顶标题使用实色底板', (tester) async {
     await pumpPage(tester, largeText: true);
-    final choose = find.widgetWithText(OutlinedButton, '选择文件');
+    final choose = find.widgetWithText(AppButton, '选择文件');
     await tester.scrollUntilVisible(choose, 160);
     await tester.pumpAndSettle();
 

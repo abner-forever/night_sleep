@@ -29,7 +29,7 @@ export default function PrivacyPolicy() {
         <header className="privacy-policy__header">
           <p className="privacy-policy__eyebrow">夜深 · 数据与隐私</p>
           <h1 id="privacy-title">隐私协议</h1>
-          <p className="privacy-policy__date">更新日期：2026 年 10 月 25 日<br />生效日期：2026 年 10 月 25 日</p>
+          <p className="privacy-policy__date">更新日期：2026 年 12 月 5 日<br />生效日期：2026 年 12 月 5 日</p>
           <p>「夜深」是一款本地优先的睡眠记录应用，由个人开发者（项目账号：abner-forever，以下简称“我们”）开发与维护。本协议适用于夜深 App 及其官方网站，说明我们如何处理信息，以及你如何管理自己的数据。</p>
           <p>隐私联系邮箱：<a href={`mailto:${contactEmail}`}>{contactEmail}</a>。</p>
         </header>
@@ -75,11 +75,12 @@ export default function PrivacyPolicy() {
           <ul>
             <li><strong>麦克风：</strong>开启夜间录音时申请，用于录制环境声音。Android 使用麦克风前台服务及持续通知支持后台录音；iOS 使用系统允许的后台音频能力。你可关闭录音开关，或在系统设置中撤销权限。</li>
             <li><strong>通知：</strong>启用睡眠提醒等相关功能时申请，用于本地提醒及录音状态提示；不用于广告推送。拒绝通知可能影响提醒展示。</li>
+            <li><strong>天气定位：</strong>在设置中点“使用我的位置”时申请定位权限，用于查询城市天气。你可以在系统设置中撤销授权。</li>
             <li><strong>运动与方向传感器：</strong>用于罗盘的方位和姿态显示；若系统要求相应授权，你可拒绝，届时相关显示可能不可用。</li>
             <li><strong>安装应用（Android）：</strong>你确认更新时，系统可能要求允许本应用安装未知来源的安装包，仅用于交由系统安装本应用的更新。你可拒绝或在系统设置中撤销。</li>
             <li><strong>网络与开机恢复提醒：</strong>网络用于首页天气、可选洞察、版本检查、更新下载及打开网页；Android 接收系统开机事件以恢复你已设置的本地提醒。</li>
           </ul>
-          <p>App 不申请通讯录、短信、相机或 GPS 定位权限，也不要求访问整个相册或全部共享文件来保存睡眠记录。拒绝可选权限只影响对应功能。</p>
+          <p>App 不申请通讯录、短信或相机权限，也不要求访问整个相册或全部共享文件来保存睡眠记录。拒绝可选权限只影响对应功能。</p>
         </section>
 
         <section aria-labelledby="privacy-third-parties">
@@ -90,9 +91,9 @@ export default function PrivacyPolicy() {
             <li><strong>OpenAI：</strong>你选择时用于模型列表、连通性测试及联网洞察。接口域名：api.openai.com。<a href="https://openai.com/policies/privacy-policy/" rel="noreferrer">查看 OpenAI 隐私政策</a>。</li>
             <li><strong>Anthropic：</strong>当前版本仅支持使用你的认证信息获取模型列表，未接通其洞察生成与余额接口。接口域名：api.anthropic.com。<a href="https://www.anthropic.com/legal/privacy" rel="noreferrer">查看 Anthropic 隐私政策</a>。</li>
             <li><strong>GitHub：</strong>提供官网托管、公开版本查询、安装包下载及你主动使用的问题反馈。<a href="https://docs.github.com/zh/site-policy/privacy-policies/github-general-privacy-statement" rel="noreferrer">查看 GitHub 隐私声明</a>。</li>
-            <li><strong>夜深天气服务：</strong>接收 App 的天气请求、请求 IP（用于城市级粗略定位）及可选城市名称，并返回当前天气。该服务由本项目维护，不接收睡眠记录、录音或 API Key。</li>
+            <li><strong>夜深天气服务：</strong>接收请求 IP，以及天气查询所用的城市名称或保留两位小数的经纬度，返回当地天气。该服务由本项目维护，不接收睡眠记录、录音或 API Key。</li>
             <li><strong>和风天气（QWeather）：</strong>接收由夜深天气服务转发的城市级位置或坐标及请求时间，用于返回天气实况和预报。接口域名：qweather.com。天气服务不会把你的昼夜记录发送给和风天气。</li>
-            <li><strong>ip-api.com：</strong>未指定城市时，夜深天气服务可能将请求 IP 发送给 ip-api.com，以获得城市级大致位置。该服务不接收 GPS 精度位置、睡眠记录或录音。接口域名：ip-api.com。</li>
+            <li><strong>IP 城市定位：</strong>在支持按 IP 查城市的环境中，未指定位置时，天气服务可使用 Cloudflare 提供的大致位置，或向 IP 定位服务（默认 ipwho.is）发送请求 IP 查询城市。在手机和平板上，未取得位置时不会按请求 IP 猜测城市。</li>
             <li><strong>系统 WebView 与文件选择：</strong>WebView 仅用于显示网页，不注入睡眠数据、密钥或连接本地数据的 JavaScript 接口；导出与默认导入使用应用内设置的本地目录，手动导入时由系统文件选择器只返回你选中的文件。</li>
           </ul>
           <p>本地数据库、录音、音频播放、通知、安全存储和端侧模型等组件用于在设备上实现对应功能，不因使用这些组件而向其作者上传你的睡眠数据。第三方政策可能更新，请在使用前阅读；你可通过停止使用相应功能来停止后续发送。</p>
@@ -117,7 +118,7 @@ export default function PrivacyPolicy() {
             <li><strong>删除记录：</strong>删除单条睡眠记录，同时删除关联的阶段、声音事件、洞察及对应录音文件。</li>
             <li><strong>删除录音：</strong>在“设置 → 睡眠设置 → 删除全部录音”清理录音片段与对应声音事件；关闭夜间录音可停止后续录制。</li>
             <li><strong>删除本地数据：</strong>在“设置 → 删除全部本地数据”删除睡眠记录、阶段、声音事件、洞察、进行中的会话及相关录音。该操作保留偏好设置和安全存储中的 API Key；如需删除密钥，请在“睡眠洞察”设置中另行点击“清除密钥”。</li>
-            <li><strong>撤回授权与停止发送：</strong>在系统设置关闭麦克风、通知等权限；停止使用联网洞察并清除 API Key，可停止后续向服务商发送请求。天气功能不申请 GPS 权限；如不希望请求携带网络 IP，可停止使用天气功能或在系统网络设置中限制本应用联网。撤回不会自动删除第三方已经收到的信息。</li>
+            <li><strong>撤回授权与停止发送：</strong>在系统设置关闭定位、麦克风、通知等权限；停止使用联网洞察并清除 API Key，可停止后续向服务商发送请求。撤销定位授权会阻止后续读取设备位置。撤回不会自动删除第三方已经收到的信息。</li>
             <li><strong>管理网页与外部副本：</strong>在浏览器或系统设置中管理网站存储、缓存和备份；在系统文件管理器中删除已导出的数据或撤回自定义目录授权。</li>
           </ul>
           <p>夜深没有注册账号，因此无需办理账号注销。我们无法远程读取、更正或恢复仅保存在你设备中的数据。若你需要行使查阅、复制、更正、删除、限制处理、撤回同意等适用权利，或对隐私处理有疑问、投诉，请发送邮件至 <a href={`mailto:${contactEmail}`}>{contactEmail}</a>；我们会在核实必要信息后尽快处理，通常在 15 个工作日内答复。核实时只会要求与请求有关的必要信息。</p>

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/confirm_dialog.dart';
-import 'package:night_sleep/core/widgets/ios_glass_view.dart';
 
 void main() {
   const message = '这一晚的睡眠记录、睡眠阶段与声音事件都会被永久删除，此操作无法撤销。';
@@ -15,14 +14,11 @@ void main() {
     WidgetTester tester, {
     required ValueChanged<bool> onResult,
     bool destructive = true,
-    bool useIosGlass = false,
     ThemeData? theme,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: theme ?? AppTheme.light(),
-        builder: (context, child) =>
-            IosGlassScope(enabled: useIosGlass, child: child!),
         home: Scaffold(
           body: Center(
             child: Builder(
@@ -50,14 +46,12 @@ void main() {
     WidgetTester tester, {
     required ValueChanged<bool> onResult,
     bool destructive = true,
-    bool useIosGlass = false,
     ThemeData? theme,
   }) async {
     await pumpHost(
       tester,
       onResult: onResult,
       destructive: destructive,
-      useIosGlass: useIosGlass,
       theme: theme,
     );
     await tester.tap(find.text('触发'));
@@ -166,13 +160,12 @@ void main() {
       await openDialog(
         tester,
         onResult: results.add,
-        useIosGlass: true,
         theme: AppTheme.dark(),
       );
       expect(find.byType(CupertinoAlertDialog), findsNothing);
     }
     expect(results, [true, false]);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('原生宿主未能呈现时使用 Flutter 备用弹窗', (tester) async {
     const channel = MethodChannel('night_sleep/ios_glass');
@@ -180,9 +173,9 @@ void main() {
       channel,
       (call) async => null,
     );
-    await openDialog(tester, onResult: (_) {}, useIosGlass: true);
+    await openDialog(tester, onResult: (_) {});
     expect(find.byType(CupertinoAlertDialog), findsOneWidget);
-  });
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('深色主题下弹窗亮度跟随应用，而不是系统', (tester) async {
     await openDialog(tester, onResult: (_) {}, theme: AppTheme.dark());

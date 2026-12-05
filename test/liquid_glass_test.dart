@@ -28,18 +28,21 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('玻璃'));
-    await tester.pumpAndSettle();
-
-    expect(taps, 1);
-    // 动画跑完必须回到原尺寸，不能停在按下的 0.976。
-    final scale = tester.widget<AnimatedScale>(
-      find.descendant(
-        of: find.byType(LiquidGlass),
-        matching: find.byType(AnimatedScale),
-      ),
+    final transform = find.descendant(
+      of: find.byType(LiquidGlass),
+      matching: find.byWidgetPredicate(
+          (widget) => widget is Transform && !widget.transformHitTests),
     );
-    expect(scale.scale, 1);
+    double scale() => tester.widget<Transform>(transform).transform.entry(0, 0);
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('玻璃')));
+    await tester.pump(const Duration(milliseconds: 110));
+    expect(scale(), lessThan(1));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    expect(scale(), 1);
   });
 
   testWidgets('expandWidth = false 时贴着内容，不为父级撑满', (tester) async {

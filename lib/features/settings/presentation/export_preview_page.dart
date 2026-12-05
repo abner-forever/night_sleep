@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/glass_surface.dart';
@@ -47,8 +48,7 @@ class _ExportPreviewPageState extends ConsumerState<ExportPreviewPage> {
       loading: () => _shell(const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(
-              child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
+          child: Center(child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
         ),
       ]),
       error: (_, __) => _shell([

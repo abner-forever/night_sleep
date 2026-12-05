@@ -130,6 +130,70 @@ void main() {
     expect(source.controller.hasListener, isFalse);
   });
 
+  testWidgets('转过罗盘刻度轻触一次，抑制抖动、快转和无效读数', (tester) async {
+    final source = FakeCompassSource();
+    addTearDown(source.controller.close);
+    await pumpPage(tester, source);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final clicks = <Object?>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') clicks.add(call.arguments);
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    var timestamp = 1.0;
+    var previous = 355.0;
+    Future<void> turn(double heading,
+        {double dt = 0.1, int accuracy = 3}) async {
+      timestamp += dt;
+      source.controller.add(reading(heading,
+          timestamp: timestamp,
+          rotationRate: headingRadians(headingDelta(previous, heading)) / dt,
+          accuracy: accuracy));
+      previous = heading;
+      await tester.pump();
+    }
+
+    await turn(355);
+    expect(clicks, isEmpty);
+    await turn(359);
+    expect(clicks, ['HapticFeedbackType.heavyImpact']);
+    await turn(0.5);
+    await turn(359.5);
+    await turn(2);
+    expect(clicks, hasLength(1));
+    await turn(6);
+    await turn(1);
+    expect(clicks, List.filled(2, 'HapticFeedbackType.heavyImpact'));
+    await turn(352);
+    await turn(7);
+    expect(clicks, List.filled(3, 'HapticFeedbackType.heavyImpact'));
+    clicks.clear();
+    await turn(32, dt: 0.02);
+    await turn(32);
+    expect(clicks, isEmpty);
+    await turn(28);
+    expect(clicks, ['HapticFeedbackType.selectionClick']);
+    await turn(60, accuracy: 0);
+    await turn(80);
+    expect(clicks, hasLength(1));
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator
+        .push<void>(MaterialPageRoute(builder: (_) => const SizedBox())));
+    await tester.pumpAndSettle();
+    await turn(130);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await turn(160);
+    expect(clicks, hasLength(1));
+    await turn(170);
+    expect(clicks, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('后台取消订阅，回前台重新连接', (tester) async {
     final source = FakeCompassSource();
     addTearDown(source.controller.close);

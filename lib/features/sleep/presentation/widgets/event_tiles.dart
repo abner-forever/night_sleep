@@ -161,7 +161,7 @@ class EventTileGrid extends StatelessWidget {
   }
 }
 
-/// 回顾页与手动补录共用的睡眠事件胶囊组。
+/// 回顾页与手动补录共用的事件多选。「一切安稳」清空所有事件。
 class SleepEventPicker extends StatelessWidget {
   const SleepEventPicker({
     super.key,
@@ -177,89 +177,70 @@ class SleepEventPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final hasEvents =
-        events.snore || events.talk || events.restless || events.nightmare;
+    void select(LoggedEvents next) {
+      AppHaptics.select();
+      onChanged(next);
+    }
 
+    final chips = [
+      _SleepEventChip(
+        key: ValueKey('$keyPrefix-calm'),
+        label: '一切安稳',
+        selected: !events.any,
+        color: tokens.good,
+        icon: (color) => AppIcons.moon(size: 18, color: color),
+        onTap: () {
+          if (events.any) select(LoggedEvents.none);
+        },
+      ),
+      _SleepEventChip(
+        key: ValueKey('$keyPrefix-打鼾'),
+        label: '打鼾',
+        selected: events.snore,
+        color: tokens.warn,
+        icon: (color) => AppIcons.snore(size: 18, color: color),
+        onTap: () => select(events.copyWith(snore: !events.snore)),
+      ),
+      _SleepEventChip(
+        key: ValueKey('$keyPrefix-说梦话'),
+        label: '说梦话',
+        selected: events.talk,
+        color: tokens.accentBlue,
+        icon: (color) => AppIcons.bubble(size: 18, color: color),
+        onTap: () => select(events.copyWith(talk: !events.talk)),
+      ),
+      _SleepEventChip(
+        key: ValueKey('$keyPrefix-辗转难眠'),
+        label: '辗转难眠',
+        selected: events.restless,
+        color: tokens.accentViolet,
+        icon: (color) => AppIcons.restlessSleep(size: 18, color: color),
+        onTap: () => select(events.copyWith(restless: !events.restless)),
+      ),
+      _SleepEventChip(
+        key: ValueKey('$keyPrefix-噩梦'),
+        label: '噩梦',
+        selected: events.nightmare,
+        color: tokens.danger,
+        icon: (color) => AppIcons.nightmare(size: 18, color: color),
+        onTap: () => select(events.copyWith(nightmare: !events.nightmare)),
+      ),
+    ];
+    // 后两项一起换行，宽屏可与前三项同行，大字号下组内还能换行。
+    const spacing = 6.0;
+    const runSpacing = 7.0;
     return Wrap(
-      spacing: 9,
-      runSpacing: 9,
+      spacing: spacing,
+      runSpacing: runSpacing,
       children: [
-        _SleepEventChip(
-          key: ValueKey('$keyPrefix-calm'),
-          calm: true,
-          label: '一切安稳',
-          selected: !hasEvents,
-          color: tokens.good,
-          icon: (color) => AppIcons.moon(
-            size: 18,
-            color: color,
-            strokeWidth: 1.6,
-          ),
-          onTap: () {
-            AppHaptics.select();
-            onChanged(LoggedEvents.none);
-          },
-        ),
-        _SleepEventChip(
-          key: ValueKey('$keyPrefix-打鼾'),
-          label: '打鼾',
-          selected: events.snore,
-          color: tokens.warn,
-          icon: (color) => AppIcons.snore(
-            size: 18,
-            color: color,
-            strokeWidth: 1.6,
-          ),
-          onTap: () {
-            AppHaptics.select();
-            onChanged(events.copyWith(snore: !events.snore));
-          },
-        ),
-        _SleepEventChip(
-          key: ValueKey('$keyPrefix-说梦话'),
-          label: '说梦话',
-          selected: events.talk,
-          color: tokens.accentBlue,
-          icon: (color) => AppIcons.bubble(
-            size: 18,
-            color: color,
-            strokeWidth: 1.6,
-          ),
-          onTap: () {
-            AppHaptics.select();
-            onChanged(events.copyWith(talk: !events.talk));
-          },
-        ),
-        _SleepEventChip(
-          key: ValueKey('$keyPrefix-辗转难眠'),
-          label: '辗转难眠',
-          selected: events.restless,
-          color: tokens.accentViolet,
-          icon: (color) => AppIcons.sparkle(
-            size: 18,
-            color: color,
-            strokeWidth: 1.6,
-          ),
-          onTap: () {
-            AppHaptics.select();
-            onChanged(events.copyWith(restless: !events.restless));
-          },
-        ),
-        _SleepEventChip(
-          key: ValueKey('$keyPrefix-噩梦'),
-          label: '噩梦',
-          selected: events.nightmare,
-          color: tokens.danger,
-          icon: (color) => AppIcons.moon(
-            size: 18,
-            color: color,
-            strokeWidth: 1.6,
-          ),
-          onTap: () {
-            AppHaptics.select();
-            onChanged(events.copyWith(nightmare: !events.nightmare));
-          },
-        ),
+        Wrap(
+            spacing: spacing,
+            runSpacing: runSpacing,
+            children: chips.sublist(0, 3)),
+        Wrap(
+            spacing: spacing,
+            runSpacing: runSpacing,
+            children: chips.sublist(3)),
       ],
     );
   }
@@ -273,7 +254,6 @@ class _SleepEventChip extends StatelessWidget {
     required this.color,
     required this.icon,
     required this.onTap,
-    this.calm = false,
   });
 
   final String label;
@@ -281,67 +261,58 @@ class _SleepEventChip extends StatelessWidget {
   final Color color;
   final Widget Function(Color) icon;
   final VoidCallback onTap;
-  final bool calm;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return Semantics(
-      button: true,
+    final foreground = selected ? color : tokens.textSecondary;
+    return Pressable(
+      haptic: false,
+      onTap: onTap,
       selected: selected,
-      label: label,
-      excludeSemantics: true,
-      child: Pressable(
-        haptic: false,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: AppDurations.control,
-          curve: AppMotion.standardCurve,
-          constraints: const BoxConstraints(minHeight: 42),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: selected
-                ? colorMix(
-                    color,
-                    calm ? 0.18 : 0.14,
-                    tokens.bgCard,
-                  )
-                : tokens.bgCard,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-            border: Border.all(
-              color: selected
-                  ? colorMix(
-                      color,
-                      calm ? 0.28 : 0.38,
-                      tokens.border,
-                    )
-                  : tokens.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              icon(selected ? color : tokens.textMuted),
-              const SizedBox(width: 7),
-              AnimatedDefaultTextStyle(
-                duration: AppDurations.control,
-                curve: AppMotion.standardCurve,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? color : tokens.textSecondary,
-                ),
-                child: Text(label),
+      showFeedbackFill: false,
+      semanticLabel: label,
+      feedbackRadius: appButtonRadius,
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: appButtonTarget(context)),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : AppDurations.control,
+              curve: AppMotion.standardCurve,
+              constraints: const BoxConstraints(minHeight: 38),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: selected
+                    ? colorMix(color, 0.14, tokens.bgBase)
+                    : Colors.transparent,
+                borderRadius: appButtonRadius,
               ),
-              if (selected && !calm) ...[
-                const SizedBox(width: 5),
-                AppIcons.check(
-                  size: 13,
-                  color: color,
-                  strokeWidth: 2.4,
-                ),
-              ],
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  icon(selected ? color : tokens.textMuted),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

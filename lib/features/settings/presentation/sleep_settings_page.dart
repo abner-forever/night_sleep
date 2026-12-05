@@ -17,6 +17,7 @@ import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/hero_surface.dart';
 import '../../../core/widgets/ios_controls.dart';
+import '../../../core/widgets/rolling_number.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../../core/widgets/wheel_picker.dart';
 import '../../sleep/data/clip_store.dart';
@@ -138,6 +139,7 @@ class SleepSettingsPage extends ConsumerWidget {
         ref.read(microphonePermissionDeniedProvider.notifier).state = true;
         ref.read(toastProvider.notifier).show(
               '没有获得麦克风权限，夜间声音录制未开启。可在系统设置中允许「夜深」使用麦克风。',
+              type: ToastType.warning,
             );
         return;
       }
@@ -188,10 +190,14 @@ class SleepSettingsPage extends ConsumerWidget {
       ref.invalidate(recordingUsageProvider);
       ref.invalidate(sleepEntriesProvider);
       if (!context.mounted) return;
-      ref.read(toastProvider.notifier).show('已删除全部录音片段。');
+      ref
+          .read(toastProvider.notifier)
+          .show('已删除全部录音片段。', type: ToastType.success);
     } on Object {
       if (!context.mounted) return;
-      ref.read(toastProvider.notifier).show('删除失败，请稍后再试。');
+      ref
+          .read(toastProvider.notifier)
+          .show('删除失败，请稍后再试。', type: ToastType.error);
     }
   }
 
@@ -201,22 +207,13 @@ class SleepSettingsPage extends ConsumerWidget {
     required bool bedtime,
     required int currentMinutes,
   }) async {
-    var draft = minutesToClock(currentMinutes);
-    // 只有「完成」才提交草稿。
-    //
-    // 弹层里的滚动立刻改的是 `draft`，与「用户确认过」是两件事；不看返回值的话，
-    // 滚了轮再点「取消」也会落库并重排——用户明确放弃的那次改动照样生效，而且是静默生效。
-    final confirmed = await showPickerSheet(
+    final minutes = await showTimePickerSheet(
       context: context,
       title: bedtime ? '就寝提醒时间' : '起床提醒时间',
-      child: AppTimePicker(
-        value: draft,
-        onChanged: (value) => draft = value,
-      ),
+      minutes: currentMinutes,
     );
-    if (confirmed != true) return;
+    if (minutes == null || !context.mounted) return;
 
-    final minutes = clockToMinutes(draft);
     await _update(
       ref,
       bedtime
@@ -261,42 +258,37 @@ class SleepSettingsPage extends ConsumerWidget {
       children: [
         // ── 每晚睡眠目标 ─────────────────────────────────────────────────────
         const SectionHeader('每晚睡眠目标'),
-        // 这一页的 hero 卡（规格 §2.5）：描边 = `accent` 15% 混 `glassBorder`；
         HeroSurface(
           borderRadius: BorderRadius.circular(AppRadii.panel),
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
-          borderColor: tokens.border,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          borderColor: tokens.cardEdge,
           gradient: LinearGradient(colors: [tokens.bgCard, tokens.bgCard]),
-          shadow: const [],
+          shadow: tokens.quietShadow,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                height: 54,
-                child: Center(
-                  child: Container(
-                    width: 50,
-                    height: 50,
+              Row(
+                children: [
+                  Expanded(child: _GoalValue(hours: goalHours)),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 52,
+                    height: 52,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: tokens.accentSoft,
                     ),
-                    child: AppIcons.moon(
-                      size: 26,
-                      color: tokens.accent,
-                      strokeWidth: 1.6,
-                    ),
+                    child: AppIcons.moon(size: 30, color: tokens.accent),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 14),
-              _GoalValue(hours: goalHours),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Text(
                 goalFeedback(goalHours),
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                style: TextStyle(fontSize: 13, color: tokens.textSecondary),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               WakeSlider(
                 value: goalHours,
                 format: formatGoal,
@@ -307,26 +299,26 @@ class SleepSettingsPage extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
-              // 三个标签各自贴左 / 居中 / 贴右，用 `Stack` 定位而不是
-              // `space-between`：等宽只对两端的文字成立，中间那个会被挤偏。
-              const Stack(
+              const SizedBox(height: 2),
+              const Row(
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
+                  Expanded(
                     child: _GoalScaleLabel('5 小时'),
                   ),
-                  Align(
-                    alignment: Alignment.center,
-                    child: _GoalScaleLabel('推荐 7–9 小时', accent: true),
+                  Expanded(
+                    flex: 2,
+                    child: _GoalScaleLabel(
+                      '推荐 7–9 小时',
+                      accent: true,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: _GoalScaleLabel('12 小时'),
+                  Expanded(
+                    child: _GoalScaleLabel('12 小时', textAlign: TextAlign.end),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   for (final hours in const [7, 8, 9]) ...[
@@ -383,6 +375,7 @@ class SleepSettingsPage extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   IosToggle(
                     value: bedtimeEnabled,
                     semanticLabel: '就寝提醒',
@@ -422,6 +415,7 @@ class SleepSettingsPage extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   IosToggle(
                     value: wakeEnabled,
                     semanticLabel: '起床提醒',
@@ -673,9 +667,12 @@ class _ReminderLabel extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final content = Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runAlignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
           Text(
             title,
@@ -685,8 +682,7 @@ class _ReminderLabel extends StatelessWidget {
               color: tokens.textPrimary,
             ),
           ),
-          if (enabled) ...[
-            const SizedBox(height: 3),
+          if (enabled)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -696,13 +692,15 @@ class _ReminderLabel extends StatelessWidget {
                   strokeWidth: 1.8,
                 ),
                 const SizedBox(width: 5),
-                Text(
-                  time,
-                  style: AppTheme.num(
-                    context,
-                    size: 12,
-                    weight: FontWeight.w600,
-                    color: color,
+                Flexible(
+                  child: RollingNumber(
+                    time,
+                    style: AppTheme.num(
+                      context,
+                      size: 12,
+                      weight: FontWeight.w600,
+                      color: color,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 2),
@@ -713,7 +711,6 @@ class _ReminderLabel extends StatelessWidget {
                 ),
               ],
             ),
-          ],
         ],
       ),
     );
@@ -732,10 +729,7 @@ class _ReminderLabel extends StatelessWidget {
   }
 }
 
-/// 卡片中央的大号目标值：`8 小时` / `8 小时 30 分钟`。
-///
-/// 小时数是 42px、`-0.04em` 字距的 tabular 数字；单位退回 15px、字距归零
-/// （原型 `.sleep-goal-value span`），半小时那一截与小时数同字号。
+/// 睡眠目标的数字和单位分别对齐。
 class _GoalValue extends StatelessWidget {
   const _GoalValue({required this.hours});
 
@@ -748,60 +742,91 @@ class _GoalValue extends StatelessWidget {
     final minutes = ((hours - whole) * 60).round();
 
     final unit = TextStyle(
-      fontSize: 15,
+      fontSize: 17,
       fontWeight: FontWeight.w600,
       color: tokens.textSecondary,
     );
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Text(
-          '$whole',
-          style: AppTheme.num(
-            context,
-            size: 42,
-            weight: FontWeight.w700,
-            letterSpacing: -1.68,
-          ),
+    final number = AppTheme.num(
+      context,
+      size: 58,
+      weight: FontWeight.w700,
+      letterSpacing: -1,
+    );
+    final minutePart = minutes == 0
+        ? const SizedBox.shrink(key: ValueKey(false))
+        : Row(
+            key: const ValueKey(true),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              const SizedBox(width: 4),
+              RollingNumber('$minutes', style: number),
+              const SizedBox(width: 3),
+              Text('分钟', style: unit),
+            ],
+          );
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: SleepSettingsPage.formatGoal(hours),
+      excludeSemantics: true,
+      child: FittedBox(
+        alignment: AlignmentDirectional.centerStart,
+        fit: BoxFit.scaleDown,
+        child: Row(
+          key: const ValueKey('sleep-goal-value'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            RollingNumber('$whole', style: number),
+            const SizedBox(width: 3),
+            Text('小时', style: unit),
+            if (reduceMotion)
+              minutePart
+            else
+              AnimatedSwitcher(
+                duration: AppDurations.control,
+                switchInCurve: AppMotion.standardCurve,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SizeTransition(
+                    axis: Axis.horizontal,
+                    alignment: AlignmentDirectional.centerStart,
+                    sizeFactor: animation,
+                    child: child,
+                  ),
+                ),
+                child: minutePart,
+              ),
+          ],
         ),
-        const SizedBox(width: 3),
-        Text('小时', style: unit),
-        if (minutes != 0) ...[
-          const SizedBox(width: 4),
-          Text(
-            '$minutes',
-            style: AppTheme.num(
-              context,
-              size: 42,
-              weight: FontWeight.w700,
-              letterSpacing: -1.68,
-            ),
-          ),
-          const SizedBox(width: 3),
-          Text('分钟', style: unit),
-        ],
-      ],
+      ),
     );
   }
 }
 
-/// 滑块下面那行刻度小字（10px）。
+/// 滑块刻度和推荐范围。
 class _GoalScaleLabel extends StatelessWidget {
-  const _GoalScaleLabel(this.text, {this.accent = false});
+  const _GoalScaleLabel(
+    this.text, {
+    this.accent = false,
+    this.textAlign = TextAlign.start,
+  });
 
   final String text;
   final bool accent;
+  final TextAlign textAlign;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     return Text(
       text,
+      textAlign: textAlign,
       style: TextStyle(
-        fontSize: 10,
+        fontSize: 12,
         fontWeight: accent ? FontWeight.w600 : FontWeight.w400,
         color: accent ? tokens.accent : tokens.textMuted,
       ),
@@ -824,24 +849,15 @@ class _GoalPreset extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return Pressable(
+    return AppButton(
+      label: '$hours 小时',
+      selected: selected,
       onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 34),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? tokens.accentSoft : tokens.bgInput,
-          borderRadius: BorderRadius.circular(AppRadii.pill),
-        ),
-        child: Text(
-          '$hours 小时',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? tokens.accent : tokens.textSecondary,
-          ),
-        ),
-      ),
+      variant: selected ? AppButtonVariant.tonal : AppButtonVariant.text,
+      foregroundColor: selected ? tokens.accent : tokens.textSecondary,
+      backgroundColor: selected ? tokens.accentSoft : tokens.bgInput,
+      textStyle: const TextStyle(fontSize: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
     );
   }
 }

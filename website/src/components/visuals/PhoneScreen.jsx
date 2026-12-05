@@ -8,7 +8,7 @@ const SCREEN_NAMES = {
   'all-data': '历史记录',
   detail: '睡眠详情',
   settings: '设置',
-  sounds: '白噪音设置',
+  sounds: '助眠音效目录',
 }
 
 export default function PhoneScreen({ screen = 'home', device = 'phone' }) {

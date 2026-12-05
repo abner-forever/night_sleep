@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_tokens.dart';
+
 abstract final class NightStyle {
   // ── 卡片 ────────────────────────────────────────────────────────────────
-  /// Version 19 的深蓝实体事件面板。
-  static const eventsFillTop = Color(0xD9102640);
-  static const eventsFillBottom = Color(0xD9102640);
+  /// Version 19 的暖梅色事件面板。
+  static const eventsFillTop = Color(0xD9293F32);
+  static const eventsFillBottom = Color(0xD9293F32);
 
   /// `.sleep-option-card`：`1px rgba(255,255,255,.09)` 描边。
   static const cardStroke = Color(0x17FFFFFF); // rgba(255,255,255,.09)
@@ -19,14 +21,14 @@ abstract final class NightStyle {
   /// `.sleep-events-title > span:first-child`。
   static const textHeading = Color(0xC2E1E5F4); // rgba(225,229,244,.76)
   /// `.sleep-event-row small`。
-  static const textMuted = Color(0xFFB3C3DE);
+  static const textMuted = DuskColors.muted;
 
   /// `.sleep-hold-wrap > p` / `.sleep-elapsed-label`。
-  static const textFaint = Color(0xFFA6B8D4);
+  static const textFaint = DuskColors.muted;
 
   /// `.sleep-live-status`。
   static const statusText = textMuted;
-  static const statusDot = Color(0xFF8299FF);
+  static const statusDot = DuskColors.sage;
 
   /// `.sleep-time-now`。
   static const clockText = textMuted;
@@ -36,19 +38,20 @@ abstract final class NightStyle {
   /// 「录音中」那颗小灯。只在录音服务确实在录时出现。
   static const liveDot = Color(0xFFFF6B6B);
 
-  static const iconInk = Color(0xFFA9CBFF);
-  static const iconFill = Color(0x1F7E91E9); // rgba(126,145,233,.12)
-  /// `.sleep-event-state`（「记录中」「已设置」）。
-  static const stateInk = Color(0xFFA9CBFF);
+  static const iconInk = DuskColors.sage;
+  static const iconFill = Color(0x1FBED99B);
 
-  /// `.sleep-alarm-time`（可点的起床时刻胶囊）的文字色：`color: #bdc9ff`。
-  static const alarmTimeInk = Color(0xFFC9DEFF);
+  /// `.sleep-event-state`（「记录中」「已设置」）。
+  static const stateInk = DuskColors.sage;
+
+  /// 可点的起床时刻。
+  static const alarmTimeInk = DuskColors.cream;
 
   /// `.sleep-scene-choice.is-selected` 的文字色。
-  static const selectedInk = Color(0xFFE9F3FF);
+  static const selectedInk = DuskColors.cream;
 
   /// `.sleep-scene-choice.is-selected .sleep-scene-preview` 的描边与外圈。
-  static const selectedStroke = Color(0xFF74A5FF);
+  static const selectedStroke = DuskColors.sage;
   static const selectedGlow = Color(0x00000000);
 
   // ── 场景选择器 ──────────────────────────────────────────────────────────
@@ -71,16 +74,16 @@ abstract final class NightStyle {
   static const glassInk = Color(0xD1E1E8FF); // rgba(225,232,255,.82)
   static const holdInk = Color(0xD1F2F4FC); // rgba(242,244,252,.82)
   /// `.sleep-hold-fill`。
-  static const holdFill = Color(0x57707ECA); // rgba(112,126,202,.34)
+  static const holdFill = Color(0x5780917C);
 
   // ── 白噪音弹窗 ──────────────────────────────────────────────────────────
-  static const sheetFillTop = Color(0xFF1B3653);
-  static const sheetFillBottom = Color(0xFF132741);
-  static const sheetStroke = Color(0x3377ADFF);
+  static const sheetFillTop = DuskColors.raised;
+  static const sheetFillBottom = DuskColors.panel;
+  static const sheetStroke = Color(0x33BED99B);
   static const scrim = Color(0x9402050C); // rgba(2,5,12,.58)
   static const handle = Color(0x33E1E5F4); // rgba(225,229,244,.20)
   /// 弹窗里「音量」「播放时长」两块的内底色：`rgba(255,255,255,.035)`。
-  static const fieldFill = Color(0x14183458);
+  static const fieldFill = Color(0x14576451);
 
   /// `.sleep-settings-sheet` 的 `box-shadow: 0 -22px 70px rgba(0,0,0,.38)`。
   static const sheetShadow = Color(0x61000000); // rgba(0,0,0,.38)
@@ -97,11 +100,11 @@ abstract final class NightStyle {
   /// [cardStroke] 是同一个口径。
   static const noiseTileIdleStroke = Color(0x12FFFFFF);
 
-  /// 音效选中态沿用新版蓝色强调底。
-  static const noiseTileFill = Color(0xFF245CCB);
+  /// 音效选中态沿用品牌主按钮底色。
+  static const noiseTileFill = brandActionFill;
 
   /// 同上选中态格的 `border-color: rgba(172,188,255,.34)`（文字色即 [selectedInk]）。
-  static const noiseTileStroke = Color(0x57ACBCFF);
+  static const noiseTileStroke = Color(0x57BED99B);
 
   /// `.sleep-setting-block`（「音量」「播放时长」两块外框）的
   /// `border: 1px solid rgba(255,255,255,.07)`。
@@ -110,22 +113,22 @@ abstract final class NightStyle {
   static const sheetFieldStroke = Color(0x12FFFFFF);
 
   /// `.sleep-setting-title strong`（「音量 35%」那个读数）的 `color: #b9c6ff`。
-  static const fieldValueInk = Color(0xFFB9C6FF);
+  static const fieldValueInk = DuskColors.cream;
 
   // ── 入睡前（setup）态 ───────────────────────────────────────────────────
   //
   // 取自 Version 19 最终生效的照片场景与实体面板规则。
-  static const deckFill = Color(0xFF102640);
-  static const deckStroke = Color(0x0AB8D6FF);
+  static const deckFill = DuskColors.panel;
+  static const deckStroke = Color(0x0ABED99B);
 
   /// `.sleep-mode-kicker`（「睡眠模式」）。
   static const kickerInk = textMuted;
 
   /// `.sleep-greeting`（「晚安」）。
-  static const greetingInk = Color(0xFFDCEAFF);
+  static const greetingInk = DuskColors.cream;
 
   /// `.sleep-setup-hero > p:last-child`（「放下今天…」）。
-  static const heroBodyInk = Color(0xFFC4D4EE);
+  static const heroBodyInk = DuskColors.cream;
 
   /// `.sleep-start-note`（「屏幕将保持暗色…」）。
   static const startNoteInk = textMuted;
@@ -136,7 +139,7 @@ abstract final class NightStyle {
 
   /// `.sleep-control-label > span`（「常用白噪音」）与右侧「完整设置」。
   static const controlLabelInk = textMuted;
-  static const controlActionInk = Color(0xFFA9CBFF);
+  static const controlActionInk = DuskColors.sage;
 
   /// `.sleep-control-copy small`（控制行副标题）。
   static const controlMutedInk = textFaint;
@@ -146,16 +149,15 @@ abstract final class NightStyle {
 
   /// `.sleep-quick-sound-list button` 的三态。
   static const quickSoundInk = textMuted;
-  static const quickSoundFill = Color(0x14183458);
+  static const quickSoundFill = Color(0x14576451);
   static const quickSoundStroke = Color(0x0FFFFFFF); // rgba(255,255,255,.06)
-  static const quickSoundSelectedInk = Color(0xFFE9F3FF);
+  static const quickSoundSelectedInk = brandActionInk;
   static const quickSoundSelectedFill = noiseTileFill;
-  static const quickSoundSelectedStroke =
-      Color(0x47ACBCFF); // rgba(172,188,255,.28)
+  static const quickSoundSelectedStroke = Color(0x47BED99B);
 
-  /// 新版开始按钮采用纯蓝色、无阴影的胶囊。
+  /// 新版开始按钮采用品牌色胶囊。
   static const startGradient = [noiseTileFill, noiseTileFill];
-  static const startInk = Color(0xFFFFFFFF); // color: #fff
+  static const startInk = brandActionInk;
   static const startShadow = Color(0x00000000);
   static const startInnerHighlight = Color(0x00000000);
 
@@ -172,11 +174,8 @@ abstract final class NightStyle {
   static const setupIconSize = 35.0; // .sleep-control-row .sleep-option-icon
   static const deckRadius = 20.0; // .sleep-control-deck
   static const quickSoundMinHeight = 47.0; // .sleep-quick-sound-list button
-  static const quickSoundRadius = 14.0;
   static const setupStartMinHeight = 55.0; // .sleep-start-button
-  static const setupStartRadius = 27.0;
   static const holdButtonMinHeight = 56.0;
-  static const holdButtonRadius = 18.0;
   static const scenePreviewWidth = 53.0;
   static const scenePreviewHeight = 34.0;
 

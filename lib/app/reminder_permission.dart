@@ -39,6 +39,7 @@ Future<bool> ensureNotificationPermission(
         permission == ReminderPermission.unsupported
             ? '当前设备无法安排本地通知，$target未开启。'
             : '没有获得通知权限，$target未开启。可在系统设置中允许「夜深」发送通知。',
+        type: ToastType.warning,
       );
   ref.invalidate(reminderPermissionProvider);
   return false;

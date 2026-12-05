@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-const _primaryActionBlue = Color(0xFF245CCB);
+const brandActionFill = Color(0xFFD5E1B9);
+const brandActionInk = Color(0xFF3D4C2C);
 
-/// Figma Make Version 19 的颜色与材质令牌。
+/// 「夜深」浅色与深色主题的语义颜色、材质令牌。
 @immutable
 class AppTokens extends ThemeExtension<AppTokens> {
   const AppTokens({
@@ -31,6 +32,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.warn,
     required this.caution,
     required this.good,
+    required this.durationBarPalette,
     required this.stageDeep,
     required this.stageLight,
     required this.stageRem,
@@ -79,6 +81,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// 正向判断（达标 / 恢复良好）用的薄荷绿。
   final Color good;
 
+  /// 从 6 到 9 小时，每半小时一个柱色锚点。
+  final List<Color> durationBarPalette;
+
   // ── Sleep stages ───────────────────────────────────────────────────────────
   final Color stageDeep;
   final Color stageLight;
@@ -90,88 +95,106 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Gradient primaryActionGradient;
   final Color overlayScrim;
 
-  Color get primaryActionFill => _primaryActionBlue;
+  Color get primaryActionFill => brandActionFill;
 
   static const light = AppTokens(
-    bgBase: Color(0xFFF3F8FD),
-    bgCard: Color(0xFFFFFFFF),
-    bgCardSolid: Color(0xFFFFFFFF),
-    bgRaised: Color(0xFFF8FBFF),
-    bgMuted: Color(0xFFEBF3FB),
-    bgInput: Color(0xFFEDF3F9),
-    bgNavbar: Color(0xF0F9FDFF),
-    textPrimary: Color(0xFF172033),
-    textSecondary: Color(0xFF53657A),
-    textMuted: Color(0xFF5B6C81),
-    accent: _primaryActionBlue,
-    accentSoft: Color(0xFFE4EFFF),
-    accentViolet: Color(0xFF6445BC),
-    accentBlue: Color(0xFF006D7D),
-    border: Color(0xFFE5EDF4),
-    borderStrong: Color(0xFFCBD9E8),
-    glassBorder: Color(0xFFE5EDF4),
-    sheetBg: Color(0xFFF8FCFF),
+    bgBase: Color(0xFFF5F3EA),
+    bgCard: Color(0xFFFFFDF8),
+    bgCardSolid: Color(0xFFFFFDF8),
+    bgRaised: Color(0xFFFFFDF8),
+    bgMuted: Color(0xFFECE9DE),
+    bgInput: Color(0xFFF3F0E8),
+    bgNavbar: Color(0xF0FAF7F0),
+    textPrimary: Color(0xFF403F34),
+    textSecondary: Color(0xFF585C4E),
+    textMuted: Color(0xFF646754),
+    accent: Color(0xFF536742),
+    accentSoft: Color(0xFFE6ECD7),
+    accentViolet: Color(0xFF726449),
+    accentBlue: Color(0xFF476B60),
+    border: Color(0xFFDEDBCC),
+    borderStrong: Color(0xFFCECEBE),
+    glassBorder: Color(0xFFDEDBCC),
+    sheetBg: Color(0xFFFFFDF8),
     specular: Color(0xB3FFFFFF), // rgba(255,255,255,.70)
-    material: Color(0xFFFFFFFF),
-    materialStrong: Color(0xFFFFFFFF),
+    material: Color(0xFFFFFDF8),
+    materialStrong: Color(0xFFFFFDF8),
     danger: Color(0xFFB42443),
     warn: Color(0xFF8A4C10),
     caution: Color(0xFF795B16),
     good: Color(0xFF176849),
-    stageDeep: Color(0xFF3478F6),
-    stageLight: Color(0xFF65C8F3),
-    stageRem: Color(0xFF8B6CFA),
-    stageAwake: Color(0xFF42C99A),
+    durationBarPalette: [
+      Color(0xFFB97951),
+      Color(0xFFC88D5F),
+      Color(0xFFAB9D64),
+      Color(0xFF859851),
+      Color(0xFF678C59),
+      Color(0xFF518268),
+      Color(0xFF427771),
+    ],
+    stageDeep: Color(0xFF8DA17F),
+    stageLight: Color(0xFFD8BE9E),
+    stageRem: Color(0xFFB2BF9F),
+    stageAwake: Color(0xFFC2D8BC),
     atmosphere: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFFF3F8FD), Color(0xFFF3F8FD)],
+      colors: [Color(0xFFF5F3EA), Color(0xFFF5F3EA)],
     ),
     primaryActionGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [_primaryActionBlue, _primaryActionBlue],
+      colors: [brandActionFill, brandActionFill],
     ),
     overlayScrim: Color(0x59091729),
   );
 
   static const dark = AppTokens(
-    bgBase: Color(0xFF0B192C),
-    bgCard: Color(0xFF132741),
-    bgCardSolid: Color(0xFF132741),
-    bgRaised: Color(0xFF1A3552),
-    bgMuted: Color(0xFF1B3550),
-    bgInput: Color(0xFF1B3550),
-    bgNavbar: Color(0xF0091729),
-    textPrimary: Color(0xFFF4F8FF),
-    textSecondary: Color(0xFFC0D0E5),
-    textMuted: Color(0xFF8FA7C4),
-    accent: Color(0xFF77ADFF),
-    accentSoft: Color(0xFF1C3B62),
-    accentViolet: Color(0xFFAB8CFF),
-    accentBlue: Color(0xFF60CFE8),
-    border: Color(0x1FBCD5F8),
-    borderStrong: Color(0x3BBCD5F8),
-    glassBorder: Color(0x1FBCD5F8),
-    sheetBg: Color(0xFF132741),
+    bgBase: DuskColors.canvas,
+    bgCard: DuskColors.panel,
+    bgCardSolid: DuskColors.panel,
+    bgRaised: DuskColors.raised,
+    bgMuted: Color(0xFF2B4135),
+    bgInput: Color(0xFF2B4135),
+    bgNavbar: Color(0xF0253A2E),
+    textPrimary: Color(0xFFF4F3E7),
+    textSecondary: Color(0xFFD9DCCA),
+    textMuted: DuskColors.muted,
+    accent: DuskColors.sage,
+    accentSoft: Color(0xFF496441),
+    accentViolet: Color(0xFFDBCAA9),
+    accentBlue: Color(0xFFA4D4C4),
+    border: Color(0x1FD8DDCE),
+    borderStrong: Color(0x3BD8DDCE),
+    glassBorder: Color(0x1FD8DDCE),
+    sheetBg: DuskColors.panel,
     specular: Color(0x1FFFFFFF), // rgba(255,255,255,.12)
-    material: Color(0xFF132741),
-    materialStrong: Color(0xFF132741),
-    danger: Color(0xFFFA8290),
-    warn: Color(0xFFE29A48),
-    caution: Color(0xFFC59B36),
-    good: Color(0xFF42C99A),
-    stageDeep: Color(0xFF77ADFF),
-    stageLight: Color(0xFF65C8F3),
-    stageRem: Color(0xFFAB8CFF),
-    stageAwake: Color(0xFF42C99A),
+    material: DuskColors.panel,
+    materialStrong: DuskColors.panel,
+    danger: Color(0xFFFFACB4),
+    warn: Color(0xFFFFC186),
+    caution: Color(0xFFF4C783),
+    good: Color(0xFFC2D8BC),
+    durationBarPalette: [
+      Color(0xFFD49D71),
+      Color(0xFFE8B784),
+      Color(0xFFCEC883),
+      Color(0xFFB4CA75),
+      Color(0xFF8CCB83),
+      Color(0xFF72C29B),
+      Color(0xFF67BBAA),
+    ],
+    stageDeep: DuskColors.sage,
+    stageLight: Color(0xFFD8BE9E),
+    stageRem: Color(0xFFDBCAA9),
+    stageAwake: Color(0xFFC2D8BC),
     atmosphere: LinearGradient(
-      colors: [Color(0xFF0B192C), Color(0xFF0B192C)],
+      colors: [DuskColors.canvas, DuskColors.canvas],
     ),
     primaryActionGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [_primaryActionBlue, _primaryActionBlue],
+      colors: [brandActionFill, brandActionFill],
     ),
     overlayScrim: Color(0x59091729),
   );
@@ -183,7 +206,24 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   Color get quietFill => bgCardSolid;
 
-  List<BoxShadow> get quietShadow => const [];
+  /// 卡片边缘只做轻微明暗过渡，输入框和选中态仍使用各自的描边。
+  Color get cardEdge =>
+      this == dark ? const Color(0x24DFEBD4) : const Color(0x16505937);
+
+  List<BoxShadow> get quietShadow => this == dark
+      ? const [
+          BoxShadow(
+              color: Color(0x3808100B), blurRadius: 9, offset: Offset(0, 4))
+        ]
+      : const [
+          BoxShadow(
+              color: Color(0x13505B37), blurRadius: 3, offset: Offset(0, 1)),
+          BoxShadow(
+              color: Color(0x12505B37),
+              blurRadius: 12,
+              spreadRadius: -2,
+              offset: Offset(0, 5)),
+        ];
 
   // ── 液态玻璃（导航 / 控件层） ──────────────────────────────────────────────
   //
@@ -325,8 +365,25 @@ abstract final class AppMotion {
 const double kWideLayoutBreakpoint = 768;
 
 const double kSubpageNavigationHeight = 44;
+const double kSubpageToolbarPadding = 6;
 
 const double kBottomNavigationHeight = 50;
 
 /// 首页手机端夜景头部的顶部色。外壳的柔化模糊带也用它，避免白色叠加。
-const Color homeHeaderTopColor = Color(0xFF0B3979);
+const Color homeHeaderTopColor = Color(0xFF787957);
+
+/// 首页与睡眠会话共用的暮色表面。
+abstract final class DuskColors {
+  static const canvas = Color(0xFF192A22);
+  static const panel = Color(0xFF293F32);
+  static const raised = Color(0xFF354E3D);
+  static const sage = Color(0xFFBED99B);
+  static const cream = Color(0xFFF9F4E5);
+  static const muted = Color(0xFFC1CEBC);
+  static const photoOverlay = Color(0xAD4D5A49);
+}
+
+/// 原生启动窗口与 Flutter 开屏共用的品牌底色。
+abstract final class SplashColors {
+  static const background = Color(0xFF0B1724);
+}

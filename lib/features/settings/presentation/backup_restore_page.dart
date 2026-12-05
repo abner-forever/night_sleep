@@ -184,7 +184,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 9),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.14),
+                            color: brandActionInk.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -193,8 +193,8 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: _busy
-                                  ? Colors.white.withValues(alpha: 0.5)
-                                  : Colors.white,
+                                  ? brandActionInk.withValues(alpha: 0.5)
+                                  : brandActionInk,
                             ),
                           ),
                         ),
@@ -205,18 +205,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : _choose,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: tokens.accent,
-                        side: BorderSide(color: tokens.border),
-                        minimumSize: const Size(44, 44),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('选择文件', textAlign: TextAlign.center),
+                    child: AppButton(
+                      label: '选择文件',
+                      onTap: _busy ? null : _choose,
+                      variant: AppButtonVariant.outlined,
                     ),
                   ),
                 ],

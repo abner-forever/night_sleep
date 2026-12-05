@@ -10,8 +10,10 @@ import '../../../core/config/app_config.dart';
 import '../../../core/platform/system_bars.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/feature_icon.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../sleep/data/session_repository.dart';
@@ -26,6 +28,8 @@ import '../../sleep/presentation/widgets/stage_style.dart';
 import '../data/weather_service.dart';
 import '../domain/home_insight.dart';
 import '../domain/weather_snapshot.dart';
+import 'widgets/home_masthead.dart';
+import 'widgets/home_weather_icon.dart';
 import 'widgets/sleep_hero.dart';
 import 'widgets/tonight_comfort.dart';
 
@@ -39,8 +43,7 @@ import 'widgets/tonight_comfort.dart';
 /// 时长就永远停在应用启动那一刻。每次 build 现读一次才是对的。
 final homeNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-const _homeActionFill = Color(0xFF2563DB);
-const _onNightPhotoSecondary = Color(0xFFE3EEFC);
+const _onNightPhotoSecondary = DuskColors.cream;
 const _enterSleepMode = '进入睡眠模式';
 const _resumeSleepSession = '返回睡眠会话';
 
@@ -85,7 +88,7 @@ class HomePage extends ConsumerWidget {
       loading: () => Padding(
         padding: inset,
         child: const Center(
-            child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
+            child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
       error: (_, __) => ListView(
         padding: inset,
@@ -168,7 +171,14 @@ class _HomeContent extends StatelessWidget {
     final overview = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _masthead(context, wide, largeText, clock, weather),
+        if (wide)
+          Stack(children: [
+            Positioned.fill(
+                child: HomeCloudDrift(key: HomeLaunchScope.of(context)?.lake)),
+            _masthead(context, wide, largeText, clock, weather),
+          ])
+        else
+          _masthead(context, wide, largeText, clock, weather),
         SizedBox(height: wide ? 18 : 14),
         if (latest != null)
           SleepHeroCard(
@@ -180,12 +190,11 @@ class _HomeContent extends StatelessWidget {
         else
           QuietSurface(
             key: const ValueKey('home-first-night'),
-            tint: wide ? tokens.bgCard : const Color(0xFC0D1C3A),
-            borderColor: wide ? tokens.border : Colors.transparent,
+            tint: tokens.bgCard,
+            borderColor: tokens.border,
             padding: const EdgeInsets.all(20),
             child: Row(children: [
-              AppIcons.moon(
-                  size: 34, color: wide ? tokens.accent : Colors.white),
+              AppIcons.moon(size: 34, color: tokens.accent),
               const SizedBox(width: 15),
               Expanded(
                   child: Column(
@@ -195,14 +204,11 @@ class _HomeContent extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: wide ? tokens.textPrimary : Colors.white)),
+                          color: tokens.textPrimary)),
                   const SizedBox(height: 5),
                   Text('从今晚开始，了解你的睡眠',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: wide
-                              ? tokens.textSecondary
-                              : const Color(0xFFA0B9D5))),
+                      style:
+                          TextStyle(fontSize: 12, color: tokens.textSecondary)),
                 ],
               )),
             ]),
@@ -252,28 +258,16 @@ class _HomeContent extends StatelessWidget {
             onTap: onSleepAction,
           )
         else
-          Pressable(
+          AppButton(
             key: const ValueKey('home-start-sleep'),
-            onTap: onSleepAction,
+            label: _enterSleepMode,
             semanticLabel: actionLabel,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 56),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              decoration: BoxDecoration(
-                  color: _homeActionFill,
-                  borderRadius: BorderRadius.circular(28)),
-              child:
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                AppIcons.bed(size: 21, color: Colors.white),
-                const SizedBox(width: 8),
-                const Flexible(
-                    child: Text(_enterSleepMode,
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white))),
-              ]),
-            ),
+            onTap: onSleepAction,
+            variant: AppButtonVariant.filled,
+            minHeight: 56,
+            leading: AppIcons.bed(size: 21, color: brandActionInk),
+            textStyle:
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
         const SizedBox(height: 17),
         if (stages != null) ...[
@@ -300,20 +294,43 @@ class _HomeContent extends StatelessWidget {
     final history = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader('最近记录'),
+        Row(
+          children: [
+            const Expanded(
+              child: SectionHeader('最近记录', padding: EdgeInsets.only(left: 4)),
+            ),
+            if (records.isNotEmpty)
+              Flexible(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppButton(
+                    label: '查看更多',
+                    onTap: () => context.push('/stats/all'),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    trailing:
+                        AppIcons.chevronRight(size: 14, color: tokens.accent),
+                  ),
+                ),
+              ),
+          ],
+        ),
         QuietSurface(
           borderRadius: BorderRadius.circular(17),
           child: Column(children: [
-            for (var index = 0; index < records.take(5).length; index++) ...[
-              if (index > 0) Divider(height: 1, color: tokens.border),
-              HomeRecordRow(entry: records[index], largeText: largeText),
+            for (final (index, entry) in records.take(7).indexed) ...[
+              if (index > 0) const InsetListDivider(),
+              HomeRecordRow(entry: entry, largeText: largeText),
             ],
           ]),
         ),
       ],
     );
     return LayoutBuilder(builder: (context, constraints) {
-      final twoColumns = wide && !largeText && constraints.maxWidth >= 850;
+      final twoColumns = records.isNotEmpty &&
+          wide &&
+          !largeText &&
+          constraints.maxWidth >= 850;
       Widget buildList([ScrollController? controller]) => ListView(
             controller: controller,
             padding: EdgeInsets.only(bottom: pageBottomInset(context)),
@@ -365,42 +382,8 @@ class _HomeContent extends StatelessWidget {
                         bottom: 34,
                         // 矮屏或数据较多时，深色头部可能越过首屏；底边渐隐到页面底色，
                         // 避免滚动后出现一条生硬的蓝白分界。
-                        child: ShaderMask(
-                          shaderCallback: (rect) => const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black,
-                              Colors.black,
-                              Colors.transparent,
-                            ],
-                            stops: [0, .62, 1],
-                          ).createShader(rect),
-                          blendMode: BlendMode.dstIn,
-                          child: const DecoratedBox(
-                            key: ValueKey('home-header-background'),
-                            decoration: BoxDecoration(
-                              image: DecorationImage(
-                                  image: AssetImage(
-                                      'assets/images/night-lake.jpg'),
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment(0, -.2)),
-                            ),
-                            child: DecoratedBox(
-                                decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  homeHeaderTopColor,
-                                  Color(0xCC0D2547),
-                                  Color(0xFF0C2344)
-                                ],
-                                stops: [0, .45, 1],
-                              ),
-                            )),
-                          ),
-                        ),
+                        child: HomeLakeBackground(
+                            key: HomeLaunchScope.of(context)?.lake),
                       ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
@@ -447,15 +430,24 @@ class _HomeContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '夜深',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            color: foreground,
-            letterSpacing: -.84,
-          ),
-        ),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          if (wide) ...[
+            SizedBox.square(
+              key: HomeLaunchScope.of(context)?.moon,
+              dimension: 22,
+              child: Opacity(
+                  opacity: HomeLaunchScope.of(context) == null ? 1 : 0,
+                  child: const LakeMoon()),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+              child: Opacity(
+            key: HomeLaunchScope.of(context)?.title,
+            opacity: HomeLaunchScope.of(context) == null ? 1 : 0,
+            child: HomeBrandTitle(color: foreground),
+          )),
+        ]),
         const SizedBox(height: 5),
         Text(
           '让每一次睡眠都有迹可循',
@@ -466,30 +458,17 @@ class _HomeContent extends StatelessWidget {
         ),
       ],
     );
-    final calendarAction = Semantics(
-      button: true,
+    final calendarAction = AppIconButton(
       label: '打开睡眠日历',
-      child: Pressable(
-        onTap: () => context.push('/calendar'),
-        child: Container(
-          width: 44,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color:
-                wide ? tokens.accentSoft : Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color:
-                  wide ? tokens.border : Colors.white.withValues(alpha: 0.20),
-            ),
-          ),
-          child: AppIcons.calendar(
-            size: 20,
-            color: wide ? tokens.accent : Colors.white,
-            strokeWidth: 1.7,
-          ),
-        ),
+      onTap: () => context.push('/calendar'),
+      backgroundColor:
+          wide ? tokens.accentSoft : Colors.white.withValues(alpha: 0.12),
+      borderColor: wide ? tokens.border : Colors.white.withValues(alpha: 0.20),
+      feedbackColor: wide ? tokens.accent : Colors.white,
+      child: AppIcons.calendar(
+        size: 20,
+        color: wide ? tokens.accent : Colors.white,
+        strokeWidth: 1.7,
       ),
     );
     final clockAndWeather = _HomeClock(
@@ -577,7 +556,7 @@ class _HomeContent extends StatelessWidget {
       semanticLabel: '助眠音效',
       child: Row(
         children: [
-          AppIcons.music(size: 19, color: tokens.accent),
+          FeatureIcon.sounds.build(color: tokens.accentBlue),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -855,117 +834,84 @@ class _HomeWeather extends StatelessWidget {
       if (snapshot.humidity case final humidity?) '湿度 ${humidity.round()}%',
     ].join('，');
     return Semantics(
+      key: const ValueKey('home-weather'),
       container: true,
       label: weatherLabel,
       excludeSemantics: true,
-      child: _WeatherSurface(
-        onImage: onImage,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Text(
-                snapshot.weatherEmoji,
-                style: const TextStyle(fontSize: 29),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        '${snapshot.temperature.round()}°',
-                        style: AppTheme.num(
-                          context,
-                          size: 29,
-                          weight: FontWeight.w600,
-                          color: primary,
-                          letterSpacing: -1,
-                        ),
-                      ),
-                      Text(
-                        snapshot.weatherText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (city != null) ...[
-                    const SizedBox(height: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HomeWeatherIcon(
+            key: const ValueKey('home-weather-icon'),
+            snapshot: snapshot,
+            onImage: onImage,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Text(
-                      city,
+                      '${snapshot.temperature.round()}°',
+                      style: AppTheme.num(
+                        context,
+                        size: 29,
+                        weight: FontWeight.w600,
+                        color: primary,
+                        letterSpacing: -1,
+                      ),
+                    ),
+                    Text(
+                      snapshot.weatherText,
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primary,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 3,
-                    children: [
-                      _WeatherMetric(
-                        text: '↑ ${snapshot.temperatureMax.round()}°',
-                        color: muted,
-                      ),
-                      _WeatherMetric(
-                        text: '↓ ${snapshot.temperatureMin.round()}°',
-                        color: muted,
-                      ),
-                      if (snapshot.humidity != null)
-                        _WeatherMetric(
-                          text: '湿度 ${snapshot.humidity!.round()}%',
-                          color: muted,
-                        ),
-                    ],
+                ),
+                if (city != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    city,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: muted,
+                    ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 3,
+                  children: [
+                    _WeatherMetric(
+                      text: '↑ ${snapshot.temperatureMax.round()}°',
+                      color: muted,
+                    ),
+                    _WeatherMetric(
+                      text: '↓ ${snapshot.temperatureMin.round()}°',
+                      color: muted,
+                    ),
+                    if (snapshot.humidity != null)
+                      _WeatherMetric(
+                        text: '湿度 ${snapshot.humidity!.round()}%',
+                        color: muted,
+                      ),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _WeatherSurface extends StatelessWidget {
-  const _WeatherSurface({
-    required this.child,
-    required this.onImage,
-  });
-
-  final Widget child;
-  final bool onImage;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Container(
-      key: const ValueKey('home-weather'),
-      constraints: const BoxConstraints(minHeight: 88),
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
-      alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
-        color: onImage ? const Color(0xCC102B4B) : tokens.bgRaised,
-        borderRadius: BorderRadius.circular(AppRadii.panel),
-        border: Border.all(
-          color: onImage ? Colors.white.withValues(alpha: 0.16) : tokens.border,
-        ),
-      ),
-      child: child,
     );
   }
 }
@@ -1039,7 +985,7 @@ class _HomePullBackgroundState extends State<_HomePullBackground> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xFF0C2344), homeHeaderTopColor],
+                          colors: [DuskColors.canvas, homeHeaderTopColor],
                         ),
                       ),
                     ),

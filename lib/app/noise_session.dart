@@ -36,8 +36,7 @@ class NoiseSessionController extends ChangeNotifier {
 
   /// 会话里的白噪音**必须有上限**，所以这里没有 `null`。
   ///
-  /// 独立的助眠音效弹层保留「不限」与 90m——它是一个「醒着听」的入口，与夜间录音
-  /// 没有交互。同一个功能两个上限，两处界面都要写清。
+  /// 独立的助眠音效目录允许不限时试听，开始睡眠会话时会结束该试听。
   static const timerChoices = <int>[15, 30, 45, 60];
 
   static const defaultTimerMinutes = 30;
@@ -209,7 +208,7 @@ class NoiseSessionController extends ChangeNotifier {
 
 /// 播放器的注入口，也是它的**所有者**。
 ///
-/// 测试用 `overrideWithValue` 换成假实现（与 `NoiseSheet` 的 `player` 接缝同款）；
+/// 测试用 `overrideWithValue` 换成假实现；
 /// 被注入的那个不归它释放——测试自备，别在用例之间共享。
 final noisePlayerProvider = Provider<NoisePlayer>((ref) {
   final player = NoisePlayer();

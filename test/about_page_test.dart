@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:night_sleep/app/app_toast.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/widgets/app_button.dart';
 import 'package:night_sleep/core/widgets/app_logo.dart';
 import 'package:night_sleep/features/settings/data/app_update_controller.dart';
 import 'package:night_sleep/features/settings/presentation/about_page.dart';
@@ -52,7 +54,7 @@ void main() {
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context)
               .copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: ToastOverlay(child: child!),
         ),
         routerConfig: router,
       ),
@@ -67,21 +69,26 @@ void main() {
   }
 
   Future<void> dismissToast(WidgetTester tester) async {
-    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('about displays a readable version and legal entries',
+  testWidgets(
+      'about displays the version and only a privacy link at the bottom',
       (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.resetPadding);
     final updater = await pumpAbout(tester);
     expect(find.byType(AppLogo), findsOneWidget);
     expect(find.text('关于夜深'), findsOneWidget);
     expect(find.text('版本号'), findsOneWidget);
     expect(find.text('0.49.0（Beta 2）'), findsOneWidget);
-    expect(find.text('隐私协议'), findsOneWidget);
-    expect(find.text('软件著作权'), findsOneWidget);
-    expect(find.text('APP 备案号'), findsOneWidget);
+    final privacy = find.widgetWithText(AppButton, '隐私协议');
+    expect(privacy.hitTestable(), findsOneWidget);
+    expect(tester.getBottomRight(privacy).dy, closeTo(844 - 34 - 24, 1));
     for (final label in [
+      '软件著作权',
+      'APP 备案号',
       '构建号',
       '版本渠道',
       '应用信息',
@@ -109,22 +116,27 @@ void main() {
         webview.controller.requests.single.uri.host, 'abner-forever.github.io');
     webview.delegate.onPageFinished('');
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('返回'));
+    await tester.tap(find.bySemanticsLabel('返回'));
     await tester.pumpAndSettle();
     expect(find.byType(AboutPage), findsOneWidget);
     expect(updater.checks, 0);
   });
 
-  testWidgets('unconfigured legal entries explain on tap', (tester) async {
-    await pumpAbout(tester);
-    await tester.tap(find.text('软件著作权'));
+  testWidgets('privacy footer adapts to wide and short displays',
+      (tester) async {
+    final privacy = find.widgetWithText(AppButton, '隐私协议');
+    await pumpAbout(tester,
+        size: const Size(1024, 768), themeMode: ThemeMode.dark);
+    expect(tester.getCenter(privacy).dx, closeTo(512, 1));
+    expect(tester.getBottomRight(privacy).dy, closeTo(768 - 24, 1));
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpAbout(tester, size: const Size(568, 280), textScale: 1.5);
+    expect(privacy.hitTestable(), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -220));
     await tester.pumpAndSettle();
-    expect(find.text('暂未提供软件著作权登记信息。'), findsOneWidget);
-    await dismissToast(tester);
-    await tester.tap(find.text('APP 备案号'));
-    await tester.pumpAndSettle();
-    expect(find.text('暂未提供 APP 备案信息。'), findsOneWidget);
-    await dismissToast(tester);
+    expect(privacy.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('tapping version checks and only then opens update actions',

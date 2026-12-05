@@ -130,11 +130,11 @@ lib/
 - **平台**（`core/platform/`）：`reminderSchedulerProvider`、`nightAudioServiceProvider`、
   `appSettingsLauncherProvider`。
 
-`main.dart` 里 override 了两个：`databaseProvider`、`reminderSchedulerProvider`（使用启动时
-创建的本地通知调度器）。**密钥不在这里读**：`flutter_secure_storage` 第一次读在 MIUI 上要
-几百毫秒，改由 `InsightApiKeyNotifier.load()` 在首帧之后补读（开屏页盖住那段时间，且不会
-覆盖用户已经输入的值）。启动路径只留 `AppDatabase.open()`——冷启动优化过一轮，别把 await
-链加回来。
+`main.dart` 里 override 了 `databaseProvider`、`databaseStartupProvider` 和
+`reminderSchedulerProvider`。`flutter_secure_storage` 第一次读在 MIUI 上要几百毫秒，
+由 `InsightApiKeyNotifier.load()` 在首页或引导页画出第一帧后补读，且不会覆盖
+用户已经输入的值。`AppDatabase.open()` 只建立延迟执行器，首帧上屏后才开始读取数据库，
+开启 `DEMO_DATA` 时先准备演示数据。
 
 **`NotifierProvider`（`toastProvider`、`insightApiKeyProvider`）与 `ChangeNotifierProvider`
 （录音、白噪音、片段回放）并存，是有意的分工**——前者是纯值，后者本来就是要 dispose 的控制器。
@@ -173,12 +173,9 @@ lib/
 `AppSheet` 那种 dialog——`context.go('/')` 不会 pop dialog 路由。**`key: state.pageKey` 是必需的**，
 漏了草稿与计时器会在重建时重置。
 
-**开屏页挂在 `AppScaffold` 的 `Stack` 最上层，不是路由**（`onboarding/presentation/splash_screen.dart`）。
-收起条件是「时间轴播完 **且** `settings` 已读到第一帧」（判据是 `AsyncValue.isLoading` 为假，
-成功与失败都算结论），否则会「先闪一下主界面再跳出引导」。`_splashFinished` 是 State 字段而非
-provider——`AppScaffold` 是 `/` 的 builder，push 子页时 State 被复用，来回跳转不会重播。
-因为它在 `Stack` 里，任何 push 在其之上的路由都会盖住它：只在冷启动停在 `/` 时生效，
-将来若加路由恢复或 deep link 要改挂 `MaterialApp.builder`。
+**根路由的 `AppScaffold` 先绘制开屏页**（`onboarding/presentation/splash_screen.dart`）。
+设置就绪后预先布局首页或首次引导。月湖开屏向真实首页标题与照片的位置归位后交出交互。设置读取成功和失败都算有结果，
+开启减弱动态效果时只等设置。进度保存在 `AppScaffold` 的 State，推入子页再返回时不会重播。
 
 ### 数据库
 

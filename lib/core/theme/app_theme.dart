@@ -4,19 +4,24 @@ import 'app_tokens.dart';
 
 /// Builds the app's [ThemeData] from [AppTokens].
 ///
-/// The prototype is an iOS-native design rendered in CSS, so typography leans
-/// on the platform system font (SF Pro / PingFang SC on Apple platforms)
-/// instead of bundling a family. Numerals opt into tabular figures to match the
-/// prototype's `.num` class, which keeps clock digits and metrics from jittering
-/// as values change.
+/// 数字使用 D-DIN Condensed Bold，字形两侧各增加 0.024 em 留白。
 abstract final class AppTheme {
+  static const numeralFont = 'Night Condensed Digits';
+
   static ThemeData light() => _build(Brightness.light, AppTokens.light);
 
   static ThemeData dark() => _build(Brightness.dark, AppTokens.dark);
 
   static ThemeData _build(Brightness brightness, AppTokens tokens) {
     final base = ThemeData(brightness: brightness, useMaterial3: true);
-    final text = _textTheme(tokens);
+    final systemText = base.textTheme.bodyMedium;
+    final text = base.textTheme.merge(_textTheme(tokens)).apply(
+      fontFamily: numeralFont,
+      fontFamilyFallback: [
+        if (systemText?.fontFamily case final family?) family,
+        ...?systemText?.fontFamilyFallback,
+      ],
+    );
 
     return base.copyWith(
       extensions: [tokens],
@@ -40,7 +45,7 @@ abstract final class AppTheme {
       // The prototype fades the top of the scroll content instead of drawing a
       // hard divider under the header.
       appBarTheme: AppBarTheme(
-        toolbarHeight: kSubpageNavigationHeight,
+        toolbarHeight: kSubpageNavigationHeight + 2 * kSubpageToolbarPadding,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -71,16 +76,6 @@ abstract final class AppTheme {
           ),
         ),
       ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: tokens.bgCardSolid,
-        contentTextStyle: text.bodyMedium?.copyWith(
-          color: tokens.textPrimary,
-          fontWeight: FontWeight.w600,
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: const StadiumBorder(),
-        elevation: 0,
-      ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: tokens.accent,
         selectionColor: tokens.accentSoft,
@@ -89,7 +84,6 @@ abstract final class AppTheme {
     );
   }
 
-  /// `tabular-nums` + tight tracking, mirroring the prototype's `.num` class.
   static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
 
   static TextStyle num(
@@ -97,14 +91,17 @@ abstract final class AppTheme {
     double size = 14,
     FontWeight weight = FontWeight.w600,
     Color? color,
-    double letterSpacing = -0.02,
+    double? letterSpacing,
   }) {
     final tokens = AppTokens.of(context);
     return TextStyle(
+      fontFamily: numeralFont,
+      fontFamilyFallback:
+          Theme.of(context).textTheme.bodyMedium?.fontFamilyFallback,
       fontSize: size,
       fontWeight: weight,
       color: color ?? tokens.textPrimary,
-      letterSpacing: letterSpacing,
+      letterSpacing: letterSpacing ?? -size * 0.016,
       fontFeatures: tabular,
       height: 1.1,
     );

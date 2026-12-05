@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 系统图标画布为 288dp，系统显示 112dp 品牌图标。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="288dp" android:height="288dp" android:drawable="@android:color/transparent" />
+    <item android:width="112dp" android:height="112dp" android:gravity="center" android:drawable="@drawable/launch_logo" />
+</layer-list>

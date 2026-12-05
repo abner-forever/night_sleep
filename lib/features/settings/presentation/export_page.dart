@@ -6,6 +6,7 @@ import '../../../app/session_teardown.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/database/app_database.dart' show databaseProvider;
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -219,8 +220,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
       loading: () => _shell(const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(
-              child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
+          child: Center(child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
         ),
       ]),
       error: (_, __) => _shell([

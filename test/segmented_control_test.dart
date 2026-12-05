@@ -21,6 +21,7 @@ void main() {
     WidgetTester tester, {
     required bool expand,
     int selected = 7,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -43,22 +44,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
-  Rect capsuleRect(WidgetTester tester) {
-    final positioned = tester.widget<AnimatedPositioned>(
-      find.byType(AnimatedPositioned),
-    );
-    final control = tester.getRect(find.byType(SegmentedControl<int>));
-    // AnimatedPositioned is relative to the padded track, 3px inside.
-    return Rect.fromLTWH(
-      control.left + 3 + (positioned.left ?? 0),
-      control.top + 3,
-      positioned.width ?? 0,
-      control.height - 6,
-    );
-  }
+  Rect capsuleRect(WidgetTester tester) =>
+      tester.getRect(find.byKey(const ValueKey('segmented-selection')));
 
   testWidgets('内容自适应时刻意窄于父容器，但胶囊与分段同宽', (tester) async {
     await pump(tester, expand: false);
@@ -107,6 +97,32 @@ void main() {
     await pump(tester, expand: false);
     for (final segment in segments) {
       expect(find.text(segment.label), findsOneWidget);
+    }
+  });
+
+  testWidgets('选中片运动中拉宽，快速反向切换后仍落在最后一段', (tester) async {
+    await pump(tester, expand: true);
+    final start = capsuleRect(tester);
+    await pump(tester, expand: true, selected: 30, settle: false);
+    await tester.pump(const Duration(milliseconds: 45));
+    final moving = capsuleRect(tester);
+    expect(moving.center.dx, greaterThan(start.center.dx));
+    expect(moving.width, greaterThan(start.width));
+    await pump(tester, expand: true, settle: false);
+    await tester.pumpAndSettle();
+    expect(capsuleRect(tester), start);
+  });
+  testWidgets('首尾切换时选中片始终在轨道内', (tester) async {
+    await pump(tester, expand: true);
+    final track = tester.getRect(find.byType(SegmentedControl<int>)).deflate(3);
+    for (final index in [30, 7]) {
+      await pump(tester, expand: true, selected: index, settle: false);
+      for (var frame = 0; frame < 45; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final rect = capsuleRect(tester);
+        expect(rect.left, greaterThanOrEqualTo(track.left - 0.01));
+        expect(rect.right, lessThanOrEqualTo(track.right + 0.01));
+      }
     }
   });
 }

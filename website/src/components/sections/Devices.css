@@ -52,8 +52,8 @@
 }
 
 .devices__choices button[aria-pressed='true'] {
-  background: #3478f6;
-  color: #ffffff;
+  background: var(--action-fill);
+  color: var(--on-accent);
 }
 
 .devices__theme-note {

@@ -200,23 +200,25 @@ class TonightComfortSheet extends StatelessWidget {
                 TextStyle(fontSize: 11, height: 1.5, color: tokens.textMuted),
           ),
           const SizedBox(height: 16),
-          QuietSurface(
-            tint: tokens.bgMuted,
-            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-            child: Text(
-              advice.headline,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                height: 1.35,
-                color: tokens.textPrimary,
-              ),
+          Text(
+            advice.headline,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              height: 1.35,
+              color: tokens.accent,
             ),
           ),
-          const SizedBox(height: 6),
-          for (final tip in advice.tips)
-            _TipBlock(topic: tip.topic, action: tip.action, reason: tip.reason),
-          const SizedBox(height: 6),
+          const SizedBox(height: 18),
+          for (final (index, tip) in advice.tips.indexed) ...[
+            if (index > 0) ...[
+              const SizedBox(height: 12),
+              const InsetListDivider(),
+              const SizedBox(height: 12),
+            ],
+            _TipBlock(tip: tip),
+          ],
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -247,35 +249,18 @@ class TonightComfortSheet extends StatelessWidget {
                 TextStyle(fontSize: 10, height: 1.6, color: tokens.textMuted),
           ),
           const SizedBox(height: 18),
-          Pressable(
-            key: const ValueKey('comfort-start-sleep'),
-            onTap: () {
-              Navigator.of(context).pop();
-              onAction();
-            },
-            semanticLabel: actionLabel,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 50),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: tokens.primaryActionFill,
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppIcons.bed(size: 18, color: Colors.white),
-                  const SizedBox(width: 7),
-                  Text(
-                    actionLabel,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
+          SizedBox(
+            width: double.infinity,
+            child: AppButton(
+              key: const ValueKey('comfort-start-sleep'),
+              label: actionLabel,
+              onTap: () {
+                Navigator.of(context).pop();
+                onAction();
+              },
+              variant: AppButtonVariant.filled,
+              minHeight: 50,
+              leading: AppIcons.bed(size: 18, color: brandActionInk),
             ),
           ),
         ],
@@ -284,57 +269,59 @@ class TonightComfortSheet extends StatelessWidget {
   }
 }
 
-/// 详情里的一条：图标 + 结论 + 依据。
+/// 详情里的一条：分类、做法和依据依次阅读。
 class _TipBlock extends StatelessWidget {
-  const _TipBlock({
-    required this.topic,
-    required this.action,
-    required this.reason,
-  });
+  const _TipBlock({required this.tip});
 
-  final ComfortTopic topic;
-  final String action;
-  final String reason;
+  final ComfortTip tip;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
+    return MergeSemantics(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: tokens.accentSoft,
             ),
-            child: Center(
-              child: _iconFor(topic, size: 17, color: tokens.accent),
-            ),
+            alignment: Alignment.center,
+            child: _iconFor(tip.topic, size: 17, color: tokens.accent),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${_label(topic)} · $action',
+                  _label(tip.topic),
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tip.action,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
                     color: tokens.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  reason,
+                  tip.reason,
                   style: TextStyle(
-                    fontSize: 11,
-                    height: 1.65,
-                    color: tokens.textMuted,
+                    fontSize: 13,
+                    height: 1.5,
+                    color: tokens.textSecondary,
                   ),
                 ),
               ],

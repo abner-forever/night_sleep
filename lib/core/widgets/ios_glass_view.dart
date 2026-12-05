@@ -21,8 +21,23 @@ Future<bool> loadIosGlassSupport() async {
 
 Future<bool?> tryShowIosGlassConfirmation(
     Map<String, Object?> properties) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
   try {
     return await _channel.invokeMethod<bool>('confirm', properties);
+  } on MissingPluginException {
+    return null;
+  } on PlatformException {
+    return null;
+  }
+}
+
+Future<Map<String, Object?>?> tryShowIosPicker(
+  String method,
+  Map<String, Object?> properties,
+) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
+  try {
+    return await _channel.invokeMapMethod<String, Object?>(method, properties);
   } on MissingPluginException {
     return null;
   } on PlatformException {
@@ -34,18 +49,27 @@ class IosGlassScope extends InheritedWidget {
   const IosGlassScope({
     super.key,
     required this.enabled,
+    this.suspendPlatformViews = false,
     required super.child,
   });
 
   final bool enabled;
+  final bool suspendPlatformViews;
 
-  static bool of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<IosGlassScope>()?.enabled ??
-      false;
+  static IosGlassScope? _scope(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<IosGlassScope>();
+
+  static bool of(BuildContext context) => _scope(context)?.enabled ?? false;
+
+  static bool usePlatformViews(BuildContext context) {
+    final scope = _scope(context);
+    return scope != null && scope.enabled && !scope.suspendPlatformViews;
+  }
 
   @override
   bool updateShouldNotify(IosGlassScope oldWidget) =>
-      enabled != oldWidget.enabled;
+      enabled != oldWidget.enabled ||
+      suspendPlatformViews != oldWidget.suspendPlatformViews;
 }
 
 /// 为重排后窗口顶部的系统控制按钮预留一行。
@@ -60,7 +84,7 @@ double iosWindowControlClearance(BuildContext context) {
   return isWindowed ? 44 : 0;
 }
 
-enum IosGlassControl { tabs, toggle, back }
+enum IosGlassControl { tabs, toggle, back, slider }
 
 /// UIKit 持有交互和动画，Flutter 持有业务状态及当前路由。
 class IosGlassView extends StatefulWidget {
@@ -80,7 +104,7 @@ class IosGlassView extends StatefulWidget {
 }
 
 class _IosGlassViewState extends State<IosGlassView> {
-  static const _toggleGestures = {
+  static const _horizontalControlGestures = {
     Factory<OneSequenceGestureRecognizer>(HorizontalDragGestureRecognizer.new),
   };
 
@@ -121,8 +145,12 @@ class _IosGlassViewState extends State<IosGlassView> {
       creationParams: configuration,
       creationParamsCodec: const StandardMessageCodec(),
       onPlatformViewCreated: _onCreated,
-      gestureRecognizers:
-          widget.control == IosGlassControl.toggle ? _toggleGestures : null,
+      gestureRecognizers: switch (widget.control) {
+        IosGlassControl.toggle ||
+        IosGlassControl.slider =>
+          _horizontalControlGestures,
+        _ => null,
+      },
     );
   }
 

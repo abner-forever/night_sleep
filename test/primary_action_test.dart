@@ -17,7 +17,7 @@ void main() {
 
     for (final tokens in [AppTokens.light, AppTokens.dark]) {
       expect(
-          contrast(Colors.white, tokens.primaryActionFill), greaterThan(4.5));
+          contrast(tokens.primaryActionFill, brandActionInk), greaterThan(4.5));
       final lightMode = tokens == AppTokens.light;
       final surface = lightMode ? tokens.bgMuted : tokens.bgRaised;
       for (final color in [
@@ -99,6 +99,91 @@ void main() {
     return calls;
   }
 
+  group('共用按钮', () {
+    testWidgets('窄屏大字号下标签可换行，深浅主题均保持胶囊形', (tester) async {
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        await tester.pumpWidget(MaterialApp(
+          theme: theme.copyWith(platform: TargetPlatform.android),
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2.5)),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 128,
+                    child: AppButton(
+                      label: '手动补录某一晚',
+                      onTap: () {},
+                      variant: AppButtonVariant.filled,
+                      leading: const Icon(Icons.add, size: 18),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ));
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(AppButton)).height, greaterThan(48));
+        final surface = tester.widget<Container>(find
+            .descendant(
+              of: find.byType(AppButton),
+              matching: find.byType(Container),
+            )
+            .first);
+        expect((surface.decoration! as BoxDecoration).borderRadius,
+            appButtonRadius);
+      }
+    });
+
+    testWidgets('键盘分别激活主按钮和尾部动作', (tester) async {
+      var primary = 0;
+      var trailing = 0;
+      await tester.pumpWidget(host(PrimaryAction(
+        label: '读取备份',
+        onTap: () => primary++,
+        trailing: const Icon(Icons.folder),
+        onTrailingTap: () => trailing++,
+        trailingSemanticLabel: '选择文件',
+      )));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(primary, 1);
+      expect(trailing, 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(primary, 1);
+      expect(trailing, 1);
+    });
+
+    testWidgets('取消触碰与加载状态都不会提交动作', (tester) async {
+      var taps = 0;
+      Widget button({bool loading = false}) => host(AppButton(
+            label: '保存',
+            onTap: () => taps++,
+            loading: loading,
+          ));
+      await tester.pumpWidget(button());
+      final target = find.byType(AppButton);
+      final gesture = await tester.startGesture(tester.getCenter(target));
+      await tester.pump(const Duration(milliseconds: 110));
+      await gesture.cancel();
+      await tester.pump();
+      expect(taps, 0);
+
+      await tester.pumpWidget(button(loading: true));
+      await tester.tap(target);
+      await tester.pump();
+      expect(taps, 0);
+      expect(tester.widget<Pressable>(find.byType(Pressable)).onTap, isNull);
+    });
+  });
+
   group('禁用态', () {
     testWidgets('不画顶边高光', (tester) async {
       await tester.pumpWidget(
@@ -115,7 +200,7 @@ void main() {
 
       final decoration = buttonDecoration(tester);
       expect(decoration.boxShadow, isNull, reason: '禁用态不该有那圈蓝色投影');
-      expect(decoration.color, const Color(0xFF245CCB));
+      expect(decoration.color, AppTokens.light.primaryActionFill);
     });
   });
 
@@ -215,7 +300,7 @@ void main() {
       await tester.pumpWidget(host(PrimaryAction(label: '导入', onTap: () {})));
       expect(litHighlight(), findsNothing);
       final decoration = buttonDecoration(tester);
-      expect(decoration.color, const Color(0xFF245CCB));
+      expect(decoration.color, AppTokens.light.primaryActionFill);
       expect(decoration.gradient, isNull);
       expect(decoration.boxShadow, isNull);
       expect(opacityOf(tester), 1);
@@ -302,13 +387,12 @@ void main() {
       expect(find.text(blockedNotice), findsOneWidget);
       expect(find.text(resident), findsNothing);
 
-      // 提示必须是页内的：`ToastOverlay` 挂在 `AppScaffold` 里，而导入页 push 在外壳
-      // 之上，全局提示条会被整个盖住。这里确认 tap 没有去动那个 provider。
+      // 缺少导入条件时，说明保留在按钮旁。
       expect(
         ProviderScope.containerOf(tester.element(find.byType(SleepImportPage)))
             .read(toastProvider),
         isNull,
-        reason: '提示不该走全局 toast（会被二级页盖住）',
+        reason: '页内说明已足够',
       );
     });
   });

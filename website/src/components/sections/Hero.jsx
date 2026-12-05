@@ -4,7 +4,6 @@ import StoreButtons from '../download/StoreButtons.jsx'
 import DeviceFrame from '../visuals/DeviceFrame.jsx'
 import PhoneScreen from '../visuals/PhoneScreen.jsx'
 import Reveal from '../ui/Reveal.jsx'
-import { DeviceLocal } from '../ui/Icons.jsx'
 import './Hero.css'
 
 const MAX_TILT = 3
@@ -68,16 +67,6 @@ export default function Hero() {
           <StoreButtons size="lg" className="hero__stores" showBeta={false} />
 
           <p className="hero__note">{t('hero.note')}</p>
-
-          <div className="hero__proof">
-            <span className="hero__stars" aria-hidden="true">
-              <DeviceLocal size={20} />
-            </span>
-            <p>
-              <strong>{t('hero.ratingScore')}</strong> ·{' '}
-              {t('hero.ratingSource')}
-            </p>
-          </div>
         </Reveal>
 
         <Reveal className="hero__visual" delay={120}>

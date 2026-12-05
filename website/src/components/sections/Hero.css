@@ -39,32 +39,22 @@
 }
 
 .hero__note {
-  margin-bottom: var(--space-8);
   font-size: 0.8125rem;
   color: var(--text-3);
 }
 
-.hero__proof {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+.hero__stores a.store-btn {
+  background: var(--action-fill);
+  border-color: var(--action-fill);
+  color: var(--on-accent);
 }
 
-.hero__stars {
-  display: inline-flex;
-  gap: 2px;
-  color: #f59e0b;
+.hero__stores a.store-btn:hover {
+  background: var(--action-hover);
 }
 
-.hero__proof p {
-  font-size: 0.875rem;
-  color: var(--text-3);
-}
-
-.hero__proof strong {
-  font-weight: 700;
-  color: var(--text);
+.hero__stores a.store-btn small {
+  color: inherit;
 }
 
 /* --- 视觉 --- */
@@ -78,29 +68,13 @@
   gap: var(--space-5);
 }
 
-.hero__visual::before,
-.hero__visual::after {
+.hero__visual::before {
   content: '';
   position: absolute;
   z-index: -1;
-  pointer-events: none;
-}
-
-.hero__visual::before {
-  inset: 8% 0 10%;
-  border: 1px solid var(--accent-soft-border);
-  border-radius: var(--radius-3xl);
-  background:
-    radial-gradient(ellipse at 30% 20%, var(--accent-soft), transparent 70%),
-    linear-gradient(150deg, var(--bg-subtle), var(--surface-inset));
-  transform: rotate(-4deg);
-}
-
-.hero__visual::after {
-  inset: 18% -3% 20%;
-  border: 1px solid var(--accent-soft-border);
-  border-radius: 50%;
-  transform: rotate(-24deg);
+  inset: 12% 0 16%;
+  border-radius: var(--radius-2xl);
+  background: var(--surface-inset) url('../../assets/moon-lake.webp') center / cover;
 }
 
 /* 宽度必须显式给到 100%：本元素是 align-items:center 的 flex 列子项，
@@ -167,6 +141,16 @@
 
 /* --- 断点 --- */
 
+@media (max-width: 640px) {
+  .hero__inner {
+    gap: var(--space-8);
+  }
+
+  .hero__stores .store-btn {
+    padding-inline: var(--space-4);
+  }
+}
+
 @media (min-width: 768px) {
   .hero {
     padding-top: calc(var(--nav-height) + var(--space-16));
@@ -183,9 +167,5 @@
   .hero__inner {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     gap: var(--space-12);
-  }
-
-  .hero__visual {
-    padding-right: var(--space-8);
   }
 }

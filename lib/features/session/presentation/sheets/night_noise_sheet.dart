@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/noise_session.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_sheet.dart'
     show kPanelDismissFraction, kPanelDismissVelocity;
 import '../../../../core/widgets/app_icons.dart';
@@ -338,9 +339,9 @@ class _NightNoiseSheet extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('完成'),
+                        AppButton(
+                          label: '完成',
+                          onTap: () => Navigator.of(context).pop(),
                         ),
                       ],
                     ),
@@ -351,12 +352,13 @@ class _NightNoiseSheet extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 3,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
-                        mainAxisExtent: 64,
+                        mainAxisExtent: 64 +
+                            (MediaQuery.textScalerOf(context).scale(11) - 11)
+                                .clamp(0, double.infinity),
                       ),
                       children: [
                         _NightNoiseTile(
@@ -405,26 +407,18 @@ class _NightNoiseSheet extends ConsumerWidget {
                           color: NightStyle.textHeading,
                           strokeWidth: 1.5),
                       trailing: remaining == null ? null : '剩余 $remaining',
-                      child: Row(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceEvenly,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           for (final minutes
-                              in NoiseSessionController.timerChoices) ...[
-                            Expanded(
-                              // `Expanded` 给的是**紧**宽度约束，而 `TimerChip` 是个
-                              // 按内容收窄的 `Container`：不套一层 `Center` 的话，
-                              // chip 会被拉到整格宽、文字却仍靠左，看起来像个破了的按钮。
-                              child: Center(
-                                child: TimerChip(
-                                  label: '${minutes}m',
-                                  selected: noise.timerMinutes == minutes,
-                                  onTap: () => noise.selectTimer(minutes),
-                                ),
-                              ),
+                              in NoiseSessionController.timerChoices)
+                            TimerChip(
+                              label: '${minutes}m',
+                              selected: noise.timerMinutes == minutes,
+                              onTap: () => noise.selectTimer(minutes),
                             ),
-                            if (minutes !=
-                                NoiseSessionController.timerChoices.last)
-                              const SizedBox(width: 6),
-                          ],
                         ],
                       ),
                     ),
@@ -473,7 +467,7 @@ class _NightNoiseSheet extends ConsumerWidget {
 /// 提成顶层函数，是因为面板本体（图标）与格子小件（文字）都要用同一份映射——
 /// 各自内联一遍，选中态一旦调色就会漏掉其中一处。
 Color _tileInk(bool selected) =>
-    selected ? NightStyle.selectedInk : NightStyle.textMuted;
+    selected ? NightStyle.quickSoundSelectedInk : NightStyle.textMuted;
 
 /// `.sleep-sheet-handle` 那条 4px 横杠，**外加下拉关闭的手势**。
 ///
@@ -532,19 +526,19 @@ class _NightNoiseTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
       onTap: onTap,
-      child: Semantics(
-        selected: selected,
-        button: true,
-        label: label,
+      haptic: false,
+      selected: selected,
+      semanticLabel: label,
+      feedbackRadius: appButtonRadius,
+      child: ExcludeSemantics(
         child: Container(
           decoration: BoxDecoration(
             color: selected
                 ? NightStyle.noiseTileFill
                 : NightStyle.noiseTileIdleFill,
-            borderRadius: BorderRadius.circular(17),
+            borderRadius: appButtonRadius,
             border: Border.all(
               color: selected
                   ? NightStyle.noiseTileStroke

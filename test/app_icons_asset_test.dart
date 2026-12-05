@@ -99,9 +99,7 @@ void main() {
       expect(img.bodyWidth, lessThan(size * 0.60),
           reason: '$path 的前景撑满了画布，圆形遮罩一定会切到它');
 
-      // **居中**这条单独钉住：源图是为 iOS 满幅方图构的，墨迹本身就不在
-      // 画布中心（1024 单位里中心在 (642,584)，偏右下 130/72）。少了重新居中这一步，
-      // 上面那条圆内断言也会红——但这条的失败信息直接指向原因。
+      // 源图为满幅方图构图，自适应层按墨迹包围盒重新居中。
       final centreTolerance = size * 0.02;
       expect(
           (img.left + img.right) / 2, closeTo((size - 1) / 2, centreTolerance),
@@ -119,12 +117,10 @@ void main() {
       expect(_colourType(bytes), 2, reason: '$path 是铺满画布的底，被前景盖住，不需要 alpha');
 
       final decoded = await _decode(bytes, path);
-      // 渐变底的三个色标是 #75D8FF / #397BEA / #3F3CC6，**没有一个是近白的**，
-      // 而月亮是 #FCFEFF。所以「近白像素数为 0」就是「主体没混进这一层」。
-      // 实测同一口径下传统位图有 227~3602 个近白像素（月亮在那里），背景层是 0。
-      expect(_nearWhiteCount(decoded.rgba, decoded.width), 0,
-          reason: '$path 里出现了近白像素——主体混进了背景层，叠上前景会看到'
-              '一大一小两个月亮，边缘还有一圈鬼影');
+      // 纯渐变的相邻像素平滑过渡；误画入前景图案时，轮廓处会出现色阶跳变。
+      expect(_maxHorizontalColourStep(decoded.rgba, decoded.width),
+          lessThanOrEqualTo(8),
+          reason: '$path 的渐变中出现了硬边，请检查前景是否混进背景层');
     }
   });
 }
@@ -173,17 +169,16 @@ double _farthestInkFromCentre(Uint8List rgba, int size) {
   return farthest;
 }
 
-/// 三个通道都 > 200 的像素个数，即「近白」。
-///
-/// 用来判定主体（月亮 #FCFEFF）在不在某一层里——渐变底的三个色标都不近白。
-int _nearWhiteCount(Uint8List rgba, int size) {
-  var count = 0;
-  for (var i = 0; i < size * size; i++) {
-    if (rgba[i * 4] > 200 && rgba[i * 4 + 1] > 200 && rgba[i * 4 + 2] > 200) {
-      count++;
+int _maxHorizontalColourStep(Uint8List rgba, int width) {
+  var largest = 0;
+  for (var i = 4; i < rgba.length; i += 4) {
+    if (i % (width * 4) == 0) continue;
+    for (var channel = 0; channel < 3; channel++) {
+      final delta = rgba[i + channel] - rgba[i - 4 + channel];
+      largest = math.max(largest, delta.abs());
     }
   }
-  return count;
+  return largest;
 }
 
 /// PNG 的 IHDR 里，颜色类型在第 25 个字节（8 签名 + 4 长度 + 4 `IHDR` + 4 宽 + 4 高 + 1 位深）。

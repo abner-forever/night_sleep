@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/hero_surface.dart';
 
-/// 回顾与手动补录共用的时长概览，使用新版实体面板和轻渐变。
+/// 手动补录页的时长概览。
 class ReviewDurationHero extends StatelessWidget {
   const ReviewDurationHero({
     super.key,
@@ -23,13 +23,13 @@ class ReviewDurationHero extends StatelessWidget {
     final tokens = AppTokens.of(context);
     return HeroSurface(
       borderRadius: BorderRadius.circular(AppRadii.card),
-      borderColor: tokens.glassBorder,
+      borderColor: tokens.cardEdge,
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [tokens.bgCard, tokens.bgRaised],
       ),
-      shadow: const [],
+      shadow: tokens.quietShadow,
       padding: padding,
       onTap: onTap,
       semanticLabel: semanticLabel,

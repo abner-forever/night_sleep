@@ -11,6 +11,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/ios_controls.dart';
+import '../../../core/widgets/rolling_number.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../../core/widgets/wheel_picker.dart';
@@ -19,9 +20,8 @@ import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_quality.dart';
 import '../../sleep/domain/sleep_score.dart';
 import '../../sleep/domain/sleep_window.dart';
-import '../../sleep/presentation/widgets/event_tiles.dart';
 import '../../sleep/presentation/widgets/sleep_summary.dart';
-import '../../sleep/presentation/widgets/quality_rating.dart';
+import '../../sleep/presentation/widgets/sleep_feedback_card.dart';
 import '../../sleep/presentation/widgets/stage_style.dart';
 import 'review_duration_hero.dart';
 
@@ -93,37 +93,38 @@ class _LogPageState extends ConsumerState<LogPage> {
       );
 
   Future<void> _pickDate() async {
-    await showPickerSheet(
+    final date = await showDatePickerSheet(
       context: context,
       title: '选择日期',
-      child: AppDatePicker(
-        value: _date,
-        onChanged: (value) => setState(() => _date = value),
-      ),
+      value: _date,
     );
+    if (!mounted || date == null) return;
+    setState(() => _date = date);
   }
 
   Future<void> _pickTime({required bool bedtime}) async {
-    await showPickerSheet(
+    final minutes = await showTimePickerSheet(
       context: context,
       title: bedtime ? '入睡时间' : '起床时间',
-      child: AppTimePicker(
-        value: bedtime ? _bedtime : _wakeTime,
-        onChanged: (value) => setState(() {
-          if (bedtime) {
-            _bedtime = value;
-          } else {
-            _wakeTime = value;
-          }
-        }),
-      ),
+      minutes: clockToMinutes(bedtime ? _bedtime : _wakeTime),
     );
+    if (!mounted || minutes == null) return;
+    final time = minutesToClock(minutes);
+    setState(() {
+      if (bedtime) {
+        _bedtime = time;
+      } else {
+        _wakeTime = time;
+      }
+    });
   }
 
   Future<void> _save() async {
     final window = _window;
     if (!window.isPlausible) {
-      ref.read(toastProvider.notifier).show('睡眠时长需要在 0 到 24 小时之间。');
+      ref
+          .read(toastProvider.notifier)
+          .show('睡眠时长需要在 0 到 24 小时之间。', type: ToastType.warning);
       return;
     }
 
@@ -159,6 +160,7 @@ class _LogPageState extends ConsumerState<LogPage> {
       // 直接挂载的情况（没有可 pop 的东西）。
       ref.read(toastProvider.notifier).show(
             editing != null ? '记录已更新。' : '睡眠记录已保存。',
+            type: ToastType.success,
           );
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
@@ -168,7 +170,9 @@ class _LogPageState extends ConsumerState<LogPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ref.read(toastProvider.notifier).show('保存失败：$error');
+      ref
+          .read(toastProvider.notifier)
+          .show('保存失败：$error', type: ToastType.error);
     }
   }
 
@@ -195,14 +199,27 @@ class _LogPageState extends ConsumerState<LogPage> {
             const SizedBox(height: 12),
             SleepDuration(hours: hours, size: 46),
             const SizedBox(height: 15),
-            Text(
-              hours >= 7
-                  ? '✓ 睡眠充足'
-                  : hours >= 6
-                      ? '略显不足'
-                      : '⚠ 睡眠不足',
-              style: TextStyle(
-                  fontSize: 11, color: durationBandColor(tokens, hours)),
+            Row(
+              children: [
+                if (hours >= 7 || hours < 6) ...[
+                  if (hours >= 7)
+                    AppIcons.check(
+                        size: 14, color: durationBandColor(tokens, hours))
+                  else
+                    AppIcons.about(
+                        size: 14, color: durationBandColor(tokens, hours)),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  hours >= 7
+                      ? '睡眠充足'
+                      : hours >= 6
+                          ? '略显不足'
+                          : '睡眠不足',
+                  style: TextStyle(
+                      fontSize: 11, color: durationBandColor(tokens, hours)),
+                ),
+              ],
             ),
           ],
         ),
@@ -229,50 +246,12 @@ class _LogPageState extends ConsumerState<LogPage> {
       const SizedBox(height: 18),
 
       // ── Quality ────────────────────────────────────────────────────────
-      const SectionHeader('睡眠质量'),
-      QuietSurface(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        borderColor: colorMix(
-          tokens.border,
-          0.6,
-          Colors.transparent,
-        ),
-        padding: const EdgeInsets.all(10),
-        // 未选时 `_quality` 是 `null`：五个药丸一个都不亮，行尾的反馈句也不出现。
-        child: QualityChoice(
-          value: _quality,
-          onChanged: (quality) => setState(() => _quality = quality),
-        ),
-      ),
-      const SizedBox(height: 18),
-
-      // ── Events ─────────────────────────────────────────────────────────
-      Padding(
-        padding: const EdgeInsets.only(left: 4, right: 4, bottom: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                '睡眠事件',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                  color: tokens.textPrimary,
-                ),
-              ),
-            ),
-            Text(
-              '可多选',
-              style: TextStyle(fontSize: 10, color: tokens.textMuted),
-            ),
-          ],
-        ),
-      ),
-      SleepEventPicker(
+      SleepFeedbackCard(
+        quality: _quality,
         events: _events,
-        onChanged: (events) => setState(() => _events = events),
-        keyPrefix: 'log-event',
+        onQualityChanged: (quality) => setState(() => _quality = quality),
+        onEventsChanged: (events) => setState(() => _events = events),
+        eventKeyPrefix: 'log-event',
       ),
       const SizedBox(height: 18),
 
@@ -295,28 +274,17 @@ class _LogPageState extends ConsumerState<LogPage> {
       ),
       const SizedBox(height: 18),
 
-      Pressable(
+      AppButton(
+        label: _saving
+            ? '保存中…'
+            : _isEditing
+                ? '保存修改'
+                : '保存记录',
         onTap: _saving ? null : _save,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: tokens.primaryActionFill,
-            borderRadius: BorderRadius.circular(27),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            _saving
-                ? '保存中…'
-                : _isEditing
-                    ? '保存修改'
-                    : '保存记录',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ),
+        loading: _saving,
+        variant: AppButtonVariant.filled,
+        minHeight: 54,
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ];
 
@@ -383,8 +351,9 @@ class _FieldRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
-          child: Text(
+          child: RollingNumber(
             value,
+            alignment: Alignment.centerRight,
             style: AppTheme.num(
               context,
               size: 15,

@@ -24,33 +24,21 @@ class SleepHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outerTokens = AppTokens.of(context);
-    final tokens = wide ? outerTokens : AppTokens.dark;
-    return Theme(
-      data: Theme.of(context).copyWith(extensions: [tokens]),
-      child: Builder(builder: (context) {
-        return Pressable(
-          onTap: () => showSleepDetailSheet(context, entry),
-          semanticLabel: '查看 ${entry.dateLabel} 的睡眠详情',
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 157),
-            padding: EdgeInsets.all(wide ? 25 : 17),
-            decoration: BoxDecoration(
-              color: wide ? tokens.bgCard : null,
-              gradient: wide
-                  ? null
-                  : const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF173358), Color(0xFF0D1C3A)],
-                    ),
-              borderRadius: BorderRadius.circular(wide ? 19 : 20),
-              border: wide ? Border.all(color: tokens.border) : null,
-            ),
-            child: _summary(context, tokens),
-          ),
-        );
-      }),
+    final tokens = AppTokens.of(context);
+    return Pressable(
+      onTap: () => showSleepDetailSheet(context, entry),
+      semanticLabel: '查看 ${entry.dateLabel} 的睡眠详情',
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 157),
+        padding: EdgeInsets.all(wide ? 25 : 17),
+        decoration: BoxDecoration(
+          color: wide ? tokens.bgCard : tokens.bgCard.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(wide ? 19 : 20),
+          border: Border.all(color: tokens.cardEdge),
+          boxShadow: tokens.quietShadow,
+        ),
+        child: _summary(context, tokens),
+      ),
     );
   }
 

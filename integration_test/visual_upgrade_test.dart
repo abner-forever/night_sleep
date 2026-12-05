@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:drift/drift.dart' show Value;
@@ -13,7 +14,9 @@ import 'package:night_sleep/app/app.dart';
 import 'package:night_sleep/app/app_shell.dart';
 import 'package:night_sleep/core/database/app_database.dart';
 import 'package:night_sleep/core/widgets/confirm_dialog.dart';
+import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
+import 'package:night_sleep/core/widgets/app_menu_field.dart';
 import 'package:night_sleep/core/widgets/app_sheet.dart';
 import 'package:night_sleep/core/widgets/ios_glass_view.dart';
 import 'package:night_sleep/core/widgets/subpage.dart';
@@ -22,7 +25,6 @@ import 'package:night_sleep/features/onboarding/presentation/onboarding_overlay.
 import 'package:night_sleep/features/onboarding/presentation/splash_screen.dart';
 import 'package:night_sleep/features/home/presentation/home_page.dart';
 import 'package:night_sleep/features/home/presentation/sleep_calendar_page.dart';
-import 'package:night_sleep/features/log/presentation/review_duration_hero.dart';
 import 'package:night_sleep/main.dart' as app;
 import 'package:night_sleep/features/sleep/presentation/sheets/detail_sheet.dart';
 import 'package:night_sleep/features/sleep/presentation/sheets/noise_sheet.dart';
@@ -124,6 +126,63 @@ void main() {
   void closeSheet(WidgetTester tester) {
     Navigator.of(tester.element(find.byType(AppSheet).last)).pop();
   }
+
+  // UIKit 控件由 RunnerTests 验证，这里巡检 Flutter 备用弹层。
+  Future<void> withFlutterDialogs(
+    WidgetTester tester,
+    Future<void> Function() verify,
+  ) async {
+    const channel = MethodChannel('night_sleep/ios_glass');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => null);
+    try {
+      await verify();
+    } finally {
+      messenger.setMockMethodCallHandler(channel, null);
+    }
+  }
+
+  testWidgets('音效分类切换与播放器音量', (tester) async {
+    final supportsGlass = await tester.runAsync(loadIosGlassSupport) ?? false;
+    for (final mode in ['light', 'dark']) {
+      await tester.pumpWidget(ProviderScope(
+          child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: mode == 'light' ? AppTheme.light() : AppTheme.dark(),
+        builder: (context, child) => IosGlassScope(
+          enabled: supportsGlass,
+          suspendPlatformViews: supportsGlass,
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showNoiseSheet(context),
+              child: const Text('打开音效'),
+            ),
+          ),
+        ),
+      )));
+      await tapVisible(tester, find.text('打开音效'));
+      await tapVisible(tester, find.text('白噪音'));
+      expect(find.text('暂无白噪音录音'), findsOneWidget);
+      await tapVisible(tester, find.text('自然'));
+      await tapVisible(tester, find.bySemanticsLabel('打开播放设置'));
+      final slider = find.byWidgetPredicate(
+        (widget) =>
+            widget is IosGlassView && widget.control == IosGlassControl.slider,
+      );
+      if (supportsGlass) {
+        expect(slider.hitTestable(), findsOneWidget);
+        tester.widget<IosGlassView>(slider).onAction(0.68);
+        await settle(tester);
+        expect(find.text('68%'), findsOneWidget);
+      }
+      await checkpoint(tester, 'sound-controls-$mode');
+      closeSheet(tester);
+      await settle(tester);
+    }
+  });
 
   Future<void> checkEdges(WidgetTester tester, String name) async {
     await checkpoint(tester, name);
@@ -270,9 +329,9 @@ void main() {
           await settle(tester);
           expect(find.byType(DetailSheet), findsOneWidget);
           await checkEdges(tester, 'detail-$mode');
-          final soundCard = find.byType(SoundCard).first;
+          final soundCard = find.byType(SoundCard);
           if (soundCard.evaluate().isNotEmpty) {
-            await tapVisible(tester, soundCard);
+            await tapVisible(tester, soundCard.first);
             await checkpoint(tester, 'detail-sound-expanded-$mode');
           }
           await back(tester, find.byKey(const ValueKey('sleep-detail-back')));
@@ -425,6 +484,8 @@ void main() {
       await database.updateSettings(const AppSettingsCompanion(
         onboarded: Value(true),
         soundRecordingEnabled: Value(false),
+        wakeReminderEnabled: Value(true),
+        wakeReminderMinutes: Value(420),
       ));
       final repository = SleepRepository(database);
       for (var i = 0; i < 2; i++) {
@@ -500,22 +561,61 @@ void main() {
         container.read(_recordsState.notifier).state = _RecordsState.records;
         container.read(activeTabProvider.notifier).state = AppTab.log;
         await checkEdges(tester, 'review-record-$mode');
-        await tapVisible(tester, find.byType(ReviewDurationHero).first);
+        await tapVisible(
+            tester, find.byKey(const ValueKey('review-night-selector')));
         await checkpoint(tester, 'review-night-picker-$mode');
         closeSheet(tester);
         await settle(tester);
 
+        router.push('/settings/sleep');
+        await settle(tester);
+        await checkpoint(tester, 'sleep-settings-controls-$mode');
+        await withFlutterDialogs(tester, () async {
+          await tapVisible(tester, find.text('07:00'));
+          expect(find.byType(IosGlassView), findsNothing,
+              reason: 'Flutter 弹层出现后，背景 UIKit 控件不得穿过面板');
+          await checkpoint(tester, 'reminder-time-picker-fallback-$mode');
+          await tapVisible(tester, find.text('取消'));
+          expect(find.byType(AppSheet), findsNothing);
+        });
+        router.pop();
+        await settle(tester);
+
+        router.push('/settings/appearance');
+        await settle(tester);
+        await tapVisible(tester, find.byType(AppMenuField));
+        await checkpoint(tester, 'appearance-menu-$mode');
+        await tapVisible(tester, find.text('跟随系统'));
+        expect(find.byType(MenuItemButton), findsNothing);
+        await tester.runAsync(() => database.updateSettings(
+              AppSettingsCompanion(themeMode: Value(mode)),
+            ));
+        router.pop();
+        await settle(tester);
+
+        router.push('/calendar');
+        await settle(tester);
+        final month = find.textContaining(RegExp(r'\d{4} 年 \d{1,2} 月'));
+        final before = tester.widget<Text>(month).data;
+        await tapVisible(tester, find.bySemanticsLabel('下个月'));
+        expect(tester.widget<Text>(month).data, isNot(before));
+        await checkpoint(tester, 'calendar-month-controls-$mode');
+        router.pop();
+        await settle(tester);
+
         router.push('/log/new');
         await settle(tester);
-        for (final (label, name) in [
-          ('日期', 'date-picker'),
-          ('入睡时间', 'time-picker'),
-        ]) {
-          await tapVisible(tester, find.text(label).first);
-          await checkpoint(tester, '$name-$mode');
-          closeSheet(tester);
-          await settle(tester);
-        }
+        await withFlutterDialogs(tester, () async {
+          for (final (label, name) in [
+            ('日期', 'date-picker'),
+            ('入睡时间', 'time-picker'),
+          ]) {
+            await tapVisible(tester, find.text(label).first);
+            await checkpoint(tester, '$name-$mode');
+            closeSheet(tester);
+            await settle(tester);
+          }
+        });
         router.pop();
         await settle(tester);
 
@@ -641,16 +741,18 @@ void main() {
       }
 
       if (!largeText) {
-        final confirmation = showConfirmDialog(
-          shell,
-          title: '删除这条记录？',
-          message: '这条睡眠记录及其录音将被删除。',
-          confirmLabel: '删除',
-          destructive: true,
-        );
-        await checkpoint(tester, '${prefix}destructive-confirm');
-        await tapVisible(tester, find.text('取消'));
-        expect(await confirmation, isFalse);
+        await withFlutterDialogs(tester, () async {
+          final confirmation = showConfirmDialog(
+            shell,
+            title: '删除这条记录？',
+            message: '这条睡眠记录及其录音将被删除。',
+            confirmLabel: '删除',
+            destructive: true,
+          );
+          await checkpoint(tester, '${prefix}destructive-confirm');
+          await tapVisible(tester, find.text('取消'));
+          expect(await confirmation, isFalse);
+        });
       }
 
       unawaited(showNoiseSheet(shell));
@@ -663,12 +765,18 @@ void main() {
         await tapVisible(tester, find.text('自然').last);
         await tapVisible(tester, find.bySemanticsLabel('海浪，播放'));
         await settle(tester);
-        expect(find.bySemanticsLabel('海浪，停止播放'), findsOneWidget);
-        await tapVisible(tester, find.bySemanticsLabel('定时 15分'));
+        expect(find.bySemanticsLabel('海浪，暂停播放'), findsOneWidget);
+        await tapVisible(tester, find.bySemanticsLabel('打开播放设置'));
+        await tapVisible(tester, find.text('15分'));
         await checkpoint(tester, '${prefix}noise-playing-timed');
       }
       closeSheet(tester);
       await settle(tester);
+      if (!largeText) {
+        await tapVisible(tester, find.bySemanticsLabel(RegExp(r'^展开悬浮播放器')));
+        await checkpoint(tester, '${prefix}noise-floating-expanded');
+        await tapVisible(tester, find.text('关闭播放器'));
+      }
       expect(layoutFailures, isEmpty);
     } finally {
       FlutterError.onError = previousErrorHandler;

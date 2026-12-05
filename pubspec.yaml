@@ -59,8 +59,15 @@ flutter:
   config:
     enable-swift-package-manager: false
   uses-material-design: true
+  fonts:
+    - family: Night Condensed Digits
+      fonts:
+        - asset: assets/fonts/NightCondensedDigits-Bold.ttf
+          weight: 700
   assets:
+    - assets/fonts/NightCondensedDigits-OFL.txt
     - assets/branding/
+    - assets/icons/phosphor/
     - assets/images/
     # 助眠音效的五条循环素材。由 tool/generate_noise_assets.dart 生成，
     # 源素材来自爱给网（aigei.com），**可商用授权尚未落实**——发布前必须确认或更换，

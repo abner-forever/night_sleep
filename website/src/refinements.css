@@ -1,14 +1,11 @@
 /* 应用截图展示与下载状态。 */
 .yeshen-logo {
   border-radius: 13px;
-  box-shadow: 0 5px 15px #397bea25;
+  box-shadow: var(--shadow-sm);
 }
 .logo__sub {
   font-size: 10px;
   letter-spacing: 1px;
-}
-.hero__proof .hero__stars {
-  color: var(--accent);
 }
 .actual-screen {
   display: block;

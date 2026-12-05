@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/compass.dart';
+import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_basics.dart';
+import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/subpage.dart';
 import '../domain/compass_heading.dart';
@@ -25,6 +27,10 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
   StreamSubscription<CompassReading>? _subscription;
   Timer? _timeout;
   final _filter = CompassHeadingFilter();
+  int? _hapticSector;
+  bool _northLatched = false;
+  double? _lastHapticTime;
+  bool _routeIsCurrent = false;
   CompassReading? _reading;
   String? _sensorError;
   bool _starting = true;
@@ -43,6 +49,8 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
   void _startSensors() {
     _timeout?.cancel();
     _filter.reset();
+    _hapticSector = null;
+    _lastHapticTime = null;
     _starting = true;
     _sensorError = null;
     _reading = null;
@@ -60,6 +68,7 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
         _timeout?.cancel();
         final heading = _filter.update(reading);
         if (!mounted) return;
+        _updateHaptics(reading, heading);
         _reading = reading;
         _starting = false;
         _sensorError = null;
@@ -80,6 +89,62 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
       },
       cancelOnError: true,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeIsCurrent = ModalRoute.isCurrentOf(context) ?? false;
+    if (!_routeIsCurrent) _hapticSector = null;
+  }
+
+  void _updateHaptics(CompassReading reading, double? heading) {
+    if (!_routeIsCurrent ||
+        heading == null ||
+        !heading.isFinite ||
+        reading.needsCalibration ||
+        reading.tilt >= 60) {
+      _hapticSector = null;
+      return;
+    }
+
+    const step = 15.0;
+    const margin = 1.0;
+    const northEntryDegrees = 2.0;
+    const northExitDegrees = 5.0;
+    const minimumIntervalSeconds = 0.09;
+    final distanceToNorth = headingDelta(heading, 0).abs();
+    final sector = _hapticSector;
+    if (sector == null) {
+      _hapticSector = heading ~/ step;
+      _northLatched = distanceToNorth <= northEntryDegrees;
+      return;
+    }
+
+    // 穿过 359° / 0° 的快速转动可能跳过对准区。
+    final previous = _live.value.$2;
+    final crossedNorth = previous != null && (previous - heading).abs() > 180;
+    final northImpact = !_northLatched &&
+        (distanceToNorth <= northEntryDegrees || crossedNorth);
+    if (northImpact || (_northLatched && distanceToNorth < northExitDegrees)) {
+      _hapticSector = heading ~/ step;
+      _northLatched = distanceToNorth < northExitDegrees;
+      if (!northImpact) return;
+    } else {
+      _northLatched = false;
+      // 越过刻度 1° 才切换，避免指针在同一刻度两侧轻晃时反复触发。
+      final delta = headingDelta((sector + 0.5) * step, heading);
+      if (delta.abs() <= step / 2 + margin) return;
+      _hapticSector = normalizeHeading(heading - delta.sign * margin) ~/ step;
+      if (crossedNorth) return;
+    }
+
+    final last = _lastHapticTime;
+    if (last != null && reading.timestamp - last < minimumIntervalSeconds) {
+      return;
+    }
+    _lastHapticTime = reading.timestamp;
+    unawaited(northImpact ? HapticFeedback.heavyImpact() : AppHaptics.select());
   }
 
   Future<void> _stopSensors() async {
@@ -120,16 +185,11 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
 
     return Subpage(
       title: '罗盘',
-      action: Pressable(
+      action: AppIconButton(
         key: const ValueKey('compass-help'),
-        semanticLabel: '使用说明',
+        label: '使用说明',
         onTap: () => context.push('/settings/compass/manual'),
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(Icons.menu_book_outlined,
-              size: 20, color: tokens.textPrimary),
-        ),
+        child: AppIcons.book(size: 20, color: tokens.textPrimary),
       ),
       children: [
         Text('天池罗盘',
@@ -169,7 +229,7 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
                           color: _sensorError == null &&
                                   displayHeading != null &&
                                   !(reading?.needsCalibration ?? true)
-                              ? const Color(0xFF34C759)
+                              ? tokens.good
                               : tokens.warn,
                           shape: BoxShape.circle,
                         ),
@@ -306,17 +366,18 @@ class _CompassPageState extends State<CompassPage> with WidgetsBindingObserver {
         ),
         if (_sensorError != null) ...[
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-              onPressed: _restartSensors,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('重新连接')),
+          AppButton(
+            label: '重新连接',
+            onTap: _restartSensors,
+            variant: AppButtonVariant.outlined,
+            leading: AppIcons.refresh(size: 18, color: tokens.accent),
+          ),
         ],
         const SizedBox(height: 14),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.screen_rotation_alt_rounded,
-                size: 16, color: tokens.textMuted),
+            AppIcons.rotateDevice(size: 16, color: tokens.textMuted),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -447,7 +508,7 @@ class _LevelPainter extends CustomPainter {
     final radius = size.shortestSide / 2 - 1;
     final level = tilt != null && tilt! <= 1.5;
     // 未水平时用冷白，不与金色顶针 / 罗盘花纹混在一起；水平时转薄荷绿。
-    final accent = level ? tokens.good : const Color(0xFFD9ECFF);
+    final accent = level ? tokens.good : DuskColors.cream;
 
     // 液池 + 外圈
     canvas.drawCircle(
@@ -455,7 +516,7 @@ class _LevelPainter extends CustomPainter {
       radius,
       Paint()
         ..shader =
-            const RadialGradient(colors: [Color(0xFF22344A), Color(0xFF0A141D)])
+            const RadialGradient(colors: [DuskColors.panel, DuskColors.canvas])
                 .createShader(Rect.fromCircle(center: center, radius: radius)),
     );
     canvas.drawCircle(
@@ -565,13 +626,13 @@ class _CompassPainter extends CustomPainter {
     const gold = Color(0xFFC9A86C);
     const bronze = Color(0xFF806C4D);
     const red = Color(0xFFD94A42);
-    const dark = Color(0xFF10151D);
+    const dark = DuskColors.canvas;
 
     canvas.drawCircle(
       center,
       radius,
       Paint()
-        ..shader = const RadialGradient(colors: [Color(0xFF26344B), dark])
+        ..shader = const RadialGradient(colors: [DuskColors.raised, dark])
             .createShader(Rect.fromCircle(center: center, radius: radius)),
     );
     canvas.drawCircle(
@@ -710,7 +771,7 @@ class _CompassPainter extends CustomPainter {
         155,
         Paint()
           ..shader = const RadialGradient(
-                  colors: [Color(0xFF203345), Color(0xFF0A141D)])
+                  colors: [DuskColors.panel, DuskColors.canvas])
               .createShader(Rect.fromCircle(center: center, radius: 155)));
     for (final ring in [155.0, 143.0, 130.0]) {
       canvas.drawCircle(

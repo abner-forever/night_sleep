@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../night_scene.dart';
 import '../night_style.dart';
 
@@ -367,7 +368,7 @@ class _NightBackdropState extends State<NightBackdrop>
             duration: const Duration(milliseconds: 900),
             curve: Curves.ease,
             decoration: BoxDecoration(
-              color: const Color(0xFF061426),
+              color: DuskColors.canvas,
               image: DecorationImage(
                 image: AssetImage(widget.scene.photoAsset),
                 fit: BoxFit.cover,

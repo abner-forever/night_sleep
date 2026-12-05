@@ -11,6 +11,7 @@ import 'package:night_sleep/core/database/app_database.dart';
 import 'package:night_sleep/core/platform/reminders.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/widgets/ios_controls.dart';
+import 'package:night_sleep/core/widgets/wheel_picker.dart';
 import 'package:night_sleep/features/session/presentation/night_scene.dart';
 import 'package:night_sleep/features/session/presentation/sleep_session_page.dart';
 import 'package:night_sleep/features/session/presentation/widgets/night_backdrop.dart';
@@ -299,7 +300,8 @@ void main() {
       expect(await database.activeSession(), isNull);
       expect(
         ProviderScope.containerOf(tester.element(find.byType(SleepSessionPage)))
-            .read(toastProvider),
+            .read(toastProvider)
+            ?.message,
         contains('闹钟未开启'),
         reason: '被拒必须给出说明，不能静默弹回',
       );
@@ -320,8 +322,19 @@ void main() {
       await tester.tap(toggleLabeled('起床闹钟'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<IosToggle>(toggleLabeled('起床闹钟')).value, isTrue);
-      expect(find.text('06:30'), findsOneWidget, reason: '草稿复用设置里的起床提醒时刻');
+      final toggle = toggleLabeled('起床闹钟');
+      final time = find.text('06:30');
+      expect(tester.widget<IosToggle>(toggle).value, isTrue);
+      expect(time, findsOneWidget, reason: '草稿复用设置里的起床提醒时刻');
+      expect(tester.getRect(time).right, lessThan(tester.getRect(toggle).left));
+      expect(
+          tester.getCenter(time).dy, closeTo(tester.getCenter(toggle).dy, 0.5));
+      await tester.tap(time);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppTimePicker), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(find.text('06:30'), findsOneWidget);
       expect(
         await database.activeSession(),
         isNull,

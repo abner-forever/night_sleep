@@ -33,6 +33,7 @@ import 'dart:ui' as ui;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:night_sleep/core/widgets/app_icons.dart';
 import 'package:path/path.dart' as p;
 
 /// Every raster the iOS asset catalogue references, deduplicated: several
@@ -124,10 +125,17 @@ void main() {
 
     // 矢量解析成三份，各画各的：
     //  * 整幅——iOS、Android 传统位图；
-    //  * 只有主体（月亮与两道声波）——Android 自适应图标的**前景**；
+    //  * 只有主体（弯月、猫头鹰与星光）——Android 自适应图标的**前景**；
     //  * 只有渐变底——Android 自适应图标的**背景**。
     // 后两份是同一个源图切出来的，切法见 `_withoutBackground` / `_backgroundOnly`。
     final svgSource = svgFile.readAsStringSync();
+    final favicon = svgSource.replaceFirst(
+      _svgBackgroundRect,
+      '<rect rx="236" width="1024" height="1024" fill="url(#night)"/>',
+    );
+    await File(p.join(root.path, 'website', 'public', 'favicon.svg'))
+        .writeAsString(favicon);
+    await _writeIosNavigationAssets(root);
     final pictureInfo = await vg.loadPicture(SvgStringLoader(svgSource), null);
     final foregroundInfo = await vg.loadPicture(
         SvgStringLoader(_withoutBackground(svgSource)), null);
@@ -149,7 +157,43 @@ void main() {
         iosMaster,
         opaque: true,
       );
-      iosMaster.dispose();
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      const bounds = Rect.fromLTWH(0, 0, 1024, 1024);
+      canvas.clipRRect(
+          RRect.fromRectAndRadius(bounds, const Radius.circular(236)));
+      canvas.drawImageRect(
+          iosMaster,
+          Rect.fromLTWH(
+              0, 0, iosMaster.width.toDouble(), iosMaster.height.toDouble()),
+          bounds,
+          Paint());
+      final rounded = recorder.endRecording();
+      final launch = await rounded.toImage(1024, 1024);
+      rounded.dispose();
+      try {
+        const launchSet = 'ios/Runner/Assets.xcassets/LaunchImage.imageset';
+        await _writeAll(
+            p.join(root.path, launchSet),
+            {
+              'LaunchImage.png': 112,
+              'LaunchImage@2x.png': 224,
+              'LaunchImage@3x.png': 336,
+            },
+            launch,
+            opaque: false);
+        await _writeOne(root, 'assets/branding/launch-logo.png', 336, launch,
+            opaque: false);
+        await _writeOne(
+            root,
+            'android/app/src/main/res/drawable-nodpi/launch_logo.png',
+            336,
+            launch,
+            opaque: false);
+      } finally {
+        launch.dispose();
+        iosMaster.dispose();
+      }
 
       await _writeAndroidIcons(
         resDir: Directory(
@@ -167,7 +211,37 @@ void main() {
   });
 }
 
-/// 源 SVG 去掉那句满幅渐变底，只剩主体（月亮 + 两道声波）。
+Future<void> _writeIosNavigationAssets(Directory root) async {
+  const metadata = JsonEncoder.withIndent('  ');
+  for (final entry in AppIcons.nativeNavigationSvgs().entries) {
+    final name = 'night-${entry.key}';
+    final target = Directory(p.join(
+      root.path,
+      'ios',
+      'Runner',
+      'Assets.xcassets',
+      '$name.imageset',
+    ));
+    await target.create(recursive: true);
+    final filename = '$name.svg';
+    final svg = entry.value.replaceFirst(
+      'viewBox=',
+      'width="24" height="24" viewBox=',
+    );
+    await File(p.join(target.path, filename)).writeAsString('$svg\n');
+    await File(p.join(target.path, 'Contents.json')).writeAsString(
+      '${metadata.convert({
+            'images': [
+              {'filename': filename, 'idiom': 'universal'}
+            ],
+            'info': {'author': 'xcode', 'version': 1},
+            'properties': {'preserves-vector-representation': true},
+          })}\n',
+    );
+  }
+}
+
+/// 源 SVG 去掉那句满幅渐变底，只剩主体图案。
 ///
 /// 认不出那句话就**直接失败**——见 [_svgBackgroundRect] 的注释。
 String _withoutBackground(String svg) {
@@ -308,10 +382,7 @@ Future<void> _writeAndroidIcons({
 
 /// 量出 [picture] 的**墨迹包围盒**（alpha > 8 的范围），单位与 [srcSize] 一致。
 ///
-/// 不去信源图的构图是居中的：实测 `app-icon.svg` 的墨迹在 1024 画布里是
-/// x∈[356,928]、y∈[212,956]，中心 (642,584)——**比画布中心偏右下 130/72**。
-/// 那是给 iOS 满幅方图做的构图，直接套进自适应图标的圆形遮罩里会明显偏，
-/// 第二道声波的尾端还会顶到遮罩边缘。
+/// 使用实际墨迹的中心，让非对称图案也能在 Android 的遮罩内居中。
 Future<Rect> _inkBounds(ui.Picture picture, Size srcSize) async {
   final width = srcSize.width.ceil();
   final height = srcSize.height.ceil();
@@ -346,11 +417,7 @@ Future<Rect> _inkBounds(ui.Picture picture, Size srcSize) async {
 /// 把 [picture]（只有主体的那份）缩进 108dp 画布的中央 72dp，
 /// **按墨迹 [ink] 的外接圆定标，并把墨迹中心对到画布中心**，四周留透明。
 ///
-/// **为什么按外接圆定标，而不是按「1024 → 72dp」的固定比例**：源图的墨迹几乎铺满
-/// 整个 1024 画布，按固定比例缩进来，外接圆是 691.5 > 可见区 682.7——圆形遮罩会把
-/// 第二道声波的尾端切掉。按外接圆定标则是「在遮罩允许的范围内尽可能大」，
-/// 结果是只比 iOS 那张满幅图的构图小 1.3%，肉眼看不出来，而且**再换构图也不会被切**。
-/// （这条规则是被那次断言失败逼出来的，不是一开始就想清楚的。）
+/// 以包围盒的对角线作为圆的直径，保证主体边缘也在圆形遮罩内。
 ///
 /// 透明是必须的：这层叠在背景层之上，四周的透明正是让渐变底透出来的地方。
 /// 铺了底会把四周填成黑，圆形遮罩外出现一个黑方框。

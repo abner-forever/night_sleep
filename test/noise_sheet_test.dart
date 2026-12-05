@@ -1,12 +1,18 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:night_sleep/app/noise_preview.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/app_sheet.dart';
+import 'package:night_sleep/core/widgets/ios_controls.dart';
+import 'package:night_sleep/core/widgets/quiet_surface.dart';
 import 'package:night_sleep/features/sleep/data/noise_player.dart';
 import 'package:night_sleep/features/sleep/data/noise_asset.dart';
 import 'package:night_sleep/features/sleep/presentation/sheets/noise_sheet.dart';
 import 'package:night_sleep/features/sleep/presentation/widgets/noise_controls.dart';
+import 'package:night_sleep/features/sleep/presentation/widgets/noise_preview_player.dart';
 
 /// The sleep-sounds sheet's control over playback.
 ///
@@ -30,6 +36,12 @@ class _FakePlayer extends NoisePlayer {
       throw NoisePlaybackFailure(failWith!);
     }
   }
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+
+  @override
+  Future<void> resume({required double volume}) async => calls.add('resume');
 
   @override
   Future<void> setVolume(double volume) async {
@@ -57,12 +69,15 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Scaffold(body: NoiseSheet(player: player)),
+      ProviderScope(
+        overrides: [noisePreviewPlayerProvider.overrideWithValue(player)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(body: NoiseSheet()),
+        ),
       ),
     );
-    // 显式推两帧即可：这一页没有循环动画，测试要的是确定性的布局结果。
+    // 显式推两帧即可：播放动效使用显式帧推进。
     await tester.pump();
   }
 
@@ -91,10 +106,11 @@ void main() {
     await settle(tester);
 
     expect(player.calls.first, 'play:stream:0.50', reason: '应把溪流和当前音量交给播放器');
-    expect(find.textContaining('正在播放 溪流'), findsOneWidget);
+    expect(find.byType(NoisePlayingBars), findsOneWidget);
+    expect(find.bySemanticsLabel('溪流，暂停播放'), findsOneWidget);
   });
 
-  testWidgets('393×852 下五条音效和底部控制都落在一屏内', (tester) async {
+  testWidgets('393×852 下五条音效一屏内可点，播放设置默认收起', (tester) async {
     await pumpSheet(
       tester,
       _FakePlayer(),
@@ -103,16 +119,11 @@ void main() {
     );
 
     expect(find.text('溪流').hitTestable(), findsOneWidget);
-    expect(find.text('选择喜欢的声音').hitTestable(), findsOneWidget);
-    expect(
-      tester.getRect(find.text('选择喜欢的声音')).bottom,
-      lessThanOrEqualTo(852 - 34),
-    );
-    expect(
-      tester.getRect(find.text('选择喜欢的声音')).bottom,
-      greaterThanOrEqualTo(760),
-      reason: '卡片或控制区仍然太小，底部空出了半屏',
-    );
+    expect(find.bySemanticsLabel('打开播放设置').hitTestable(), findsOneWidget);
+    expect(find.byType(VolumeSlider), findsNothing);
+    final categories = find.byType(SegmentedControl<String>);
+    expect(tester.widget<SegmentedControl<String>>(categories).trackColor,
+        AppTokens.of(tester.element(categories)).bgMuted);
     expect(
       tester.getRect(find.byType(NoiseTile).first).width,
       greaterThanOrEqualTo(160),
@@ -128,12 +139,12 @@ void main() {
     expect(
       tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
       0,
-      reason: '内容超过一个屏幕，用户仍需滚动才能看到底部控制',
+      reason: '默认收起控制时五张照片都应可见',
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('再次点击同一个声音会停止播放', (tester) async {
+  testWidgets('再次点击同一个声音会暂停，随后可继续播放', (tester) async {
     final player = _FakePlayer();
     await pumpSheet(tester, player);
 
@@ -146,8 +157,12 @@ void main() {
     );
     await settle(tester);
 
-    expect(player.calls, contains('stop'));
-    expect(find.textContaining('正在播放'), findsNothing);
+    expect(player.calls, contains('pause'));
+    expect(find.byType(NoisePlayingBars), findsNothing);
+    await tester.tap(find.text('溪流'));
+    await settle(tester);
+    expect(player.calls, contains('resume'));
+    expect(find.byType(NoisePlayingBars), findsOneWidget);
   });
 
   testWidgets('切换到另一个声音时不会重复 stop', (tester) async {
@@ -179,12 +194,23 @@ void main() {
     expect(find.textContaining('正在播放「溪流」'), findsNothing);
   });
 
-  testWidgets('拖动音量条会写回播放器', (tester) async {
+  testWidgets('底部播放设置调整音量和定时，关闭后目录位置不变', (tester) async {
     final player = _FakePlayer();
     await pumpSheet(tester, player);
 
     await tester.tap(find.text('溪流'));
     await settle(tester);
+    final tilePosition = tester.getTopLeft(find.text('溪流'));
+    await tester.tap(find.bySemanticsLabel('打开播放设置'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('播放设置').hitTestable(), findsOneWidget);
+    expect(
+        tester.getTopLeft(find.text('播放设置')).dy,
+        greaterThan(tester.view.physicalSize.height /
+            tester.view.devicePixelRatio /
+            2));
+    expect(tester.getTopLeft(find.text('溪流')), tilePosition);
     player.calls.clear();
 
     final track = tester.getRect(find.byType(CupertinoSlider));
@@ -204,6 +230,17 @@ void main() {
       lessThan(0.5),
       reason: '向左拖动应降低音量',
     );
+    await tester.tap(find.text('15分'));
+    await settle(tester);
+    await tester.tap(find.text('完成'));
+    await settle(tester);
+    expect(find.text('播放设置'), findsNothing);
+    expect(find.text('溪流').hitTestable(), findsOneWidget);
+    final ref =
+        tester.element(find.byType(NoiseSheet)) as ConsumerStatefulElement;
+    expect(ref.read(noisePreviewProvider).timerMinutes, 15);
+    expect(ref.read(noisePreviewProvider).isPlaying, isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('宽屏下面板限宽，照片网格保持三列且不溢出', (tester) async {
@@ -212,14 +249,16 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light(),
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => showNoiseSheet(context),
-                child: const Text('打开'),
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showNoiseSheet(context),
+                  child: const Text('打开'),
+                ),
               ),
             ),
           ),
@@ -233,6 +272,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     final panel = tester.getRect(find.byType(AppSheet));
+    expect(panel.height, lessThanOrEqualTo(680));
     final tiles = find.byType(NoiseTile);
     expect(tiles, findsNWidgets(kNoiseOptions.length));
 
@@ -257,16 +297,109 @@ void main() {
     }
   });
 
-  testWidgets('关闭面板会释放播放器', (tester) async {
+  testWidgets('退出目录后继续播放，悬浮播放器可展开、暂停和关闭', (tester) async {
     final player = _FakePlayer();
-    await pumpSheet(tester, player);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [noisePreviewPlayerProvider.overrideWithValue(player)],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: Scaffold(
+            body: Builder(builder: (context) {
+              void open() => showNoiseSheet(context);
+              return Column(
+                children: [
+                  TextButton(onPressed: open, child: const Text('打开音效')),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+                      child: NoisePreviewPlayer(onOpenCatalog: open),
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+        ),
+      ),
+    );
 
+    await tester.tap(find.text('打开音效'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('溪流'));
     await settle(tester);
+    await tester.tap(find.bySemanticsLabel('关闭助眠音效'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
-    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    expect(player.calls, ['play:stream:0.50']);
+    expect(find.text('正在播放'), findsNothing);
+    final compact = find.byKey(const ValueKey('noise-preview-player'));
+    final beforeDrag = tester.getRect(compact);
+    expect(beforeDrag.right, closeTo(382, 1));
+    expect(beforeDrag.width, closeTo(116, 1));
+    expect(tester.widget<QuietSurface>(compact).tint,
+        DuskColors.panel.withValues(alpha: 0.9));
+    await tester.drag(compact, const Offset(-175, -150));
+    await settle(tester);
+    final dockedLeft = tester.getRect(compact);
+    expect(dockedLeft.left, closeTo(8, 1));
+    expect(dockedLeft.top, lessThan(beforeDrag.top));
+    expect(player.calls, ['play:stream:0.50']);
+    tester.view.physicalSize = const Size(360, 844);
+    await settle(tester);
+    expect(tester.getRect(compact).left, closeTo(8, 1));
+    tester.view.physicalSize = const Size(390, 844);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^展开悬浮播放器')));
+    await settle(tester);
+    expect(find.byType(VolumeSlider), findsOneWidget);
+    expect(find.text('正在播放'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^收起悬浮播放器')));
+    await settle(tester);
+    expect(find.byType(VolumeSlider), findsNothing);
+    expect(tester.getRect(compact).left, closeTo(dockedLeft.left, 1));
+    await tester.drag(compact, const Offset(175, 500));
+    await settle(tester);
+    expect(tester.getRect(compact).right, closeTo(382, 1));
+    expect(tester.getRect(compact).bottom, closeTo(820, 1));
+
+    await tester.tap(find.bySemanticsLabel('暂停播放'));
+    await settle(tester);
+    expect(player.calls.last, 'pause');
+    expect(find.bySemanticsLabel(RegExp(r'^展开悬浮播放器.*已暂停')), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('继续播放'));
+    await settle(tester);
+    expect(player.calls.last, 'resume');
+
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^展开悬浮播放器')));
+    await settle(tester);
+    await tester.tap(find.text('关闭播放器'));
+    await settle(tester);
+    expect(player.calls.last, 'stop');
+    expect(find.byKey(const ValueKey('noise-preview-player')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('定时关闭跨页面生效，到期清除播放状态', (tester) async {
+    final player = _FakePlayer();
+    await pumpSheet(tester, player);
+    final ref =
+        tester.element(find.byType(NoiseSheet)) as ConsumerStatefulElement;
+    final playback = ref.read(noisePreviewProvider);
+
+    playback.selectTimer(15);
+    await tester.tap(find.text('溪流'));
+    await settle(tester);
+    await tester.pump(const Duration(minutes: 15));
     await tester.pump();
 
-    expect(player.calls, contains('dispose'), reason: '面板关闭必须停掉声音');
+    expect(player.calls.last, 'stop');
+    expect(playback.selection, isNull);
+    expect(find.byType(NoisePlayingBars), findsNothing);
   });
 }

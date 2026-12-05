@@ -112,7 +112,7 @@ class SleepSummary extends StatelessWidget {
           Text(
             '$periodLabel睡眠评分',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 16,
               fontWeight: FontWeight.w600,
               color: tokens.textPrimary,
             ),
@@ -148,14 +148,7 @@ class SleepSummary extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            '基于已保存的睡眠记录',
-            style: TextStyle(fontSize: 10, color: tokens.textMuted),
-          ),
-          const SizedBox(height: 18),
-          Container(height: 1, color: tokens.border),
-          const SizedBox(height: 17),
+          const SizedBox(height: 22),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -164,25 +157,22 @@ class SleepSummary extends StatelessWidget {
                   label: '平均时长',
                   value: average?.toStringAsFixed(1) ?? '—',
                   unit: average == null ? '' : 'h',
-                  note: '建议 7–9 小时',
                 ),
               ),
-              const _MetricDivider(),
+              const SizedBox(width: 12),
               Expanded(
                 child: _SummaryMetric(
                   label: '达标天数',
                   value: '$good',
                   unit: '/${records.length}',
-                  note: '目标 ≥ 7 小时',
                 ),
               ),
-              const _MetricDivider(),
+              const SizedBox(width: 12),
               Expanded(
                 child: _SummaryMetric(
                   label: '记录夜数',
                   value: '${records.length}',
                   unit: '',
-                  note: '$periodLabel记录',
                 ),
               ),
             ],
@@ -198,13 +188,11 @@ class _SummaryMetric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.unit,
-    required this.note,
   });
 
   final String label;
   final String value;
   final String unit;
-  final String note;
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +202,7 @@ class _SummaryMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 10, color: tokens.textMuted),
+          style: TextStyle(fontSize: 13, color: tokens.textSecondary),
         ),
         const SizedBox(height: 7),
         Text.rich(
@@ -242,28 +230,7 @@ class _SummaryMetric extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          note,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 9, color: tokens.good),
-        ),
       ],
-    );
-  }
-}
-
-class _MetricDivider extends StatelessWidget {
-  const _MetricDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 54,
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: AppTokens.of(context).border,
     );
   }
 }

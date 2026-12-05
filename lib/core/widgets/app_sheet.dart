@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../platform/haptics.dart';
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
+import 'ios_glass_view.dart';
 import 'quiet_surface.dart';
 
 /// How many bottom sheets are on screen.
@@ -228,14 +230,19 @@ class _SheetHostState extends State<_SheetHost>
     final media = MediaQuery.of(context);
     final isWide = media.size.width >= (widget.expanded ? 768 : 640);
 
-    // The scrim fades. Only the panel slides.
+    // iOS 平台视图由 UIKit 单独合成。整屏模糊会在原生玻璃控件上叠出一块滤镜。
+    final scrimColor = media.highContrast
+        ? tokens.overlayScrim.withValues(alpha: 0.68)
+        : tokens.overlayScrim;
+    final dim = ColoredBox(color: scrimColor);
     final scrim = FadeTransition(
       opacity: _curved,
-      child: media.highContrast
-          ? ColoredBox(color: tokens.overlayScrim.withValues(alpha: 0.68))
+      child: media.highContrast || IosGlassScope.of(context)
+          ? dim
           : BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-              child: ColoredBox(color: tokens.overlayScrim),
+              filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              blendMode: BlendMode.src,
+              child: dim,
             ),
     );
 
@@ -523,23 +530,21 @@ class SheetToolbar extends StatelessWidget {
       child: Row(
         children: [
           if (onClose != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                AppHaptics.tap();
-                onClose!();
-              },
-              child: SizedBox(
-                width: 40,
-                child: Text(
-                  closeLabel,
-                  style: TextStyle(fontSize: 16, color: tokens.textMuted),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton(
+                  label: closeLabel,
+                  onTap: onClose,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  foregroundColor: tokens.textMuted,
                 ),
               ),
             )
           else
-            const SizedBox(width: 40),
+            const Spacer(),
           Expanded(
+            flex: 3,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -565,7 +570,7 @@ class SheetToolbar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 40),
+          const Spacer(),
         ],
       ),
     );

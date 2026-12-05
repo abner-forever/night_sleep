@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
+import 'package:night_sleep/core/widgets/rolling_number.dart';
 import 'package:night_sleep/core/widgets/wheel_picker.dart';
 
 /// 滚轮的回归用例。
@@ -16,6 +18,29 @@ import 'package:night_sleep/core/widgets/wheel_picker.dart';
 /// 回写，而不是把 picker 包在会重建的父组件里。包进 `StatefulBuilder` 之类会重建的
 /// 宿主，病灶就被遮掉了，用例会空跑通过。
 void main() {
+  testWidgets('提交后数字滚动换挡，减弱动态效果时直接更新', (tester) async {
+    Widget clock(String value) => MaterialApp(
+          home: Center(
+            child: RollingNumber(value, style: const TextStyle(fontSize: 22)),
+          ),
+        );
+
+    await tester.pumpWidget(clock('07:00'));
+    await tester.pumpWidget(clock('08:00'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('07:00'), findsOneWidget);
+    expect(find.bySemanticsLabel('08:00'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('07:00'), findsNothing);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(clock('09:00'));
+    expect(find.text('08:00'), findsNothing);
+    expect(find.text('09:00'), findsOneWidget);
+  });
+
   testWidgets('读屏可分别调整小时和分钟，并在上限回绕', (tester) async {
     var value = '23:59';
     await tester.pumpWidget(MaterialApp(
@@ -35,7 +60,7 @@ void main() {
 
   Future<void> pumpHost(
     WidgetTester tester, {
-    required Future<bool?> Function(BuildContext context) open,
+    required Future<Object?> Function(BuildContext context) open,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -97,9 +122,58 @@ void main() {
     return (box.decoration as BoxDecoration).color!;
   }
 
-  /// 当下主题里的浅强调色——断言底色取自令牌，而不是写死的色值。
-  Color accentSoftOf(WidgetTester tester) =>
-      AppTokens.of(tester.element(find.byType(WheelColumn).first)).accentSoft;
+  testWidgets('Flutter 选时只在点完成后返回更改', (tester) async {
+    final results = <int?>[];
+    await pumpHost(tester, open: (context) async {
+      results.add(await showTimePickerSheet(
+        context: context,
+        title: '入睡时间',
+        minutes: 23 * 60,
+      ));
+      return null;
+    });
+    await spin(tester, 0, -1);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    await spin(tester, 0, -1);
+    await tapDone(tester);
+    expect(results, [null, 22 * 60]);
+  });
+
+  testWidgets('iOS 日期使用 UTC 日历值，取消不再打开备用弹窗', (tester) async {
+    final results = <String?>[];
+    var cancel = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('night_sleep/ios_glass'),
+      (call) async {
+        expect(call.method, 'pickDate');
+        final arguments = call.arguments as Map<Object?, Object?>;
+        expect(arguments['date'],
+            DateTime.utc(2000, 1, 31).millisecondsSinceEpoch);
+        expect(arguments['firstYear'], 2000);
+        expect(arguments['surface'], AppTokens.light.sheetBg.toARGB32());
+        return cancel
+            ? <String, int>{}
+            : {'date': DateTime.utc(2000, 2, 29).millisecondsSinceEpoch};
+      },
+    );
+    await pumpHost(tester, open: (context) async {
+      results.add(await showDatePickerSheet(
+        context: context,
+        title: '选择日期',
+        value: '2000-01-31',
+      ));
+      return null;
+    });
+    cancel = true;
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+    expect(results, ['2000-02-29', null]);
+    expect(find.byType(PickerSheet), findsNothing);
+  }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
 
   testWidgets('先滚小时再滚分钟：点「完成」拿到的是新小时', (tester) async {
     var draft = '23:00';
@@ -234,11 +308,12 @@ void main() {
     final band = bandRect(tester);
     final sheet = tester.getRect(find.byType(PickerSheet));
 
-    expect(band.height, 36, reason: '行距从原型的 44 收紧到 36，滚一行更省力');
+    expect(band.height, WheelColumn.itemExtent);
     expect(band.center.dy, column.center.dy,
         reason: '底色必须压在正中间那一行上，也就是当前选中的那一行');
-    expect(bandColor(tester), accentSoftOf(tester),
-        reason: '底色用的是令牌里的浅强调色，与标签条选中态同一支');
+    final tokens = AppTokens.of(tester.element(find.byType(WheelColumn).first));
+    expect(bandColor(tester), isNot(tokens.accentSoft));
+    expect(bandColor(tester).a, 1);
     expect(band.width, greaterThan(column.width), reason: '横条要托住所有列，不能只盖住一列');
     expect(band.width, lessThan(sheet.width / 2),
         reason: '横条贴合数字，不许在宽屏上拉成一条横贯整个弹层的带子');

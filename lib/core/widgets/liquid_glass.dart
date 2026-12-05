@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../platform/haptics.dart';
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
 
 /// 液态玻璃材质，用在**导航与控件层**（标签条、分段控件、返回胶囊、弹层、
 /// toast、会话页的「收起」）。
@@ -17,11 +17,11 @@ import '../theme/app_tokens.dart';
 ///    [ui.ColorFilter.matrix] 套在模糊外面，一次采样里完成；
 /// 2. 外缘一条细线：浅色模式走深灰、深色模式走白，保证浅底上也能看见轮廓；
 /// 3. 内缘一圈渐变高光 + 一条宽而模糊的柔光，模拟光在玻璃厚度里散开；
-/// 4. 顶部镜面高光与斜向扫光；可点击时再补一层跟着触点亮起的高光与按压缩放。
+/// 4. 顶部镜面高光与斜向扫光；可点击时再补一层跟着按钮的按压反馈。
 ///
 /// **不要把它用在内容卡上。** 玻璃叠玻璃既读不清、又每帧多一次背景采样；
 /// 内容面继续用 [GlassSurface] / [QuietSurface]。
-class LiquidGlass extends StatefulWidget {
+class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,
     required this.child,
@@ -56,7 +56,7 @@ class LiquidGlass extends StatefulWidget {
   final List<BoxShadow>? shadow;
   final Clip clipBehavior;
 
-  /// 非空时整块玻璃可点，并带按压缩放 / 触点高光。
+  /// 非空时整块玻璃可点，并带统一的按钮反馈。
   final VoidCallback? onTap;
   final String? semanticLabel;
 
@@ -71,70 +71,34 @@ class LiquidGlass extends StatefulWidget {
   final bool bottomEdge;
 
   @override
-  State<LiquidGlass> createState() => _LiquidGlassState();
-}
-
-class _LiquidGlassState extends State<LiquidGlass> {
-  /// 取玻璃自身的尺寸，把触点换算成高光中心；不依赖外层的 margin / 撑宽。
-  final GlobalKey _surfaceKey = GlobalKey();
-
-  bool _pressed = false;
-  Alignment _pressAlign = Alignment.center;
-
-  void _onTapDown(TapDownDetails details) {
-    final box = _surfaceKey.currentContext?.findRenderObject() as RenderBox?;
-    var align = Alignment.center;
-    if (box != null && box.hasSize && !box.size.isEmpty) {
-      final local = box.globalToLocal(details.globalPosition);
-      align = Alignment(
-        (local.dx / box.size.width * 2 - 1).clamp(-1.0, 1.0),
-        (local.dy / box.size.height * 2 - 1).clamp(-1.0, 1.0),
-      );
-    }
-    setState(() {
-      _pressed = true;
-      _pressAlign = align;
-    });
-  }
-
-  void _release() {
-    if (_pressed) setState(() => _pressed = false);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final radius = (widget.borderRadius ?? BorderRadius.circular(AppRadii.card))
+    final radius = (borderRadius ?? BorderRadius.circular(AppRadii.card))
         .resolve(Directionality.of(context));
-    final interactive = widget.onTap != null;
+    final interactive = onTap != null;
     final highContrast = MediaQuery.highContrastOf(context);
-    final pressDuration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
-
     final ui.ImageFilter? backdrop;
-    if (widget.blur <= 0 || highContrast) {
+    if (blur <= 0 || highContrast) {
       backdrop = null;
     } else {
       final blurFilter = ui.ImageFilter.blur(
-        sigmaX: widget.blur,
-        sigmaY: widget.blur,
+        sigmaX: blur,
+        sigmaY: blur,
       );
-      backdrop = widget.saturation == 1
+      backdrop = saturation == 1
           ? blurFilter
           // `compose(outer, inner)` = outer(inner(source))：先模糊，再提饱和度。
           : ui.ImageFilter.compose(
               outer: ui.ColorFilter.matrix(
-                _saturationMatrix(widget.saturation),
+                _saturationMatrix(saturation),
               ),
               inner: blurFilter,
             );
     }
 
     Widget tinted = ColoredBox(
-      color: highContrast ? tokens.bgRaised : widget.tint ?? tokens.material,
+      color: highContrast ? tokens.bgRaised : tint ?? tokens.material,
       child: Stack(
-        key: _surfaceKey,
         // 让「最小尺寸」多出来的空间落到内容两侧：收起胶囊靠这条在 56×34 里居中。
         alignment: Alignment.center,
         children: [
@@ -151,40 +115,18 @@ class _LiquidGlassState extends State<LiquidGlass> {
                       painter: _LiquidGlassPainter(
                         tokens: tokens,
                         radius: radius,
-                        rimOpacity: widget.rimOpacity,
-                        bottomEdge: widget.bottomEdge,
+                        rimOpacity: rimOpacity,
+                        bottomEdge: bottomEdge,
                       ),
                     ),
             ),
           ),
-          if (interactive)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: _pressed ? 1 : 0,
-                  duration: pressDuration,
-                  curve: Curves.easeOut,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: _pressAlign,
-                        radius: 0.62,
-                        colors: [
-                          _fade(tokens.liquidSpecular, 0.35),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           // 透明 Material 让任何玻璃面都能直接托住输入框（备注、API Key）。
           Material(
             type: MaterialType.transparency,
             child: Padding(
-              padding: widget.padding ?? EdgeInsets.zero,
-              child: widget.child,
+              padding: padding ?? EdgeInsets.zero,
+              child: child,
             ),
           ),
         ],
@@ -199,52 +141,36 @@ class _LiquidGlassState extends State<LiquidGlass> {
     Widget surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: widget.shadow ?? tokens.surfaceShadow,
+        boxShadow: shadow ?? tokens.surfaceShadow,
       ),
       child: ClipRRect(
         borderRadius: radius,
-        clipBehavior: widget.clipBehavior,
+        clipBehavior: clipBehavior,
         child: tinted,
       ),
     );
 
     if (interactive) {
-      surface = Semantics(
-        label: widget.semanticLabel,
-        button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: _onTapDown,
-          onTapUp: (_) => _release(),
-          onTapCancel: _release,
-          onTap: () {
-            AppHaptics.tap();
-            widget.onTap!();
-          },
-          child: AnimatedScale(
-            scale: _pressed ? 0.976 : 1,
-            duration: pressDuration,
-            curve: AppMotion.standardCurve,
-            child: surface,
-          ),
-        ),
+      surface = Pressable(
+        semanticLabel: semanticLabel,
+        feedbackRadius: radius,
+        onTap: onTap,
+        child: surface,
       );
-    } else if (widget.semanticLabel != null) {
+    } else if (semanticLabel != null) {
       surface = Semantics(
-        label: widget.semanticLabel,
+        label: semanticLabel,
         container: true,
         child: surface,
       );
     }
 
-    if (widget.expandWidth) {
+    if (expandWidth) {
       // 与 `GlassSurface` 同一个理由：一列里的玻璃面是个块级元素。
       surface = SizedBox(width: double.infinity, child: surface);
     }
 
-    return widget.margin == null
-        ? surface
-        : Padding(padding: widget.margin!, child: surface);
+    return margin == null ? surface : Padding(padding: margin!, child: surface);
   }
 }
 

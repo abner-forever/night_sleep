@@ -156,7 +156,7 @@ void main() {
 
   String? toastOf(WidgetTester tester) => ProviderScope.containerOf(
         tester.element(find.byType(Scaffold).first),
-      ).read(toastProvider);
+      ).read(toastProvider)?.message;
 
   /// 造一条真实的录音片段行（`source = 'recording'`）挂在一条睡眠记录下。
   Future<void> seedRecordingClip() async {

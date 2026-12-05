@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../platform/haptics.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
 import 'glass_surface.dart';
 import 'ios_glass_view.dart';
 import 'quiet_surface.dart';
+import 'spring_selection.dart';
 
 /// `ios-toggle` — a 52×32 track with a 26px thumb that travels 20px.
 ///
@@ -157,7 +160,8 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
     final tokens = AppTokens.of(context);
     final enabled = _enabled;
 
-    if (IosGlassScope.of(context)) {
+    final supportsNativeGlass = IosGlassScope.of(context);
+    if (IosGlassScope.usePlatformViews(context)) {
       return SizedBox(
         width: 68,
         height: 44,
@@ -178,7 +182,7 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
       );
     }
 
-    return Semantics(
+    final toggle = Semantics(
       label: widget.semanticLabel,
       toggled: widget.value,
       enabled: enabled,
@@ -267,6 +271,9 @@ class _IosToggleState extends State<IosToggle> with TickerProviderStateMixin {
         ),
       ),
     );
+    return supportsNativeGlass
+        ? SizedBox(width: 68, height: 44, child: Center(child: toggle))
+        : toggle;
   }
 }
 
@@ -290,6 +297,9 @@ class SegmentedControl<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.expand = false,
+    this.fontSize = 12,
+    this.minSegmentHeight = 44,
+    this.trackColor,
   });
 
   final List<SegmentOption<T>> segments;
@@ -299,57 +309,61 @@ class SegmentedControl<T> extends StatelessWidget {
   /// When true the control fills its parent (Settings); otherwise it hugs its
   /// content (Statistics).
   final bool expand;
+  final double fontSize;
+  final double minSegmentHeight;
+  final Color? trackColor;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final textStyle = DefaultTextStyle.of(context)
+        .style
+        .merge(_kSegmentTextStyle)
+        .copyWith(fontSize: fontSize);
     final index = segments.indexWhere((segment) => segment.value == selected);
     final activeIndex = index < 0 ? 0 : index;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double segmentWidth;
-        if (expand) {
-          // Fill the parent: the design's `calc((100% - 6px) / 3)`.
-          segmentWidth = (constraints.maxWidth - 6) / segments.length;
-        } else {
-          // Hug content. Every segment is given the same width so the sliding
-          // capsule can be positioned by simple multiplication — measuring the
-          // widest label rather than dividing the parent width, which would
-          // place the capsule where no segment actually sits.
-          var widest = 0.0;
+        if (segments.isEmpty) return const SizedBox.shrink();
+        var widest = 0.0;
+        if (!expand || !constraints.hasBoundedWidth) {
           for (final segment in segments) {
             final painter = TextPainter(
-              text: TextSpan(text: segment.label, style: _kSegmentTextStyle),
+              text: TextSpan(text: segment.label, style: textStyle),
               textDirection: Directionality.of(context),
               textScaler: MediaQuery.textScalerOf(context),
             )..layout();
-            if (painter.width > widest) widest = painter.width;
+            widest = math.max(widest, painter.width);
+            painter.dispose();
           }
-          // `px-4` on both sides.
-          segmentWidth = widest + 32;
         }
-
-        final totalWidth = segmentWidth * segments.length + 6;
+        final desiredWidth = expand && constraints.hasBoundedWidth
+            ? constraints.maxWidth
+            : (widest + 32) * segments.length + 6;
+        final totalWidth = constraints.constrainWidth(desiredWidth);
+        final segmentWidth = math.max(0.0, totalWidth - 6) / segments.length;
 
         return SizedBox(
           width: totalWidth,
           child: Container(
             decoration: BoxDecoration(
-              color: tokens.bgInput,
-              borderRadius: BorderRadius.circular(10),
+              color: trackColor ??
+                  colorMix(tokens.textMuted, 0.18, tokens.bgMuted),
+              borderRadius: appButtonRadius,
             ),
             padding: const EdgeInsets.all(3),
             child: Stack(
               children: [
-                AnimatedPositioned(
-                  duration: AppDurations.selection,
-                  curve: AppMotion.standardCurve,
-                  left: activeIndex * segmentWidth,
-                  top: 0,
-                  bottom: 0,
-                  width: segmentWidth,
-                  child: _SegmentCapsule(tokens: tokens),
+                Positioned.fill(
+                  child: SpringSelection(
+                    index: activeIndex,
+                    count: segments.length,
+                    child: _SegmentCapsule(
+                      key: const ValueKey('segmented-selection'),
+                      tokens: tokens,
+                    ),
+                  ),
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -359,6 +373,8 @@ class SegmentedControl<T> extends StatelessWidget {
                         label: segment.label,
                         active: segment.value == selected,
                         width: segmentWidth,
+                        textStyle: textStyle,
+                        minHeight: minSegmentHeight,
                         onTap: () {
                           AppHaptics.select();
                           onChanged(segment.value);
@@ -381,7 +397,7 @@ class SegmentedControl<T> extends StatelessWidget {
 /// 「抬起来的」实面——外圈一条内缘亮边，底部一点投影；**顶部不画 1px 镜面线**，
 /// 浅色模式下那条白线会在胶囊上缘留下一道硬边。
 class _SegmentCapsule extends StatelessWidget {
-  const _SegmentCapsule({required this.tokens});
+  const _SegmentCapsule({super.key, required this.tokens});
 
   final AppTokens tokens;
 
@@ -389,8 +405,10 @@ class _SegmentCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: tokens.bgCardSolid,
-        borderRadius: BorderRadius.circular(8),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? tokens.accentSoft
+            : tokens.bgCardSolid,
+        borderRadius: appButtonRadius,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -415,6 +433,8 @@ class _Segment extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    required this.textStyle,
+    required this.minHeight,
     this.width,
   });
 
@@ -422,25 +442,30 @@ class _Segment extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
   final double? width;
+  final TextStyle textStyle;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
+      selected: active,
       onTap: onTap,
+      haptic: false,
+      feedbackRadius: appButtonRadius,
       child: SizedBox(
         width: width,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 31),
+          constraints: BoxConstraints(minHeight: minHeight),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          // 文字颜色跟着胶囊一起走，而不是等胶囊落位后「啪」地换色。
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
           child: AnimatedDefaultTextStyle(
-            duration: AppDurations.control,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppDurations.control,
             curve: AppMotion.standardCurve,
-            style: _kSegmentTextStyle.copyWith(
-              color: active ? tokens.textPrimary : tokens.textMuted,
+            style: textStyle.copyWith(
+              color: active ? tokens.textPrimary : tokens.textSecondary,
             ),
             child: Text(
               label,
@@ -494,7 +519,7 @@ class IosListGroup extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) Divider(height: 0.5, thickness: 0.5, color: tokens.border),
+          if (i > 0) const InsetListDivider(),
           children[i],
         ],
         if (footer != null)
@@ -534,7 +559,7 @@ class IosListGroup extends StatelessWidget {
 /// 可点的行在按下时垫一层淡色底（iOS 表格那种按压反馈）。底色是矩形的，
 /// 但行总是住在 `IosListGroup` 的圆角裁剪里，首行 / 末行的圆角由容器裁出来，
 /// 这里不需要知道自己在组里的位置。
-class IosListItem extends StatefulWidget {
+class IosListItem extends StatelessWidget {
   const IosListItem({
     super.key,
     required this.child,
@@ -551,51 +576,20 @@ class IosListItem extends StatefulWidget {
   final bool haptic;
 
   @override
-  State<IosListItem> createState() => _IosListItemState();
-}
-
-class _IosListItemState extends State<IosListItem> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final row = AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 140),
-      curve: AppMotion.standardCurve,
-      constraints: BoxConstraints(minHeight: widget.minHeight),
-      padding: widget.padding ??
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      color: _pressed ? tokens.bgInput : Colors.transparent,
-      child: widget.child,
+    final row = Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: child,
     );
-
-    if (widget.onTap == null) return row;
-
-    void activate() {
-      if (widget.haptic) AppHaptics.tap();
-      widget.onTap!();
-    }
-
-    return Semantics(
-      button: true,
-      onTap: activate,
-      child: GestureDetector(
-        excludeFromSemantics: true,
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => _setPressed(true),
-        onTapCancel: () => _setPressed(false),
-        onTapUp: (_) => _setPressed(false),
-        onTap: activate,
-        child: row,
-      ),
+    if (onTap == null) return row;
+    return Pressable(
+      onTap: onTap,
+      haptic: haptic,
+      scale: 1,
+      feedbackRadius: BorderRadius.zero,
+      child: row,
     );
   }
 }

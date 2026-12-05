@@ -9,40 +9,21 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../../app/app.dart';
 import '../../../app/app_shell.dart';
 import '../../../app/app_toast.dart';
-import '../../../core/database/app_database.dart' show AppSetting;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/feature_icon.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../home/data/weather_location.dart';
 import '../../home/data/weather_service.dart';
 import '../data/app_cache.dart';
 import '../data/insight_credentials.dart';
-import '../data/model_catalog.dart';
 import '../data/app_update_controller.dart';
 import '../domain/app_release.dart';
 import 'about_page.dart';
 import 'appearance_settings_page.dart';
-
-/// 根页「睡眠洞察」那一行的副标题。
-///
-/// 走 [resolveInsightSelection]，与配置页、详情页**同一份默认值解析**：库里
-/// `insightProvider` / `insightModel` 在全新安装时就是 `null`（DeepSeek 与其内置
-/// 模型只是默认值），读裸列会把「能用的配置」显示成「未配置」——这正是用户报回来的
-/// 「填了 key 却说未配置」。密钥那一半单独说：它在钥匙串里（偏差 #8），
-/// 有没有配齐只有这一行看得见。
-String _insightSubtitle(AppSetting? settings, bool keySet) {
-  final selection = resolveInsightSelection(
-    providerId: settings?.insightProvider,
-    model: settings?.insightModel,
-  );
-  final model = selection.model ?? '无可用模型';
-  final base = '${selection.provider.label} · $model';
-  if (keySet) return base;
-  return '$base · 未填 API Key';
-}
 
 /// Settings — the root of the settings tab.
 ///
@@ -67,12 +48,11 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = AppTokens.of(context);
     final settings = ref.watch(settingsProvider).valueOrNull;
-    // 密钥在钥匙串里，界面上没有别处能看出「配没配」。这一行必须把它说出来，
-    // 否则用户只会看到「未配置」而不知道差的是哪一样。
     final insightKeySet = ref.watch(insightApiKeyProvider).trim().isNotEmpty;
 
     final themeMode = settings?.themeMode ?? 'system';
     final goalHours = (settings?.sleepGoalMinutes ?? 480) / 60;
+    final goalLabel = goalHours.toStringAsFixed(goalHours % 1 == 0 ? 0 : 1);
     final showWeatherLocation = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS) &&
@@ -95,26 +75,20 @@ class SettingsPage extends ConsumerWidget {
           quiet: true,
           children: [
             _NavRow(
-              background: tokens.accentSoft,
-              icon: AppIcons.sparkle(
-                  size: 18, color: tokens.accent, strokeWidth: 1.8),
+              icon: FeatureIcon.appearance.build(color: tokens.accentViolet),
               title: '外观',
-              subtitle: AppearanceSettingsPage.labelFor(themeMode),
+              trailing: Text(AppearanceSettingsPage.labelFor(themeMode)),
               onTap: () => context.go('/settings/appearance'),
             ),
             _NavRow(
-              background: tokens.accentViolet.withValues(alpha: 0.13),
-              icon: AppIcons.sleep(
-                  size: 18, color: tokens.accentViolet, strokeWidth: 1.8),
+              icon: FeatureIcon.sleep.build(color: tokens.accent),
               title: '睡眠设置',
-              subtitle: '目标 ${_goalLabel(goalHours)} · 提醒与声音检测',
+              trailing: Text('目标 $goalLabel 小时'),
               onTap: () => context.go('/settings/sleep'),
             ),
             _NavRow(
-              background: tokens.accentSoft,
-              icon: AppIcons.compass(size: 18, color: tokens.accent),
+              icon: FeatureIcon.compass.build(color: tokens.good),
               title: '罗盘',
-              subtitle: '使用手机传感器判断当前方位',
               onTap: () => context.go('/settings/compass'),
             ),
             if (showWeatherLocation) const _WeatherLocationRow(),
@@ -128,19 +102,14 @@ class SettingsPage extends ConsumerWidget {
           quiet: true,
           children: [
             _NavRow(
-              background: tokens.accentSoft,
-              icon: AppIcons.wave(
-                  size: 18, color: tokens.accent, strokeWidth: 1.7),
+              icon: FeatureIcon.wearable.build(color: tokens.accentBlue),
               title: '睡眠数据导入',
-              subtitle: '小米手环睡眠数据',
               onTap: () => context.go('/settings/import'),
             ),
             _NavRow(
-              background: tokens.accentViolet.withValues(alpha: 0.13),
-              icon: AppIcons.ai(
-                  size: 18, color: tokens.accentViolet, strokeWidth: 1.8),
+              icon: FeatureIcon.insights.build(color: tokens.accentViolet),
               title: '睡眠洞察',
-              subtitle: _insightSubtitle(settings, insightKeySet),
+              trailing: Text(insightKeySet ? '已填 API Key' : '未填 API Key'),
               onTap: () => context.go('/settings/insight'),
             ),
           ],
@@ -153,19 +122,13 @@ class SettingsPage extends ConsumerWidget {
           quiet: true,
           children: [
             _NavRow(
-              background: tokens.accentSoft,
-              icon: AppIcons.wave(
-                  size: 18, color: tokens.accent, strokeWidth: 1.7),
+              icon: FeatureIcon.backup.build(color: tokens.good),
               title: '睡眠数据管理',
-              subtitle: '备份、恢复与本地数据管理',
               onTap: () => context.go('/settings/export'),
             ),
             _NavRow(
-              background: tokens.accentViolet.withValues(alpha: 0.13),
-              icon: AppIcons.clock(
-                  size: 18, color: tokens.accentViolet, strokeWidth: 1.8),
+              icon: FeatureIcon.logs.build(color: tokens.accent),
               title: '运行日志',
-              subtitle: '查看与导出埋点数据',
               onTap: () => context.go('/settings/event-log'),
             ),
             // 「关于」上方的最后一行。清的是**可再生成的临时文件**，不碰记录、
@@ -180,49 +143,12 @@ class SettingsPage extends ConsumerWidget {
         IosListGroup(
           quiet: true,
           children: [
-            IosListItem(
-              haptic: false,
-              minHeight: 65,
+            _NavRow(
+              icon: AppIcons.about(
+                  size: 18, color: tokens.accent, strokeWidth: 1.7),
+              title: '夜深',
+              trailing: const _VersionLabel(),
               onTap: () => context.go('/settings/about'),
-              child: Row(
-                children: [
-                  ListIconBadge(
-                    background: Colors.transparent,
-                    size: 25,
-                    child: AppIcons.about(
-                        size: 18, color: tokens.accent, strokeWidth: 1.7),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '夜深',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: tokens.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '睡眠记录与分析',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const _VersionLabel(),
-                  const SizedBox(width: 6),
-                  AppIcons.chevronRight(
-                      size: 18, color: tokens.textMuted, strokeWidth: 2),
-                ],
-              ),
             ),
           ],
         ),
@@ -236,11 +162,6 @@ class SettingsPage extends ConsumerWidget {
       ],
     );
   }
-
-  /// 「目标 8 小时」里的那段小时数，带半分时不写 `.5` 而写「8.5」——
-  /// 副标题只有一行，`SleepSettingsPage.formatGoal` 那套「8 小时 30 分钟」在这里太长。
-  static String _goalLabel(double hours) =>
-      hours % 1 == 0 ? '${hours.toInt()}' : hours.toStringAsFixed(1);
 }
 
 class _WeatherLocationRow extends ConsumerWidget {
@@ -256,11 +177,11 @@ class _WeatherLocationRow extends ConsumerWidget {
     final loading = weather?.isLoading ?? false;
     final connectedStatus = switch (weather) {
       _ when loading => '正在加载天气',
-      AsyncError() => '天气暂不可用，点击重试',
-      AsyncData(:final value) when value == null => '天气服务尚未配置',
-      _ when city != null => '$city · 天气已更新',
+      AsyncError() => '天气不可用',
+      AsyncData(:final value) when value == null => '服务未配置',
+      _ when city != null => city,
       AsyncData() => '天气已更新',
-      _ => status == WeatherLocationStatus.configured ? '使用已配置的城市' : '已获取当前位置',
+      _ => status == WeatherLocationStatus.configured ? '已配置城市' : '已定位',
     };
     final VoidCallback? onTap;
     if (!loading && (weather?.hasError ?? false)) {
@@ -285,26 +206,24 @@ class _WeatherLocationRow extends ConsumerWidget {
       };
     }
     return _NavRow(
-      background: tokens.accentSoft,
-      icon: AppIcons.sun(size: 18, color: tokens.accent),
+      icon: FeatureIcon.weather.build(color: tokens.warn),
       title: '天气定位',
-      subtitle: switch (status) {
-        WeatherLocationStatus.idle => '使用我的位置获取首页天气',
+      trailing: Text(switch (status) {
+        WeatherLocationStatus.idle => '未定位',
         WeatherLocationStatus.locating => '正在获取位置',
         WeatherLocationStatus.configured ||
         WeatherLocationStatus.ready =>
           connectedStatus,
-        WeatherLocationStatus.permissionDenied => '未获得定位权限，点击重试',
-        WeatherLocationStatus.permissionDeniedForever => '定位权限已关闭，点击去设置',
-        WeatherLocationStatus.serviceDisabled => '系统定位未开启，点击去设置',
-        WeatherLocationStatus.unavailable => '无法获取位置，点击重试',
-      },
+        WeatherLocationStatus.permissionDenied => '未获授权',
+        WeatherLocationStatus.permissionDeniedForever => '权限已关闭',
+        WeatherLocationStatus.serviceDisabled => '定位已关闭',
+        WeatherLocationStatus.unavailable => '定位失败',
+      }),
       onTap: onTap,
     );
   }
 }
 
-/// 一条**导航行**：图标底板 + 两行文案 + 右侧箭头，整行可点。
 /// 「清除缓存」那一行。
 ///
 /// 有状态是因为占用大小要先读一次文件系统。读不到时**如实说读不到**，不显示
@@ -377,34 +296,36 @@ class _ClearCacheRowState extends ConsumerState<_ClearCacheRow> {
       });
       ref.read(toastProvider.notifier).show(
             freed > 0 ? '已清除 ${formatCacheSize(freed)} 缓存。' : '没有可清除的缓存。',
+            type: freed > 0 ? ToastType.success : ToastType.info,
           );
       // 清完再量一次：万一有删不掉的（正在播放的那个 WAV），读数才对得上。
       await _read();
     } on Object {
       if (!mounted) return;
       setState(() => _clearing = false);
-      ref.read(toastProvider.notifier).show('清除失败，请稍后再试。');
+      ref
+          .read(toastProvider.notifier)
+          .show('清除失败，请稍后再试。', type: ToastType.error);
     }
   }
 
-  String get _subtitle {
+  String get _status {
     if (_clearing) return '正在清除…';
-    if (_reading) return '正在计算占用…';
+    if (_reading) return '计算中…';
     if (_failed) return '暂时读不到占用';
     final bytes = _bytes ?? 0;
     if (bytes == 0) return '暂无缓存';
-    return '导出副本等可再生成的临时文件 · ${formatCacheSize(bytes)}';
+    return formatCacheSize(bytes);
   }
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     return _NavRow(
-      background: tokens.bgMuted,
       icon:
           AppIcons.sparkle(size: 18, color: tokens.textMuted, strokeWidth: 1.8),
       title: '清除缓存',
-      subtitle: _subtitle,
+      trailing: Text(_status),
       onTap: _clear,
     );
   }
@@ -412,59 +333,69 @@ class _ClearCacheRowState extends ConsumerState<_ClearCacheRow> {
 
 class _NavRow extends StatelessWidget {
   const _NavRow({
-    required this.background,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.trailing,
     required this.onTap,
   });
 
-  final Color background;
   final Widget icon;
   final String title;
-  final String subtitle;
+  final Widget? trailing;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final titleColor = Theme.of(context).brightness == Brightness.light
+        ? colorMix(Colors.black, 0.12, tokens.textPrimary)
+        : tokens.textPrimary;
     return IosListItem(
       haptic: false,
-      minHeight: 65,
       onTap: onTap,
       child: Row(
         children: [
           SizedBox(width: 25, height: 27, child: Center(child: icon)),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: tokens.textPrimary,
+                Flexible(
+                  flex: 3,
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: titleColor,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10, color: tokens.textMuted),
-                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 2,
+                    child: DefaultTextStyle.merge(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                      child: trailing!,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          if (onTap != null)
+          if (onTap != null) ...[
+            const SizedBox(width: 6),
             AppIcons.chevronRight(
               size: 18,
               color: tokens.textMuted,
               strokeWidth: 2,
             ),
+          ],
         ],
       ),
     );

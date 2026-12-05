@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 与 `drawable/launch_background.xml` 同一份内容（API 21+ 的资源目录）。
-     两处必须保持一致，否则不同版本的设备会看到不同的启动窗口。 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launch_background" />
+    <item android:width="112dp" android:height="112dp" android:gravity="center" android:drawable="@drawable/launch_logo" />
 </layer-list>

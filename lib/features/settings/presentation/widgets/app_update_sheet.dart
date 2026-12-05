@@ -75,18 +75,19 @@ class AppUpdateSheet extends ConsumerWidget {
               UpdatePhase.failed => '重试更新',
               _ => '立即更新',
             },
+            loading: update.busy && !downloading,
             onTap: update.busy
                 ? null
                 : () =>
                     unawaited(ref.read(appUpdateProvider.notifier).update()),
           ),
           Center(
-            child: TextButton(
-              onPressed: () {
+            child: AppButton(
+              label: downloading ? '取消下载' : '关闭',
+              onTap: () {
                 if (downloading) ref.read(appUpdateProvider.notifier).cancel();
                 Navigator.of(context).pop();
               },
-              child: Text(downloading ? '取消下载' : '关闭'),
             ),
           ),
         ],

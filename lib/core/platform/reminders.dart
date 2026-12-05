@@ -218,7 +218,7 @@ class LocalReminderScheduler extends ReminderScheduler {
       // v20 起这个插件的 `initialize` 改成了具名参数，别写回位置参数。
       await _plugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          android: AndroidInitializationSettings('ic_notification'),
           iOS: DarwinInitializationSettings(
             // 权限留到用户真的打开提醒开关时再申请，不在首次启动时弹。
             requestAlertPermission: false,

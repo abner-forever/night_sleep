@@ -45,7 +45,7 @@
 
 .feature:hover .feature__icon {
   background: var(--action-fill);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .feature__title {

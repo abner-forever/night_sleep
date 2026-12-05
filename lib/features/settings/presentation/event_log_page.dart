@@ -2,10 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_toast.dart';
 import '../../../core/telemetry/event_log.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/ios_controls.dart';
@@ -13,11 +14,7 @@ import '../../../core/widgets/subpage.dart';
 import '../data/export_storage.dart';
 import '../domain/sleep_export.dart';
 
-/// 运行日志 — 埋点数据的查看、导出与清空。
-///
-/// 埋点只在本机留存（见 `event_log.dart`），这一页是它唯一的出口：
-/// 列表给「应用都记了些什么」一个能亲眼确认的地方，导出把记录交给
-/// 系统保存（与睡眠数据导出同一个通道），清空过二次确认。
+/// 运行日志 — 显示本地埋点条数，提供导出与清空操作。
 class EventLogPage extends ConsumerStatefulWidget {
   const EventLogPage({super.key});
 
@@ -31,8 +28,6 @@ class _EventLogPageState extends ConsumerState<EventLogPage> {
   /// 导出/清空进行中，挡住重复点击。
   bool _busy = false;
 
-  /// 与演示数据页同一套页内反馈：二级页 push 在 AppScaffold 之上，
-  /// 全局 toast 会被盖住，成功与失败都必须留在本页。
   String? _error;
   String? _success;
 
@@ -40,10 +35,6 @@ class _EventLogPageState extends ConsumerState<EventLogPage> {
   void initState() {
     super.initState();
     _entries = ref.read(eventLogProvider).readAll();
-  }
-
-  void _reload() {
-    setState(() => _entries = ref.read(eventLogProvider).readAll());
   }
 
   Future<void> _export() async {
@@ -78,7 +69,9 @@ class _EventLogPageState extends ConsumerState<EventLogPage> {
         return;
       }
       log.track('event_log_export', {'count': entries.length});
-      setState(() => _success = '已导出 ${entries.length} 条记录。');
+      ref
+          .read(toastProvider.notifier)
+          .show('已导出 ${entries.length} 条记录。', type: ToastType.success);
     } on Object {
       if (!mounted) return;
       setState(() => _error = '导出失败，请稍后再试。');
@@ -97,26 +90,31 @@ class _EventLogPageState extends ConsumerState<EventLogPage> {
       confirmLabel: '清空',
       destructive: true,
     );
-    if (confirmed != true) return;
-    if (!mounted) return;
+    if (confirmed != true || !mounted || _busy) return;
 
     setState(() {
       _busy = true;
       _error = null;
       _success = null;
     });
+    final log = ref.read(eventLogProvider);
     try {
-      await ref.read(eventLogProvider).clear();
-      ref.read(eventLogProvider).track('event_log_clear');
+      await log.clear();
+      log.track('event_log_clear');
       if (!mounted) return;
       setState(() => _success = '运行日志已清空。');
     } on Object {
       if (!mounted) return;
       setState(() => _error = '清空失败，请稍后再试。');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        final entries = log.readAll();
+        setState(() {
+          _busy = false;
+          _entries = entries;
+        });
+      }
     }
-    _reload();
   }
 
   @override
@@ -132,7 +130,7 @@ class _EventLogPageState extends ConsumerState<EventLogPage> {
             if (entries == null) {
               return const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                child: Center(child: AppLoadingIndicator(size: 16)),
               );
             }
             return Column(
@@ -177,13 +175,6 @@ class _EventLogPageState extends ConsumerState<EventLogPage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                if (entries.isEmpty)
-                  _EmptyState(tokens: tokens)
-                else ...[
-                  for (final entry in entries.reversed)
-                    _EntryTile(entry: entry, tokens: tokens),
-                ],
               ],
             );
           },
@@ -294,87 +285,6 @@ class _ActionRow extends StatelessWidget {
           strokeWidth: 2,
         ),
       ],
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.tokens});
-
-  final AppTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        child: Text(
-          '还没有记录。使用应用之后，关键操作会出现在这里。',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: tokens.textMuted),
-        ),
-      ),
-    );
-  }
-}
-
-/// 一条记录：事件名 + 时间，附带的结构化字段拼在第二行。
-///
-/// 列表按时间**从新到旧**排——看日志的人关心的是「刚刚发生了什么」。
-class _EntryTile extends StatelessWidget {
-  const _EntryTile({required this.entry, required this.tokens});
-
-  final EventLogEntry entry;
-  final AppTokens tokens;
-
-  @override
-  Widget build(BuildContext context) {
-    final time = DateFormat('MM-dd HH:mm:ss').format(entry.time);
-    final details = entry.data.isEmpty
-        ? null
-        : entry.data.entries.map((e) => '${e.key}=${e.value}').join(' · ');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlassSurface(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    entry.event,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: tokens.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  time,
-                  style:
-                      AppTheme.num(context, size: 11, color: tokens.textMuted),
-                ),
-              ],
-            ),
-            if (details != null) ...[
-              const SizedBox(height: 3),
-              Text(
-                details,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: tokens.textMuted),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

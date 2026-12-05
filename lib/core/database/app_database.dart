@@ -226,11 +226,11 @@ class AppSettings extends Table {
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
-  static Future<AppDatabase> open() async {
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File(path.join(directory.path, 'night_sleep.sqlite'));
-    return AppDatabase(NativeDatabase.createInBackground(file));
-  }
+  static AppDatabase open() => AppDatabase(LazyDatabase(() async {
+        final directory = await getApplicationDocumentsDirectory();
+        final file = File(path.join(directory.path, 'night_sleep.sqlite'));
+        return NativeDatabase.createInBackground(file);
+      }));
 
   @override
   int get schemaVersion => 10;
