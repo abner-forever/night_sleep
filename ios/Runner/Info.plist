@@ -29,15 +29,17 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>用于在夜间录制环境声音。录音片段仅保存在本机，不会上传；可在设置中随时删除，超过保留期限的片段会自动清理。</string>
+	<string>开启夜间声音录制后，夜深会在睡眠会话中录下有声响的片段，仅保存在本机。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>用于按你所在的城市显示当地天气。只取大致位置，位置不上传、不记录，也不用于其他用途。</string>
+	<string>夜深会向天气服务发送保留两位小数的经纬度，用于查询所在城市的天气。</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 		<key>NSExceptionDomains</key>
 		<dict>
+			<!-- 仅本机调试例外：远端天气接口已是 HTTPS 域名
+			     （见 lib/core/config/app_config.dart），原先为服务器 IP 开的那条已删。 -->
 			<key>localhost</key>
 			<dict>
 				<key>NSExceptionAllowsInsecureHTTPLoads</key>

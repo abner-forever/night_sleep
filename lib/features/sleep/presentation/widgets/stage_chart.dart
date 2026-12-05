@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -164,7 +164,12 @@ class StageLegend extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 stage.label,
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: style == StageLegendStyle.labelled
+                      ? tokens.textSecondary
+                      : tokens.textMuted,
+                ),
               ),
               const SizedBox(width: 4),
               Text(

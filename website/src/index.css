@@ -1,6 +1,6 @@
 /* ==========================================================================
    夜深 — Design Tokens & Base
-   视觉语言：APP 同源蓝色与实体卡片 · SaaS 柔光与渐变重点
+   视觉语言：应用同源的燕麦底色、鼠尾草绿与暖白卡片
    令牌命名保持稳定，组件只引用语义令牌，改这里即可全局换肤。
    ========================================================================== */
 
@@ -8,84 +8,85 @@
    语义令牌 — 亮色（默认）
    -------------------------------------------------------------------------- */
 
-:root {
+:root,
+[data-theme='light'] {
   color-scheme: light;
 
-  /* 表面 —— 沿用 APP 的浅蓝底色与白色卡片 */
-  --bg: #f1f7fb;
-  --bg-subtle: #f6faff;
+  /* 表面 —— 沿用应用的燕麦底色与暖白卡片 */
+  --bg: #f5f3ea;
+  --bg-subtle: #faf8f1;
   /* 半透明的区块底色，让固定光斑能透出来 */
-  --bg-tint: rgba(246, 250, 255, 0.88);
-  --surface: #ffffff;
-  --surface-hover: #f6faff;
-  --surface-inset: #eaf1f8;
+  --bg-tint: rgba(250, 248, 241, 0.88);
+  --surface: #fffdf8;
+  --surface-hover: #faf8f1;
+  --surface-inset: #ece9de;
 
   /* 文字 —— 与 APP 的中性黑灰保持一致 */
-  --text: #172033;
-  --text-2: #53657a;
-  --text-3: #61758b;
-  --text-4: #8290a1;
+  --text: #403f34;
+  --text-2: #585c4e;
+  --text-3: #646754;
+  --text-4: #676b5a;
   /* 暗底上的文字（CTA 区块） */
   --on-dark: #ffffff;
-  --on-dark-2: #c7d4ed;
-  --on-dark-3: rgba(199, 212, 237, 0.7);
+  --on-dark-2: #d9dcca;
+  --on-dark-3: rgba(217, 220, 202, 0.7);
 
   /* 描边 */
-  --border: #e5edf4;
-  --border-mid: #cbd9e8;
-  --border-strong: #aabed4;
+  --border: #dedbcc;
+  --border-mid: #cecebe;
+  --border-strong: #949981;
 
-  /* 品牌色阶 —— 保留令牌名，颜色与 APP 的蓝、靛紫、天蓝对齐 */
-  --brand-rose: #3478f6;
-  --brand-berry: #8b6cfa;
-  --brand-peach: #43c7d9;
-  --gradient-brand: linear-gradient(135deg, #3478f6, #8b6cfa);
-  --gradient-brand-soft: linear-gradient(135deg, #a3d8ff, #b8b6f5);
-  --gradient-surface: linear-gradient(145deg, #f6f8ff, #edf0ff);
-  --gradient-night: linear-gradient(125deg, #091729 0%, #18314e 100%);
+  /* 品牌色阶 —— 保留令牌名，颜色与应用的鼠尾草绿、砂岩色对齐 */
+  --brand-rose: #536742;
+  --brand-berry: #726449;
+  --brand-peach: #476b60;
+  --gradient-brand: linear-gradient(135deg, #536742, #726449);
+  --gradient-brand-soft: linear-gradient(135deg, #b8c9a6, #d8c9ab);
+  --gradient-surface: linear-gradient(145deg, #faf7ef, #e8ecde);
+  --gradient-night: linear-gradient(125deg, #192a22 0%, #354e3d 100%);
 
   /* 强调色（与 APP 浅色主题一致） */
-  --accent: #3478f6;
-  --accent-hover: #2864d6;
-  --accent-soft: #e4efff;
-  --accent-soft-border: #c5daff;
-  --action-fill: #3478f6;
-  --action-hover: #2864d6;
-  --on-accent: #ffffff;
+  --accent: #536742;
+  --accent-hover: #405337;
+  --accent-soft: #e6ecd7;
+  --accent-soft-border: #c5d3b2;
+  --action-fill: #d5e1b9;
+  --action-hover: #c5d6a4;
+  --on-accent: #3d4c2c;
 
   /* 睡眠分期 —— 与 APP 的分期语义色一致 */
-  --stage-awake: #42c99a;
-  --stage-rem: #8b6cfa;
-  --stage-light: #65c8f3;
-  --stage-deep: #3478f6;
+  --stage-awake: #c2d8bc;
+  --stage-rem: #b2bf9f;
+  --stage-light: #d8be9e;
+  --stage-deep: #8da17f;
 
   /* 状态 */
   --success: #059669;
   --warning: #b45309;
 
-  /* 阴影 —— 保留柔和投影层次，投影底色跟随蓝紫主题 */
-  --shadow-xs: 0 2px 6px -2px rgba(32, 47, 86, 0.05);
-  --shadow-sm: 0 4px 12px -6px rgba(23, 32, 51, 0.06);
-  --shadow-md: 0 10px 24px -12px rgba(23, 32, 51, 0.1);
-  --shadow-lg: 0 20px 40px -20px rgba(23, 32, 51, 0.14);
-  --shadow-xl: 0 30px 60px -24px rgba(23, 32, 51, 0.24);
-  --shadow-brand: 0 8px 20px -12px rgba(52, 120, 246, 0.36);
-  --shadow-brand-hover: 0 12px 24px -12px rgba(52, 120, 246, 0.42);
+  /* 阴影 —— 保留柔和投影层次，投影使用暖灰色 */
+  --shadow-xs: 0 2px 6px -2px rgba(63, 64, 48, 0.05);
+  --shadow-sm: 0 4px 12px -6px rgba(63, 64, 48, 0.06);
+  --shadow-md: 0 10px 24px -12px rgba(63, 64, 48, 0.1);
+  --shadow-lg: 0 20px 40px -20px rgba(63, 64, 48, 0.14);
+  --shadow-xl: 0 30px 60px -24px rgba(63, 64, 48, 0.24);
+  --shadow-brand: 0 8px 20px -12px rgba(88, 110, 68, 0.36);
+  --shadow-brand-hover: 0 12px 24px -12px rgba(88, 110, 68, 0.42);
 
   /* 光斑 */
-  --blob-rose: radial-gradient(circle, #43c7d9, #3478f6);
-  --blob-peach: radial-gradient(circle, #b8b6f5, #8b6cfa);
-  --glow-blue: rgba(52, 120, 246, 0.32);
-  --glow-violet: rgba(139, 108, 250, 0.2);
+  --blob-rose: radial-gradient(circle, #476b60, #536742);
+  --blob-peach: radial-gradient(circle, #d8c9ab, #726449);
+  --glow-blue: rgba(88, 110, 68, 0.32);
+  --glow-violet: rgba(128, 116, 85, 0.2);
   --blob-opacity: 0.22;
   --blob-opacity-2: 0.14;
 
   /* 焦点环 */
-  --ring: #3478f6;
+  --ring: #536742;
 
   /* 吸顶导航底色 */
-  --nav-bg: rgba(241, 247, 251, 0.78);
-  --nav-bg-scrolled: rgba(241, 247, 251, 0.92);
+  --nav-bg: rgba(245, 243, 234, 0.78);
+  --nav-bg-scrolled: rgba(245, 243, 234, 0.92);
 
   /* 间距 */
   --space-1: 4px;
@@ -128,7 +129,7 @@
   /* 布局 */
   --container: 1280px;
   --container-narrow: 820px;
-  --nav-height: 88px;
+  --nav-height: 72px;
 }
 
 /* --------------------------------------------------------------------------
@@ -138,43 +139,42 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #091729;
-  --bg-subtle: #11243d;
-  --bg-tint: rgba(17, 36, 61, 0.88);
-  --surface: #11243d;
-  --surface-hover: #18314e;
-  --surface-inset: #19334f;
+  --bg: #192a22;
+  --bg-subtle: #293f32;
+  --bg-tint: rgba(41, 63, 50, 0.88);
+  --surface: #293f32;
+  --surface-hover: #354e3d;
+  --surface-inset: #2b4135;
 
-  --text: #f4f8ff;
-  --text-2: #c0d0e5;
-  --text-3: #8fa7c4;
-  --text-4: #8297b0;
+  --text: #f4f3e7;
+  --text-2: #d9dcca;
+  --text-3: #c1cebc;
+  --text-4: #b5c1ac;
 
   --on-dark: #ffffff;
-  --on-dark-2: #c7d4ed;
+  --on-dark-2: #d9dcca;
 
-  --border: #223d59;
-  --border-mid: #2a4867;
-  --border-strong: #3c5a7c;
+  --border: #425745;
+  --border-mid: #526953;
+  --border-strong: #738571;
 
   /* 暗底上提亮品牌色，保证可辨识度 */
-  --brand-rose: #77adff;
-  --brand-berry: #ab8cff;
-  --brand-peach: #72d9e6;
-  --gradient-brand: linear-gradient(135deg, #77adff, #ab8cff);
-  --gradient-brand-soft: linear-gradient(135deg, #64d2ff, #9694ff);
-  --gradient-surface: linear-gradient(145deg, #17233b, #1c1c1e);
+  --brand-rose: #bed99b;
+  --brand-berry: #dbcaa9;
+  --brand-peach: #b5d2bc;
+  --gradient-brand: linear-gradient(135deg, #bed99b, #dbcaa9);
+  --gradient-brand-soft: linear-gradient(135deg, #a6c497, #bdb596);
+  --gradient-surface: linear-gradient(145deg, #293f32, #354e3d);
 
-  --accent: #77adff;
-  --accent-hover: #a4c9ff;
-  --accent-soft: #1c3b62;
-  --accent-soft-border: #315682;
-  --on-accent: #ffffff;
+  --accent: #bed99b;
+  --accent-hover: #d1e6b2;
+  --accent-soft: #374d37;
+  --accent-soft-border: #526953;
 
-  --stage-awake: #5bd6ae;
-  --stage-rem: #ab8cff;
-  --stage-light: #82d4f7;
-  --stage-deep: #77adff;
+  --stage-awake: #c2d8bc;
+  --stage-rem: #dbcaa9;
+  --stage-light: #d8be9e;
+  --stage-deep: #bed99b;
 
   --success: #34d399;
   --warning: #fbbf24;
@@ -189,10 +189,10 @@
   --blob-opacity: 0.2;
   --blob-opacity-2: 0.16;
 
-  --ring: #0a84ff;
+  --ring: #bed99b;
 
-  --nav-bg: rgba(9, 23, 41, 0.78);
-  --nav-bg-scrolled: rgba(9, 23, 41, 0.94);
+  --nav-bg: rgba(25, 42, 34, 0.78);
+  --nav-bg-scrolled: rgba(25, 42, 34, 0.94);
 }
 
 /* --------------------------------------------------------------------------
@@ -224,15 +224,15 @@ html {
    -------------------------------------------------------------------------- */
 
 html {
-  --scrollbar-thumb: rgba(83, 101, 122, 0.32);
-  --scrollbar-thumb-active: rgba(83, 101, 122, 0.52);
+  --scrollbar-thumb: rgba(88, 92, 78, 0.32);
+  --scrollbar-thumb-active: rgba(88, 92, 78, 0.52);
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 html[data-theme='dark'] {
-  --scrollbar-thumb: rgba(192, 208, 229, 0.32);
-  --scrollbar-thumb-active: rgba(192, 208, 229, 0.52);
+  --scrollbar-thumb: rgba(217, 220, 202, 0.32);
+  --scrollbar-thumb-active: rgba(217, 220, 202, 0.52);
 }
 
 html::-webkit-scrollbar {
@@ -314,10 +314,31 @@ p {
   text-wrap: pretty;
 }
 
+/* 触屏只改变控件本身的透明度，避免浏览器额外绘制矩形点按层。 */
+:where(a[href], button, summary) {
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 4px;
+}
+
+:where(button, summary, nav a, .btn, .logo, .dl-action) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:where(a[href], button:enabled, summary):active,
+[data-touch-pressed] {
+  opacity: .82;
+}
+
+/* 焦点沿用元素自身的轮廓，胶囊和圆形按钮聚焦时保持原形。 */
 :focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline: 2px solid;
+  outline-color: var(--focus-color, var(--ring));
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
 }
 
 ::selection {
@@ -393,28 +414,18 @@ p {
 }
 
 .section {
-  padding-block: var(--space-20);
+  padding-block: clamp(48px, 6vw, 88px);
   position: relative;
 }
 
 .section--lg {
-  padding-block: var(--space-24);
+  padding-block: clamp(56px, 7vw, 104px);
 }
 
 /* 半透明色带，光斑会隐约透出来 */
 .section--alt {
   background: var(--bg-tint);
   border-block: 1px solid var(--border);
-}
-
-@media (min-width: 768px) {
-  .section {
-    padding-block: var(--space-24);
-  }
-
-  .section--lg {
-    padding-block: var(--space-32);
-  }
 }
 
 @media (max-width: 640px) {
@@ -427,27 +438,9 @@ p {
    区块标题
    -------------------------------------------------------------------------- */
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-5);
-  padding: 7px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--accent-hover);
-}
-
-[data-theme='dark'] .eyebrow {
-  color: var(--accent);
-}
-
 .section-head {
   max-width: 700px;
-  margin-bottom: var(--space-16);
+  margin-bottom: clamp(24px, 3.5vw, 48px);
 }
 
 .section-head--center {
@@ -509,14 +502,8 @@ p {
 
 .btn--primary {
   background: var(--action-fill);
-  color: #ffffff;
+  color: var(--on-accent);
   box-shadow: var(--shadow-brand);
-}
-
-.btn--primary:hover {
-  background: var(--action-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-brand-hover);
 }
 
 /* 深色实心按钮（参考文件的 btn-primary） */
@@ -526,21 +513,10 @@ p {
   box-shadow: var(--shadow-sm);
 }
 
-.btn--dark:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-}
-
 .btn--outline {
   background: transparent;
   color: var(--text);
   border-color: var(--border-strong);
-}
-
-.btn--outline:hover {
-  background: var(--surface-hover);
-  border-color: var(--text-4);
-  transform: translateY(-2px);
 }
 
 .btn--secondary {
@@ -550,18 +526,37 @@ p {
   box-shadow: var(--shadow-xs);
 }
 
-.btn--secondary:hover {
-  background: var(--surface-hover);
-  transform: translateY(-2px);
-}
-
 .btn--ghost {
   color: var(--text-2);
 }
 
-.btn--ghost:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+@media (hover: hover) {
+  .btn--primary:hover {
+    background: var(--action-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-brand-hover);
+  }
+
+  .btn--dark:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .btn--outline:hover {
+    background: var(--surface-hover);
+    border-color: var(--text-4);
+    transform: translateY(-2px);
+  }
+
+  .btn--secondary:hover {
+    background: var(--surface-hover);
+    transform: translateY(-2px);
+  }
+
+  .btn--ghost:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
 }
 
 .btn--lg {
@@ -571,7 +566,7 @@ p {
 }
 
 .btn--sm {
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: var(--space-5);
   font-size: 0.875rem;
 }
@@ -593,7 +588,8 @@ p {
   transition-delay: var(--reveal-delay, 0ms);
 }
 
-.reveal.is-visible {
+.reveal.is-visible,
+.reveal:focus-within {
   opacity: 1;
   transform: none;
 }
@@ -609,7 +605,7 @@ p {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     transition-delay: 0ms !important;
     scroll-behavior: auto !important;
   }
@@ -642,8 +638,8 @@ p {
   left: var(--space-3);
   z-index: 200;
   transform: translateY(-200%);
-  background: var(--gradient-brand);
-  color: #ffffff;
+  background: var(--action-fill);
+  color: var(--on-accent);
   padding: var(--space-3) var(--space-5);
   border-radius: var(--radius-pill);
   font-weight: 600;

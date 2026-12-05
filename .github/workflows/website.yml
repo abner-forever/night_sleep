@@ -1,9 +1,9 @@
-name: 官网 · GitHub Pages
+name: 官网 · 正式域名与 GitHub Pages
 
 on:
   push:
     branches: [beta, main]
-    paths: ['website/**', '.github/workflows/website.yml']
+    paths: ['website/**', '.github/workflows/website.yml', '.github/scripts/setup-deploy-ssh.sh']
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,6 @@ jobs:
           npm ci --no-audit --no-fund
           npm run check
           npm run build
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: website/dist
@@ -46,5 +45,61 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - uses: actions/deploy-pages@v4
         id: deployment
+
+  deploy-website:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: server-prod
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/site-artifact
+      - name: 发布同一份静态产物到正式 API 域名
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_USER: ${{ vars.SERVER_USER }}
+          SERVER_PORT: ${{ vars.SERVER_PORT || '22' }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SERVER_HOST:?缺少 SERVER_HOST}" "${SERVER_USER:?缺少 SERVER_USER}"
+          ssh_dir="$RUNNER_TEMP/website-ssh"
+          bash .github/scripts/setup-deploy-ssh.sh "$ssh_dir"
+
+          gzip -c "$RUNNER_TEMP/site-artifact/artifact.tar" |
+            ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$ssh_dir/known_hosts" -i "$ssh_dir/id_deploy" \
+            -p "$SERVER_PORT" -l "$SERVER_USER" -- "$SERVER_HOST" '
+              set -eu
+              umask 022
+              site_root=/var/www/night-sleep/website
+              mkdir -p "$site_root"
+              cd "$site_root"
+              exec 9>.publish.lock
+              flock -x 9
+              case "$(readlink current || true)" in
+                site-a) next=site-b ;;
+                site-b) next=site-a ;;
+                "") test ! -e current && test ! -L current || exit 1; next=site-a ;;
+                *) echo "current 指向未知目录，停止切换" >&2; exit 1 ;;
+              esac
+              # 两个槽位只存官网构建产物。失败时 current 仍指向原站点。
+              rm -rf -- "$next"
+              mkdir "$next"
+              tar --no-same-owner -xzf - -C "$next"
+              test -s "$next/index.html"
+              test -d "$next/assets"
+              ln -sfnT "$next" current.next
+              mv -Tf current.next current
+            '

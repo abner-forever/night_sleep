@@ -20,30 +20,15 @@ String greetingFor(DateTime now) {
   return '夜深了';
 }
 
-/// 昨夜时长相对**前七晚**平均的差值，单位分钟。没有可比的前几晚时为 `null`。
-///
-/// [recentHoursNewestFirst] 是各晚时长（小时），**最新在前**。原型取
-/// `records.slice(1, 8)`——下标 1 到 7，也就是**前七晚**（不是六晚），
-/// 分母是实际取到的条数：只有两晚记录时就用那一晚，不拿 0 去补。
-int? durationDelta(List<double> recentHoursNewestFirst) {
-  if (recentHoursNewestFirst.isEmpty) return null;
-  final previous = recentHoursNewestFirst.skip(1).take(7).toList();
-  if (previous.isEmpty) return null;
-  final average = previous.reduce((a, b) => a + b) / previous.length;
-  return ((recentHoursNewestFirst.first - average) * 60).round();
-}
+/// 将最新一条记录的时长与之前最多 7 条记录比较。
+String durationInsightSentence(Iterable<int> minutesNewestFirst) {
+  final recent = minutesNewestFirst.take(8).toList();
+  if (recent.length < 2) return '再记一条，就能比较睡眠时长';
 
-/// 结论条第一行：昨夜与前七晚平均比出来的那句话。
-///
-/// **它只说时长。** 不说「深睡表现不错」这类话——本应用没有可靠的阶段结论，
-/// 而 `notes` 与事件都是用户自己填的。差值不足 10 分钟按「基本持平」算：
-/// 那一档的误差本来就在四舍五入的量级上，报一个「多睡了 3 分钟」是假精确。
-String durationInsightSentence(int? delta) {
-  if (delta == null) return '继续记录几晚，就能看到你的睡眠变化';
-  if (delta.abs() < 10) return '与近 7 日平均基本持平，节律很稳定';
-  return delta > 0 ? '比近 7 日平均多睡了 $delta 分钟' : '比近 7 日平均少睡了 ${delta.abs()} 分钟';
+  final count = recent.length - 1;
+  final average = recent.skip(1).reduce((a, b) => a + b) / count;
+  final delta = (recent.first - average).round();
+  final baseline = '前 $count 条记录的平均时长';
+  if (delta.abs() < 10) return '与$baseline基本持平';
+  return '比$baseline${delta > 0 ? '多' : '少'} ${delta.abs()} 分钟';
 }
-
-/// 结论条第二行：一句当晚就能做的事。
-String durationAdviceSentence(double lastNightHours) =>
-    lastNightHours >= 7 ? '时长已达到建议目标，保持现在的睡眠节律' : '今晚可以尝试提前半小时放下手机';

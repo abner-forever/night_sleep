@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/session_teardown.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/database/app_database.dart' show databaseProvider;
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -15,6 +16,7 @@ import '../../../core/widgets/subpage.dart';
 import '../../sleep/data/clip_pruning.dart';
 import '../../sleep/data/clip_store.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../data/export_storage.dart';
 import '../data/sleep_backup_service.dart';
@@ -218,14 +220,12 @@ class _ExportPageState extends ConsumerState<ExportPage> {
       loading: () => _shell(const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
         ),
       ]),
-      error: (error, stack) => _shell([
-        EmptyState(
+      error: (_, __) => _shell([
+        SleepRecordsError(
           icon: AppIcons.wave(size: 30, color: tokens.danger, strokeWidth: 1.6),
-          title: '无法读取记录',
-          body: '本地数据库打开失败，因此现在读不出有几条可导出的记录：$error',
         ),
       ]),
       data: (all) => _content(context, all),

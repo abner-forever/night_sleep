@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_basics.dart';
@@ -75,18 +75,19 @@ class AppUpdateSheet extends ConsumerWidget {
               UpdatePhase.failed => '重试更新',
               _ => '立即更新',
             },
+            loading: update.busy && !downloading,
             onTap: update.busy
                 ? null
                 : () =>
                     unawaited(ref.read(appUpdateProvider.notifier).update()),
           ),
           Center(
-            child: TextButton(
-              onPressed: () {
+            child: AppButton(
+              label: downloading ? '取消下载' : '关闭',
+              onTap: () {
                 if (downloading) ref.read(appUpdateProvider.notifier).cancel();
                 Navigator.of(context).pop();
               },
-              child: Text(downloading ? '取消下载' : '关闭'),
             ),
           ),
         ],

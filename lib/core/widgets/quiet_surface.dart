@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 import 'app_basics.dart';
@@ -79,7 +79,7 @@ class QuietSurface extends StatelessWidget {
           foregroundDecoration: BoxDecoration(
             borderRadius: radius,
             border: Border.all(
-              color: borderColor ?? tokens.glassBorder,
+              color: borderColor ?? tokens.cardEdge,
               width: borderWidth,
             ),
           ),
@@ -113,4 +113,18 @@ class QuietSurface extends StatelessWidget {
 
     return margin == null ? surface : Padding(padding: margin!, child: surface);
   }
+}
+
+/// 组内可点选的列表行共用短分隔线，避免和卡片外缘连成格子。
+class InsetListDivider extends StatelessWidget {
+  const InsetListDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) => Divider(
+        height: 1,
+        thickness: 0.5,
+        indent: 16,
+        endIndent: 16,
+        color: AppTokens.of(context).border,
+      );
 }

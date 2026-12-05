@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_toast.dart';
 import '../../../../app/night_recording.dart';
@@ -9,8 +9,11 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_basics.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/widgets/feature_icon.dart';
 import '../../../../core/widgets/ios_controls.dart';
+import '../../../../core/widgets/rolling_number.dart';
 import '../../../../core/widgets/wheel_picker.dart';
 import '../../../sleep/data/night_recorder.dart';
 import '../../../sleep/presentation/widgets/noise_controls.dart';
@@ -116,7 +119,9 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
       final granted = await ref.read(nightRecorderProvider).ensurePermission();
       if (!mounted) return;
       if (!granted) {
-        ref.read(toastProvider.notifier).show('没有麦克风权限，无法录制夜间声音。');
+        ref
+            .read(toastProvider.notifier)
+            .show('没有麦克风权限，无法录制夜间声音。', type: ToastType.warning);
         setState(() => _recordingEnabled = false);
         return;
       }
@@ -185,13 +190,12 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
   }
 
   /// 顶部标签行的高度（`_header` 里那个 `SizedBox`）。
-  static const _kHeaderHeight = 40.0;
+  static const _kHeaderHeight = SessionHeader.minHeight;
 
   /// 卡片给 hero 让位时按这个数预留。
   ///
-  /// **宁可高估**：高估只是把 hero 的留白挪到它上下的间隙里（看不出差别），
-  /// 低估才会让卡片被滚到下面去。402 宽机型上实测卡片高 399。
-  static const _kDeckReserve = 410.0;
+  /// 给设置入口的触控区与两行录音说明预留空间。
+  static const _kDeckReserve = 421.0;
 
   /// 「开始睡眠」+ 底部提示。钉在安全区之上，底部留白 = 安全区 + 20。
   Widget _footer() {
@@ -202,7 +206,7 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
           _startButton(),
           const SizedBox(height: 8),
           const Text(
-            '屏幕将保持暗色，轻触夜景即可切换氛围',
+            '睡眠期间保持暗色',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 11,
@@ -269,82 +273,64 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment(-0.7, -1),
-          end: Alignment(0.7, 1),
-          colors: [NightStyle.deckFillTop, NightStyle.deckFillBottom],
-        ),
+        color: NightStyle.deckFill,
         borderRadius: BorderRadius.circular(NightStyle.deckRadius),
         border: Border.all(color: NightStyle.deckStroke),
-        boxShadow: const [
-          BoxShadow(
-            color: NightStyle.deckShadow,
-            offset: Offset(0, 20),
-            blurRadius: 50,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NightScenePicker(
+            scene: widget.scene,
+            onChanged: widget.onSceneChanged,
+            compact: false,
+          ),
+          _quickSounds(context, noise, quick, selected),
+          _SetupRow(
+            icon: FeatureIcon.sounds
+                .build(size: 20, color: AppTokens.dark.accentBlue),
+            title: '白噪音',
+            subtitle: _noiseSummary(noise),
+            trailing: AppIcons.chevronRight(
+                size: 17, color: NightStyle.iconInk, strokeWidth: 1.8),
+            onTap: (rowContext) =>
+                showNightNoiseSheet(rowContext, fromRow: true),
+          ),
+          _SetupRow(
+            icon: FeatureIcon.alarm.build(size: 20, color: AppTokens.dark.warn),
+            title: '起床闹钟',
+            subtitle: widget.alarmEnabled ? '轻柔唤醒，不改变系统闹钟' : '本次睡眠不设闹钟',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.alarmEnabled) ...[
+                  _WakeTimeButton(
+                    value: minutesToClock(widget.wakeMinutes),
+                    onTap: widget.onWakeTimePicked,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                IosToggle(
+                  value: widget.alarmEnabled,
+                  semanticLabel: '起床闹钟',
+                  onChanged: widget.onAlarmToggled,
+                ),
+              ],
+            ),
+          ),
+          _SetupRow(
+            icon: FeatureIcon.recording
+                .build(size: 20, color: AppTokens.dark.good),
+            title: '夜间声音录制',
+            subtitle: '有声响的片段仅存本机，可在睡眠记录里试听和标注。',
+            isLast: true,
+            trailing: IosToggle(
+              value: _recordingEnabled,
+              semanticLabel: '鼾声/梦话记录',
+              onChanged: _toggleRecording,
+            ),
           ),
         ],
-      ),
-      child: BackdropFilter(
-        filter: NightStyle.deckFilter(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            NightScenePicker(
-              scene: widget.scene,
-              onChanged: widget.onSceneChanged,
-              compact: false,
-            ),
-            _quickSounds(context, noise, quick, selected),
-            _SetupRow(
-              icon: AppIcons.music(
-                  size: 19, color: NightStyle.iconInk, strokeWidth: 1.6),
-              title: '白噪音',
-              subtitle: _noiseSummary(noise),
-              trailing: AppIcons.chevronRight(
-                  size: 17, color: NightStyle.iconInk, strokeWidth: 1.8),
-              onTap: () => showNightNoiseSheet(context),
-            ),
-            _SetupRow(
-              icon: AppIcons.clock(
-                  size: 19, color: NightStyle.iconInk, strokeWidth: 1.6),
-              title: '起床闹钟',
-              subtitle: widget.alarmEnabled ? '轻柔唤醒，不改变系统闹钟' : '本次睡眠不设闹钟',
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.alarmEnabled) ...[
-                    _WakeTimeChip(
-                      value: minutesToClock(widget.wakeMinutes),
-                      onTap: widget.onWakeTimePicked,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  IosToggle(
-                    value: widget.alarmEnabled,
-                    semanticLabel: '起床闹钟',
-                    onChanged: widget.onAlarmToggled,
-                  ),
-                ],
-              ),
-            ),
-            _SetupRow(
-              icon: AppIcons.snore(
-                  size: 19, color: NightStyle.iconInk, strokeWidth: 1.6),
-              title: '鼾声检测',
-              // **不能照抄原型那句「仅在本机识别并保存声音片段」**（偏差 #7 / #31）。
-              // 现在录音确实接了，但**没有自动识别**：录下来的是「有声响的片段」，
-              // 是鼾声还是梦话由用户自己听完之后标。说成「识别」就是当场吹一个
-              // 我们没有的能力。
-              subtitle: '录下有声响的片段，仅存本机；是鼾声还是梦话由你听过之后自己标。',
-              isLast: true,
-              trailing: IosToggle(
-                value: _recordingEnabled,
-                semanticLabel: '鼾声/梦话记录',
-                onChanged: _toggleRecording,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -356,46 +342,44 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
     List<NoiseOption> quick,
     String? selected,
   ) {
-    final narrow = NightStyle.narrowDeck(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
+    final narrow = NightStyle.narrowDeck(context) || largeText;
     final gutter = narrow ? NightStyle.narrowGutter : NightStyle.deckGutter;
     return Container(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: NightStyle.controlRowDivider)),
       ),
-      padding: EdgeInsets.fromLTRB(gutter, 5, gutter, 14),
+      padding: EdgeInsets.fromLTRB(gutter, 5, gutter, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Text(
-                '常用白噪音',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
-                  color: NightStyle.controlLabelInk,
+              const Expanded(
+                child: Text(
+                  '常用白噪音',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: NightStyle.controlLabelInk,
+                  ),
                 ),
               ),
-              const Spacer(),
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => showNightNoiseSheet(context),
-                child: const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 3, 0, 3),
-                  child: Text(
-                    '完整设置',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: NightStyle.controlActionInk,
-                    ),
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: AppButton(
+                    label: '完整设置',
+                    onTap: () => showNightNoiseSheet(context),
+                    foregroundColor: NightStyle.controlActionInk,
+                    textStyle: const TextStyle(fontSize: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 9),
           Row(
             children: [
               for (var i = 0; i < quick.length; i++) ...[
@@ -424,17 +408,19 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
       child: Pressable(
         onTap: widget.onStart,
         semanticLabel: '开始睡眠',
+        feedbackRadius: appButtonRadius,
+        feedbackColor: NightStyle.startInk,
         child: Container(
           constraints:
               const BoxConstraints(minHeight: NightStyle.setupStartMinHeight),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: NightStyle.startGradient,
             ),
-            borderRadius: BorderRadius.circular(NightStyle.setupStartRadius),
-            boxShadow: const [
+            borderRadius: appButtonRadius,
+            boxShadow: [
               BoxShadow(
                 color: NightStyle.startShadow,
                 offset: Offset(0, 12),
@@ -443,18 +429,21 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
             ],
           ),
           alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               AppIcons.sleep(
                   size: 22, color: NightStyle.startInk, strokeWidth: 1.8),
               const SizedBox(width: 9),
-              const Text(
-                '开始睡眠',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: NightStyle.startInk,
+              const Flexible(
+                child: Text(
+                  '开始睡眠',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: NightStyle.startInk),
                 ),
               ),
             ],
@@ -499,20 +488,21 @@ class _QuickSoundTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink =
         selected ? NightStyle.quickSoundSelectedInk : NightStyle.quickSoundInk;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
       onTap: () {
         AppHaptics.select();
         onTap();
       },
-      child: Semantics(
-        selected: selected,
-        button: true,
-        label: option.label,
-        // 格子里的标签会再生成一份语义，不排掉读屏会把「雨声」念两遍。
-        excludeSemantics: true,
+      haptic: false,
+      selected: selected,
+      semanticLabel: option.label,
+      feedbackRadius: appButtonRadius,
+      feedbackColor: ink,
+      child: ExcludeSemantics(
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppDurations.control,
           curve: Curves.ease,
           constraints:
               const BoxConstraints(minHeight: NightStyle.quickSoundMinHeight),
@@ -520,7 +510,7 @@ class _QuickSoundTile extends StatelessWidget {
             color: selected
                 ? NightStyle.quickSoundSelectedFill
                 : NightStyle.quickSoundFill,
-            borderRadius: BorderRadius.circular(NightStyle.quickSoundRadius),
+            borderRadius: appButtonRadius,
             border: Border.all(
               color: selected
                   ? NightStyle.quickSoundSelectedStroke
@@ -582,7 +572,7 @@ class _SetupRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget trailing;
-  final VoidCallback? onTap;
+  final ValueChanged<BuildContext>? onTap;
   final bool isLast;
 
   @override
@@ -626,10 +616,8 @@ class _SetupRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     color: NightStyle.controlMutedInk,
                   ),
                 ),
@@ -643,46 +631,34 @@ class _SetupRow extends StatelessWidget {
     );
 
     if (onTap == null) return row;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        AppHaptics.tap();
-        onTap!();
-      },
-      child: Semantics(
-        button: true,
-        label: '$title，$subtitle',
-        excludeSemantics: true,
-        child: row,
-      ),
+    return Pressable(
+      onTap: () => onTap!(context),
+      scale: 1,
+      semanticLabel: '$title，$subtitle',
+      child: ExcludeSemantics(child: row),
     );
   }
 }
 
-/// 可点的起床时刻胶囊（原型 `.sleep-alarm-time`：宽 66、圆角 9、`#bdc9ff`）。
-class _WakeTimeChip extends StatelessWidget {
-  const _WakeTimeChip({required this.value, required this.onTap});
+class _WakeTimeButton extends StatelessWidget {
+  const _WakeTimeButton({required this.value, required this.onTap});
 
   final String value;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
       onTap: onTap,
-      child: Semantics(
-        button: true,
-        label: '起床时间 $value',
+      feedbackRadius: appButtonRadius,
+      feedbackColor: NightStyle.alarmTimeInk,
+      semanticLabel: '修改起床时间 $value',
+      child: ExcludeSemantics(
         child: Container(
-          width: 66,
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          decoration: BoxDecoration(
-            color: NightStyle.iconFill,
-            borderRadius: BorderRadius.circular(9),
-          ),
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 66),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
           alignment: Alignment.center,
-          child: Text(
+          child: RollingNumber(
             value,
             style: AppTheme.num(
               context,

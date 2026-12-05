@@ -50,7 +50,6 @@
   margin-top: 36px;
 }
 
-.privacy-policy__eyebrow,
 .privacy-policy__date {
   color: var(--text-3);
   font-size: 0.875rem;
@@ -121,4 +120,17 @@ html[data-page='privacy-embedded'][data-page-theme='light'] {
 html[data-page='privacy-embedded'][data-page-theme='dark'] {
   --scrollbar-thumb: rgba(192, 208, 229, 0.32);
   --scrollbar-thumb-active: rgba(192, 208, 229, 0.52);
+}
+
+@media (max-width: 640px) {
+  .privacy-policy:not(.privacy-policy--embedded) {
+    padding: calc(var(--nav-height) + 32px) 20px 48px;
+    background: var(--surface);
+  }
+
+  .privacy-policy__document {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
 }

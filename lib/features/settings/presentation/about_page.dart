@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/app_toast.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
+import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -27,8 +29,8 @@ class _AboutPageState extends ConsumerState<AboutPage> {
   bool _checking = false;
   bool _sheetOpen = false;
 
-  void _showMessage(String message) =>
-      ref.read(toastProvider.notifier).show(message);
+  void _showMessage(String message, {ToastType type = ToastType.info}) =>
+      ref.read(toastProvider.notifier).show(message, type: type);
 
   Future<void> _showUpdate() async {
     if (_sheetOpen) return;
@@ -70,27 +72,27 @@ class _AboutPageState extends ConsumerState<AboutPage> {
         } else if (!await launchUrl(url,
                 mode: LaunchMode.externalApplication) &&
             mounted) {
-          _showMessage('暂时无法打开 App Store，请稍后重试。');
+          _showMessage('暂时无法打开 App Store，请稍后重试。', type: ToastType.error);
         }
         return;
       }
       if (platform != TargetPlatform.android) {
-        _showMessage('当前平台暂不支持检查更新。');
+        _showMessage('当前平台暂不支持检查更新。', type: ToastType.warning);
         return;
       }
       await ref.read(appUpdateProvider.notifier).check(force: true);
       if (!mounted) return;
       final result = ref.read(appUpdateProvider);
       if (result.phase == UpdatePhase.current) {
-        _showMessage('当前是最新版');
+        _showMessage('当前是最新版', type: ToastType.success);
       } else if (result.phase == UpdatePhase.available) {
         setState(() => _checking = false);
         await _showUpdate();
       } else if (result.phase == UpdatePhase.failed) {
-        _showMessage(result.message ?? '检查失败，请稍后重试。');
+        _showMessage(result.message ?? '检查失败，请稍后重试。', type: ToastType.error);
       }
     } catch (_) {
-      if (mounted) _showMessage('检查失败，请稍后重试。');
+      if (mounted) _showMessage('检查失败，请稍后重试。', type: ToastType.error);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -103,135 +105,85 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     final update = ref.watch(appUpdateProvider);
     final checking = _checking || update.phase == UpdatePhase.checking;
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Stack(
-        children: [
-          Subpage(
-            title: '关于夜深',
+    return Subpage(
+      title: '关于夜深',
+      footer: AppButton(
+        label: '隐私协议',
+        onTap: () => context.push('/settings/about/privacy'),
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 32),
-                child: Column(
+              const AppLogo(size: 80, cornerRadius: 24),
+              const SizedBox(height: 16),
+              Text('夜深',
+                  style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: tokens.textPrimary)),
+              const SizedBox(height: 6),
+              Text('睡眠记录与分析',
+                  style: TextStyle(fontSize: 14, color: tokens.textMuted)),
+            ],
+          ),
+        ),
+        IosListGroup(
+          quiet: true,
+          children: [
+            Semantics(
+              button: true,
+              enabled: !checking,
+              label: '检查更新',
+              child: IosListItem(
+                key: const ValueKey('about-version'),
+                onTap: checking ? null : _checkForUpdates,
+                child: Row(
                   children: [
-                    const AppLogo(size: 80, cornerRadius: 24),
-                    const SizedBox(height: 16),
-                    Text('夜深',
-                        style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.textPrimary)),
-                    const SizedBox(height: 6),
-                    Text('睡眠记录与分析',
+                    Text('版本号',
                         style:
-                            TextStyle(fontSize: 14, color: tokens.textMuted)),
-                  ],
-                ),
-              ),
-              IosListGroup(
-                quiet: true,
-                children: [
-                  Semantics(
-                    button: true,
-                    enabled: !checking,
-                    label: '检查更新',
-                    child: IosListItem(
-                      key: const ValueKey('about-version'),
-                      onTap: checking ? null : _checkForUpdates,
-                      child: Row(
+                            TextStyle(fontSize: 14, color: tokens.textPrimary)),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Text('版本号',
-                              style: TextStyle(
-                                  fontSize: 14, color: tokens.textPrimary)),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Wrap(
-                              alignment: WrapAlignment.end,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                Text(
-                                  info.when(
-                                    data: (value) =>
-                                        formatAppVersion(value.version),
-                                    loading: () => '读取中…',
-                                    error: (_, __) => '暂时无法读取',
-                                  ),
-                                  style: TextStyle(
-                                      fontSize: 13, color: tokens.textMuted),
-                                ),
-                                if (update.release != null)
-                                  const NewVersionBadge(),
-                              ],
+                          Text(
+                            info.when(
+                              data: (value) => formatAppVersion(value.version),
+                              loading: () => '读取中…',
+                              error: (_, __) => '暂时无法读取',
                             ),
+                            style: TextStyle(
+                                fontSize: 13, color: tokens.textMuted),
                           ),
-                          const SizedBox(width: 8),
-                          if (checking)
-                            SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: tokens.accent))
-                          else
-                            AppIcons.chevronRight(
-                                size: 18,
-                                color: tokens.textMuted,
-                                strokeWidth: 2),
+                          if (update.release != null) const NewVersionBadge(),
                         ],
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    if (checking)
+                      SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: AppLoadingIndicator(
+                              size: 16,
+                              color: tokens.accent,
+                              semanticsLabel: '正在检查更新'))
+                    else
+                      AppIcons.chevronRight(
+                          size: 18, color: tokens.textMuted, strokeWidth: 2),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
-              IosListGroup(
-                quiet: true,
-                children: [
-                  _AboutLink(
-                    title: '隐私协议',
-                    onTap: () => context.push('/settings/about/privacy'),
-                  ),
-                  _AboutLink(
-                    title: '软件著作权',
-                    onTap: () => _showMessage('暂未提供软件著作权登记信息。'),
-                  ),
-                  _AboutLink(
-                    title: 'APP 备案号',
-                    onTap: () => _showMessage('暂未提供 APP 备案信息。'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const ToastOverlay(),
-        ],
-      ),
-    );
-  }
-}
-
-class _AboutLink extends StatelessWidget {
-  const _AboutLink({required this.title, required this.onTap});
-
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return IosListItem(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(title,
-                style: TextStyle(fontSize: 14, color: tokens.textPrimary)),
-          ),
-          AppIcons.chevronRight(
-              size: 18, color: tokens.textMuted, strokeWidth: 2),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

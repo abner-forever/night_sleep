@@ -1,5 +1,4 @@
 import BrandedQrCode from './BrandedQrCode.jsx'
-import { useI18n } from '../../i18n/index.jsx'
 import './QrCode.css'
 
 /**
@@ -9,17 +8,9 @@ import './QrCode.css'
  * 因此即便在深色主题下也保留白色底板，保证可扫。
  */
 export default function QrCode({ value, label, size = 148 }) {
-  const { t } = useI18n()
-
   return (
     <figure className="qr">
-      <div className="qr__box" style={{ '--qr-size': `${size}px` }}>
-        <BrandedQrCode
-          value={value}
-          size={size}
-          title={t('download.qrAlt').replace('{platform}', label ?? '')}
-        />
-      </div>
+      <BrandedQrCode value={value} size={size} title={label} />
       {label ? <figcaption className="qr__label">{label}</figcaption> : null}
     </figure>
   )

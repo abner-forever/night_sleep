@@ -1,18 +1,20 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_history.dart';
 import '../../sleep/domain/sleep_math.dart';
@@ -71,14 +73,12 @@ class _AllSleepDataPageState extends ConsumerState<AllSleepDataPage> {
       loading: () => _shell(const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
         ),
       ]),
-      error: (error, stack) => _shell([
-        EmptyState(
+      error: (_, __) => _shell([
+        SleepRecordsError(
           icon: AppIcons.chart(size: 30, color: tokens.danger),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
         ),
       ]),
       data: _content,
@@ -99,7 +99,7 @@ class _AllSleepDataPageState extends ConsumerState<AllSleepDataPage> {
     if (records.isEmpty) {
       return _shell([
         EmptyState(
-          icon: AppIcons.moon(size: 30, color: tokens.accent, strokeWidth: 1.6),
+          icon: AppIcons.moon(size: 38, color: tokens.accent),
           title: '还没有睡眠记录',
           body: '记录第一晚之后，这里会按周、按月、按年翻阅全部记录，'
               '每一段给出条数、平均时长与达标情况。',
@@ -160,7 +160,7 @@ class _AllSleepDataPageState extends ConsumerState<AllSleepDataPage> {
       const SizedBox(height: 18),
       if (window.isEmpty)
         EmptyState(
-          icon: AppIcons.moon(size: 30, color: tokens.accent, strokeWidth: 1.6),
+          icon: AppIcons.moon(size: 38, color: tokens.accent),
           title: '这个周期还没有睡眠记录',
           body: '可切换其他周期查看历史数据',
         )
@@ -286,28 +286,18 @@ class _PeriodPager extends StatelessWidget {
     required String semanticLabel,
   }) {
     final enabled = onTap != null;
-    // 禁用态**只降颜色**（箭头降到 muted），底色与尺寸都不变：
-    // 换一套底色会让这个按钮看起来像另一种控件，而不只是暂时不可用。
-    return Pressable(
+    return AppIconButton(
       key: key,
+      label: semanticLabel,
       onTap: onTap,
-      semanticLabel: semanticLabel,
-      child: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: tokens.bgRaised,
-          shape: BoxShape.circle,
-          border: Border.all(color: tokens.glassBorder),
-        ),
-        child: Transform.flip(
-          flipX: !forward,
-          child: AppIcons.chevronRight(
-            size: 15,
-            color: enabled ? tokens.accent : tokens.textMuted,
-            strokeWidth: 2.2,
-          ),
+      backgroundColor: tokens.bgRaised,
+      borderColor: tokens.glassBorder,
+      child: Transform.flip(
+        flipX: !forward,
+        child: AppIcons.chevronRight(
+          size: 15,
+          color: enabled ? tokens.accent : tokens.textMuted,
+          strokeWidth: 2.2,
         ),
       ),
     );
@@ -708,7 +698,7 @@ class PeriodBar {
 
 /// 周期柱状图：高 176，柱高按 `时长 / 10 小时` 换算。
 ///
-/// 柱色是既有的 [durationBandColor]（照「不给图表重新染色」那条），透明度 .86；
+/// 柱色与统计页共用 [durationBarColor]；
 /// 没有记录的那一段画 1% 的 `bgMuted` 淡条。
 ///
 /// **柱宽与间距必须保证 390 宽下不溢出**：一个月 31 根柱子，一格只有 10 个逻辑像素。
@@ -852,8 +842,7 @@ class _Column extends StatelessWidget {
                   // 涂上时长色会被读成「这一晚很短」。
                   color: value == null
                       ? tokens.bgMuted.withValues(alpha: 0.45)
-                      : durationBandColor(tokens, value)
-                          .withValues(alpha: 0.86),
+                      : durationBarColor(tokens, value),
                   borderRadius:
                       const BorderRadius.vertical(top: Radius.circular(4)),
                 ),
@@ -907,14 +896,12 @@ class _RecordList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-
     return QuietSurface(
       borderRadius: BorderRadius.circular(AppRadii.card),
       child: Column(
         children: [
           for (var i = 0; i < entries.length; i++) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: tokens.border),
+            if (i > 0) const InsetListDivider(),
             _RecordRow(entry: entries[i]),
           ],
         ],

@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart' hide Column;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app.dart';
 import '../../../core/database/app_database.dart';
@@ -422,26 +422,15 @@ class _InsightConfigPageState extends ConsumerState<InsightConfigPage> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Pressable(
+                  AppButton(
+                    label: _showKey ? '隐藏' : '显示',
+                    semanticLabel: _showKey ? '隐藏 API Key' : '显示 API Key',
                     onTap: () => setState(() => _showKey = !_showKey),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 10),
-                      child: Text(
-                        _showKey ? '隐藏' : '显示',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.accent,
-                        ),
-                      ),
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Divider(height: 1, color: tokens.border),
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
               Text(
                 '密钥存在系统钥匙串里（iOS 钥匙串、Android Keystore），'
                 '不写入数据库、日志与导出文件；重启后仍在。',
@@ -558,40 +547,16 @@ class _ActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return Opacity(
-      opacity: enabled ? 1 : 0.55,
-      child: Pressable(
-        onTap: enabled ? onTap : null,
-        haptic: false,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: enabled ? tokens.accentSoft : tokens.bgMuted,
-            borderRadius: BorderRadius.circular(AppRadii.pill),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (busy) ...[
-                const SizedBox(
-                  width: 11,
-                  height: 11,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: enabled ? tokens.accent : tokens.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return AppButton(
+      label: label,
+      onTap: enabled ? onTap : null,
+      loading: busy,
+      variant: AppButtonVariant.tonal,
+      backgroundColor: enabled ? tokens.accentSoft : tokens.bgMuted,
+      foregroundColor: enabled ? tokens.accent : tokens.textMuted,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      textStyle: const TextStyle(fontSize: 12),
+      haptic: false,
     );
   }
 }

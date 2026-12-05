@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/features/settings/presentation/privacy_policy_page.dart';
@@ -41,7 +41,8 @@ void main() {
     expect(request.body, isNull);
     expect(webview.controller.javaScriptMode, JavaScriptMode.unrestricted);
     expect(find.byType(WebViewWidget), findsOneWidget);
-    expect(tester.getSize(find.byType(AppBar)).height, 44);
+    expect(tester.getSize(find.byType(AppBar)).height,
+        kSubpageNavigationHeight + 2 * kSubpageToolbarPadding);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
     // 进度条是确定值的那种：跟着 WebView 报的百分比走，颜色取主题令牌。

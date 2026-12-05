@@ -1,15 +1,18 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/liquid_glass.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/presentation/sheets/detail_sheet.dart';
 
@@ -29,21 +32,21 @@ class SleepCalendarPage extends ConsumerWidget {
             children: [
               SizedBox(
                 height: 280,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                    child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
               ),
             ],
           ),
-          error: (error, stack) => Subpage(
+          error: (_, __) => Subpage(
             title: '睡眠日历',
             children: [
-              EmptyState(
+              SleepRecordsError(
                 icon: AppIcons.calendar(
                   size: 30,
                   color: tokens.danger,
                   strokeWidth: 1.6,
                 ),
                 title: '无法读取睡眠记录',
-                body: '本地数据库打开失败：$error',
               ),
             ],
           ),
@@ -184,13 +187,10 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                   _MonthButton(
                     semanticLabel: '上个月',
                     onTap: () => _monthViewKey.currentState?.showPrevious(),
-                    icon: Transform.rotate(
-                      angle: 3.1415926535897932,
-                      child: AppIcons.chevronRight(
-                        size: 18,
-                        color: tokens.textSecondary,
-                        strokeWidth: 1.9,
-                      ),
+                    icon: AppIcons.chevronLeft(
+                      size: 19,
+                      color: tokens.textPrimary,
+                      strokeWidth: 2,
                     ),
                   ),
                   Expanded(
@@ -198,7 +198,8 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                       '${_month.year} 年 ${_month.month} 月',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 15,
+                        inherit: false,
+                        fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: tokens.textPrimary,
                       ),
@@ -208,9 +209,9 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                     semanticLabel: '下个月',
                     onTap: () => _monthViewKey.currentState?.showNext(),
                     icon: AppIcons.chevronRight(
-                      size: 18,
-                      color: tokens.textSecondary,
-                      strokeWidth: 1.9,
+                      size: 19,
+                      color: tokens.textPrimary,
+                      strokeWidth: 2,
                     ),
                   ),
                 ],
@@ -226,7 +227,8 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                           day,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 10,
+                            inherit: false,
+                            fontSize: 12,
                             color: tokens.textMuted,
                           ),
                         ),
@@ -257,7 +259,11 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                   const SizedBox(width: 6),
                   Text(
                     '已记录睡眠',
-                    style: TextStyle(fontSize: 10, color: tokens.textMuted),
+                    style: TextStyle(
+                      inherit: false,
+                      fontSize: 12,
+                      color: tokens.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -512,6 +518,7 @@ class _CalendarHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showMoon = MediaQuery.textScalerOf(context).scale(13) <= 20;
     return Container(
       constraints: const BoxConstraints(minHeight: 154),
       padding: const EdgeInsets.fromLTRB(24, 22, 18, 22),
@@ -520,12 +527,12 @@ class _CalendarHero extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF123A73), Color(0xFF315CBE), Color(0xFF6855BC)],
+          colors: [DuskColors.panel, homeHeaderTopColor, brandActionInk],
           stops: [0, 0.54, 1],
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x331E488B),
+            color: Color(0x3347313D),
             blurRadius: 38,
             offset: Offset(0, 16),
           ),
@@ -556,7 +563,7 @@ class _CalendarHero extends StatelessWidget {
                     Text(
                       '$month 月睡眠足迹',
                       style: const TextStyle(
-                        color: Color(0xB3FFFFFF),
+                        color: DuskColors.cream,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.44,
@@ -591,15 +598,17 @@ class _CalendarHero extends StatelessWidget {
                     Text(
                       streak > 1 ? '已连续记录 $streak 天，继续保持' : '每一次记录，都让睡眠更清晰',
                       style: const TextStyle(
-                        color: Color(0xB8FFFFFF),
-                        fontSize: 10,
+                        color: DuskColors.cream,
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              const _CalendarMoon(),
+              if (showMoon) ...[
+                const SizedBox(width: 12),
+                const _CalendarMoon(),
+              ],
             ],
           ),
         ],
@@ -630,11 +639,11 @@ class _CalendarMoon extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Colors.white, Color(0xFFDBE8FF)],
+                  colors: [Colors.white, DuskColors.cream],
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x80D3E7FF),
+                    color: Color(0x80FFEAD6),
                     blurRadius: 30,
                   ),
                 ],
@@ -648,7 +657,7 @@ class _CalendarMoon extends StatelessWidget {
             height: 58,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Color(0xFF315CBE),
+                color: brandActionInk,
                 shape: BoxShape.circle,
               ),
             ),
@@ -766,22 +775,17 @@ class _MonthButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Pressable(
-        haptic: false,
+    return SizedBox.square(
+      dimension: 44,
+      child: LiquidGlass(
+        semanticLabel: semanticLabel,
         onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: tokens.bgMuted,
-            shape: BoxShape.circle,
-          ),
-          child: icon,
-        ),
+        borderRadius: BorderRadius.circular(AppRadii.pill),
+        blur: 12,
+        rimOpacity: 0.7,
+        tint: tokens.bgRaised.withValues(alpha: 0.82),
+        shadow: const [],
+        child: icon,
       ),
     );
   }
@@ -807,11 +811,15 @@ class _DayCell extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final color = _qualityColor(tokens, entry?.quality?.value);
     final hasRecord = entry != null;
+    final selectedInk = Theme.of(context).brightness == Brightness.dark
+        ? tokens.bgBase
+        : Colors.white;
 
     return Semantics(
       button: true,
       selected: selected,
       label: '$day 日，${hasRecord ? '有睡眠记录' : '无睡眠记录'}',
+      onTap: onTap,
       excludeSemantics: true,
       child: Pressable(
         haptic: false,
@@ -838,40 +846,38 @@ class _DayCell extends StatelessWidget {
                 : null,
           ),
           child: Stack(
-            clipBehavior: Clip.none,
+            alignment: Alignment.bottomCenter,
+            fit: StackFit.expand,
             children: [
-              Center(
-                child: Text(
-                  '$day',
-                  style: AppTheme.num(
-                    context,
-                    size: 12,
-                    weight: hasRecord ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? Colors.white
-                        : hasRecord
-                            ? color
-                            : tokens.textSecondary,
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 11),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$day',
+                    style: TextStyle(
+                      inherit: false,
+                      fontSize: 15,
+                      fontWeight: hasRecord ? FontWeight.w600 : FontWeight.w500,
+                      color: selected
+                          ? selectedInk
+                          : hasRecord
+                              ? color
+                              : tokens.textSecondary,
+                    ),
                   ),
                 ),
               ),
               if (hasRecord)
                 Positioned(
-                  right: -1,
-                  bottom: -1,
-                  child: Container(
-                    width: 13,
-                    height: 13,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: tokens.good,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: tokens.bgCardSolid, width: 2),
-                    ),
-                    child: AppIcons.check(
-                      size: 7,
-                      color: Colors.white,
-                      strokeWidth: 3,
+                  bottom: 4,
+                  child: SizedBox.square(
+                    dimension: 7,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: selected ? selectedInk : tokens.good,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),
@@ -913,74 +919,64 @@ class _SelectedNightCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              Flexible(
+                child: Text(
+                  '${local.month} 月 ${local.day} 日',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      '${local.month} 月 ${local.day} 日',
-                      style: TextStyle(fontSize: 10, color: tokens.textMuted),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '这一晚已记录',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: tokens.textPrimary,
+                    Flexible(
+                      child: Text(
+                        '查看详情',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(fontSize: 12, color: tokens.accent),
                       ),
+                    ),
+                    const SizedBox(width: 4),
+                    AppIcons.chevronRight(
+                      size: 16,
+                      color: tokens.accent,
+                      strokeWidth: 2,
                     ),
                   ],
                 ),
               ),
-              Text(
-                '查看详情',
-                style: TextStyle(fontSize: 10, color: tokens.accent),
-              ),
-              const SizedBox(width: 3),
-              AppIcons.chevronRight(
-                size: 13,
-                color: tokens.accent,
-                strokeWidth: 2,
-              ),
             ],
           ),
-          const SizedBox(height: 13),
-          Container(height: 1, color: tokens.border),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                flex: 8,
-                child: _NightStat(
-                  label: '时长',
-                  value: '${entry.durationHours.toStringAsFixed(1)}h',
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                _NightStat(
+                  label: '睡眠时长',
+                  value: '${entry.durationHours.toStringAsFixed(1)} h',
+                  valueSize: 22,
                 ),
-              ),
-              Container(width: 1, height: 34, color: tokens.border),
-              Expanded(
-                flex: 15,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: _NightStat(
-                    label: '时间',
-                    value: '${entry.bedtimeLabel}–${entry.wakeLabel}',
-                  ),
+                _NightStat(
+                  label: '入睡 – 起床',
+                  value: '${entry.bedtimeLabel}–${entry.wakeLabel}',
                 ),
-              ),
-              Container(width: 1, height: 34, color: tokens.border),
-              Expanded(
-                flex: 7,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: _NightStat(
-                    label: '评分',
-                    value: entry.score?.toString() ?? '—',
-                  ),
+                _NightStat(
+                  label: '评分',
+                  value: entry.score?.toString() ?? '—',
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -989,10 +985,12 @@ class _SelectedNightCard extends StatelessWidget {
 }
 
 class _NightStat extends StatelessWidget {
-  const _NightStat({required this.label, required this.value});
+  const _NightStat(
+      {required this.label, required this.value, this.valueSize = 18});
 
   final String label;
   final String value;
+  final double valueSize;
 
   @override
   Widget build(BuildContext context) {
@@ -1000,15 +998,13 @@ class _NightStat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 9, color: tokens.textMuted)),
-        const SizedBox(height: 5),
+        Text(label, style: TextStyle(fontSize: 12, color: tokens.textMuted)),
+        const SizedBox(height: 3),
         Text(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: AppTheme.num(
             context,
-            size: 14,
+            size: valueSize,
             weight: FontWeight.w600,
             color: tokens.textPrimary,
           ),

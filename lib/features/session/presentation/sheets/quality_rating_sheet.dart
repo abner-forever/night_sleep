@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_basics.dart';
@@ -65,24 +65,16 @@ class _QualityRatingSheetState extends State<_QualityRatingSheet> {
                 ),
                 const SizedBox(height: 22),
                 PrimaryAction(
-                  label: '保存',
-                  onTap: () => Navigator.of(context).pop(_choice),
+                  label: '保存评分',
+                  onTap: _choice == null
+                      ? null
+                      : () => Navigator.of(context).pop(_choice),
                 ),
                 const SizedBox(height: 10),
-                Pressable(
+                AppButton(
+                  label: '跳过',
                   onTap: () => Navigator.of(context).pop(),
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      '跳过',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                  ),
+                  foregroundColor: tokens.textMuted,
                 ),
               ],
             ),

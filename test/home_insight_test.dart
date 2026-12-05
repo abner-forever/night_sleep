@@ -30,76 +30,44 @@ void main() {
     }
   });
 
-  group('昨夜与前七晚的差', () {
-    /// 把分钟数换成小时，避免在夹具里手写 8.1666…。
-    double hours(int minutes) => minutes / 60;
-
-    test('一条记录都没有时为 null', () {
-      expect(durationDelta(const []), isNull);
+  group('与历史记录的平均时长比较', () {
+    test('没有可比较的记录时提示再记录一条', () {
+      expect(durationInsightSentence([]), '再记一条，就能比较睡眠时长');
+      expect(durationInsightSentence([480]), '再记一条，就能比较睡眠时长');
     });
 
-    test('只有昨晚一条、没有可比的前几晚时为 null', () {
-      expect(durationDelta([hours(480)]), isNull);
+    test('按实际条数计算平均值和比较文案', () {
+      expect(
+        durationInsightSentence([480, 360, 420]),
+        '比前 2 条记录的平均时长多 90 分钟',
+      );
     });
 
-    test('与前几晚持平时报 0', () {
-      expect(durationDelta([hours(480), hours(480), hours(480)]), 0);
+    test('之前超过七条时只取最近七条', () {
+      expect(
+        durationInsightSentence([600, ...List.filled(7, 480), 300, 300]),
+        '比前 7 条记录的平均时长多 120 分钟',
+      );
     });
 
-    test('分母是实际取到的前几晚条数，不拿 0 去补', () {
-      // 一共三晚：昨晚 8h，前两晚 6h 与 7h → 平均 6.5h → 多睡 90 分钟。
-      expect(durationDelta([hours(480), hours(360), hours(420)]), 90);
+    test('差值不足十分钟显示基本持平', () {
+      for (final minutes in [471, 480, 489]) {
+        expect(
+          durationInsightSentence([minutes, 480]),
+          '与前 1 条记录的平均时长基本持平',
+        );
+      }
     });
 
-    test('只看前七晚，更早的不参与', () {
-      final nights = [
-        hours(600), // 昨晚 10h
-        for (var i = 0; i < 9; i++) hours(480), // 前九晚都是 8h
-      ];
-      // 前七晚全是 8h，第 8、9 晚（也是 8h）本就不该被算进来——这里靠
-      // 「取七条」而不是「取全部」来钉：把 take(7) 改成 take(9) 结果不变，
-      // 所以另用一组前七晚与更早几晚不同的数据来钉住边界。
-      expect(durationDelta(nights), 120);
-
-      final mixed = [
-        hours(600),
-        for (var i = 0; i < 7; i++) hours(480), // 前七晚 8h
-        for (var i = 0; i < 3; i++) hours(300), // 更早三晚 5h
-      ];
-      expect(durationDelta(mixed), 120);
-    });
-  });
-
-  group('结论条第一行', () {
-    test('没有可比的前几晚时不报数字，只说继续记录', () {
-      expect(durationInsightSentence(null), '继续记录几晚，就能看到你的睡眠变化');
-    });
-
-    test('不足 10 分钟按「基本持平」算——那一档报数字是假精确', () {
-      expect(durationInsightSentence(0), '与近 7 日平均基本持平，节律很稳定');
-      expect(durationInsightSentence(9), '与近 7 日平均基本持平，节律很稳定');
-      expect(durationInsightSentence(-9), '与近 7 日平均基本持平，节律很稳定');
-    });
-
-    test('差 10 分钟开始报数字', () {
-      expect(durationInsightSentence(10), '比近 7 日平均多睡了 10 分钟');
-      expect(durationInsightSentence(42), '比近 7 日平均多睡了 42 分钟');
-    });
-
-    test('少睡时写绝对值，不写负号', () {
-      expect(durationInsightSentence(-10), '比近 7 日平均少睡了 10 分钟');
-      expect(durationInsightSentence(-95), '比近 7 日平均少睡了 95 分钟');
-    });
-  });
-
-  group('结论条第二行', () {
-    test('达到 7 小时给「保持节律」', () {
-      expect(durationAdviceSentence(7), '时长已达到建议目标，保持现在的睡眠节律');
-      expect(durationAdviceSentence(8.5), '时长已达到建议目标，保持现在的睡眠节律');
-    });
-
-    test('不足 7 小时给一句当晚就能做的事', () {
-      expect(durationAdviceSentence(6.9), '今晚可以尝试提前半小时放下手机');
+    test('差十分钟开始显示差值，少睡时显示绝对值', () {
+      expect(
+        durationInsightSentence([490, 480]),
+        '比前 1 条记录的平均时长多 10 分钟',
+      );
+      expect(
+        durationInsightSentence([470, 480]),
+        '比前 1 条记录的平均时长少 10 分钟',
+      );
     });
   });
 }

@@ -27,37 +27,43 @@ function Svg({ size = 20, strokeWidth = 1.75, children, ...props }) {
 
 export const ArrowRight = (p) => (
   <Svg {...p}>
-    <path d="M5 12h14M13 6l6 6-6 6" />
+    <path d="M4.5 12h14.3m-5.6-5.7 5.8 5.7-5.8 5.7" />
   </Svg>
 )
 
 export const Check = (p) => (
   <Svg {...p}>
-    <path d="M20 6 9 17l-5-5" />
+    <path d="m5 12.3 4.4 4.4L19 7.1" />
   </Svg>
 )
 
 export const Close = (p) => (
   <Svg {...p}>
-    <path d="M18 6 6 18M6 6l12 12" />
+    <path d="m6.7 6.7 10.6 10.6m0-10.6L6.7 17.3" />
   </Svg>
 )
 
 export const Menu = (p) => (
   <Svg {...p}>
-    <path d="M4 7h16M4 12h16M4 17h16" />
+    <path d="M4 6.7h16M4 12h12.8M4 17.3h16" />
   </Svg>
 )
 
 export const ChevronDown = (p) => (
   <Svg {...p}>
-    <path d="m6 9 6 6 6-6" />
+    <path d="m7 9.5 5 5 5-5" />
   </Svg>
 )
 
 export const Play = (p) => (
   <Svg {...p}>
-    <path d="M7 4.5v15l12-7.5-12-7.5Z" />
+    <path d="M7.2 5.4a.9.9 0 0 1 1.4-.8l10 6.6a.95.95 0 0 1 0 1.6l-10 6.6a.9.9 0 0 1-1.4-.8z" />
+  </Svg>
+)
+
+export const Pause = (p) => (
+  <Svg {...p}>
+    <path d="M9 5v14m6-14v14" strokeWidth="3" />
   </Svg>
 )
 
@@ -71,13 +77,13 @@ export const Star = ({ size = 16, ...p }) => (
     focusable="false"
     {...p}
   >
-    <path d="m12 2.5 2.9 5.9 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5-4.8-4.6 6.6-.9L12 2.5Z" />
+    <path d="m12 3.4 2.75 5.55 6.15.9-4.45 4.35 1.05 6.15L12 17.45l-5.5 2.9 1.05-6.15L3.1 9.85l6.15-.9Z" />
   </svg>
 )
 
 export const Quote = (p) => (
   <Svg {...p}>
-    <path d="M9 6C6.2 7.3 4.5 9.9 4.5 13v5h6v-6H7.8c0-2 1-3.4 2.7-4.3L9 6ZM19.5 6c-2.8 1.3-4.5 3.9-4.5 7v5h6v-6h-2.7c0-2 1-3.4 2.7-4.3L19.5 6Z" />
+    <path d="M8.5 6.2A7.5 7.5 0 0 0 4 13v4.8h5.7v-5.6H6.6a5.6 5.6 0 0 1 3-4.3zm10 0A7.5 7.5 0 0 0 14 13v4.8h5.7v-5.6h-3.1a5.6 5.6 0 0 1 3-4.3z" />
   </Svg>
 )
 
@@ -85,21 +91,21 @@ export const Quote = (p) => (
 
 export const Sun = (p) => (
   <Svg {...p}>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    <circle cx="12" cy="12" r="4.1" />
+    <path d="M12 2.8v2m0 14.4v2m9.2-9.2h-2M4.8 12h-2m15.7-6.5-1.4 1.4M6.9 17.1l-1.4 1.4m13 0-1.4-1.4M6.9 6.9 5.5 5.5" />
   </Svg>
 )
 
 export const Moon = (p) => (
   <Svg {...p}>
-    <path d="M20 14.2A8.5 8.5 0 0 1 9.8 4a8.5 8.5 0 1 0 10.2 10.2Z" />
+    <path d="M10.7 3.6a8.5 8.5 0 1 0 9.7 10 7.5 7.5 0 0 1-9.7-10Z" />
   </Svg>
 )
 
 export const Monitor = (p) => (
   <Svg {...p}>
-    <rect x="2.5" y="4" width="19" height="13" rx="2" />
-    <path d="M9 20.5h6M12 17v3.5" />
+    <rect x="3.6" y="4.5" width="16.8" height="12" rx="2.2" />
+    <path d="M8.4 20h7.2m-3.6-3.5V20" />
   </Svg>
 )
 
@@ -107,8 +113,9 @@ export const Monitor = (p) => (
 
 export const Globe = (p) => (
   <Svg {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z" />
+    <circle cx="12" cy="12" r="8.5" />
+    <ellipse cx="12" cy="12" rx="3.4" ry="8.5" />
+    <path d="M4.4 8.5h15.2M4.4 15.5h15.2" />
   </Svg>
 )
 
@@ -116,49 +123,50 @@ export const Globe = (p) => (
 
 export const Clock = (p) => (
   <Svg {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 7v5l3 2" />
+    <circle cx="12" cy="12" r="8.65" />
+    <path d="M12 7.3v4.9l3.2 1.9" />
   </Svg>
 )
 
 export const Waves = (p) => (
   <Svg {...p}>
-    <path d="M2 8.5c2 0 2.5-2 4-2s2 2 4 2 2.5-2 4-2 2 2 4 2 2.5-2 4-2" />
-    <path d="M2 15.5c2 0 2.5-2 4-2s2 2 4 2 2.5-2 4-2 2 2 4 2 2.5-2 4-2" />
+    <path d="M3 8c2.8 0 3.3-2 5.5-2 2.1 0 3 2 5.2 2 2.3 0 2.9-2 5.3-2m-16 7.2c2.8 0 3.3-2 5.5-2 2.1 0 3 2 5.2 2 2.3 0 2.9-2 5.3-2m-14 7.2c2.2-.1 2.8-2 5.1-2 2.2 0 3 2 5.3 2 2.2 0 3-2 5.6-2" />
   </Svg>
 )
 
 export const Mic = (p) => (
   <Svg {...p}>
-    <rect x="9" y="2.5" width="6" height="11" rx="3" />
-    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5" />
+    <rect x="9" y="3.1" width="6" height="10.6" rx="3" />
+    <path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.6v3.3m-2.5 0h5" />
   </Svg>
 )
 
 export const AudioLines = (p) => (
   <Svg {...p}>
-    <path d="M3 12h1.5M7.5 7.5v9M12 4.5v15M16.5 8.5v7M21 11.5v1" />
+    <path d="M3.8 11v2" />
+    <path d="M7.9 8.1v7.8" />
+    <path d="M12 4.7v14.6" />
+    <path d="M16.1 8.7v6.6" />
+    <path d="M20.2 11v2" />
   </Svg>
 )
 
 export const Chart = (p) => (
   <Svg {...p}>
-    <path d="M3 3v16a2 2 0 0 0 2 2h16" />
-    <path d="M7 15l3.5-4 3 2.5L20 7" />
+    <path d="M4 5v13a2 2 0 0 0 2 2h14m-12-5 4.1-4.2 3 2.5 4.4-5.7" />
   </Svg>
 )
 
 export const Layers = (p) => (
   <Svg {...p}>
-    <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-    <path d="m3 13 9 5 9-5" />
+    <path d="M3.5 8.3 12 3.8l8.5 4.5-8.5 4.5zm.9 4.6 7.6 4 7.6-4m-15.2 4.3 7.6 4 7.6-4" />
   </Svg>
 )
 
 export const Alarm = (p) => (
   <Svg {...p}>
-    <circle cx="12" cy="13" r="7.5" />
-    <path d="M12 9.5V13l2.5 1.5M5 3.5 2.5 6M19 3.5 21.5 6" />
+    <circle cx="12" cy="13.5" r="7.55" />
+    <path d="M9.2 2.7h5.6M12 2.7V6m4.9 1.8 1.5-1.4m-6.4 3.3v4l2.4 1.7" />
   </Svg>
 )
 
@@ -166,23 +174,22 @@ export const Alarm = (p) => (
 
 export const Smartphone = (p) => (
   <Svg {...p}>
-    <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-    <path d="M10.5 18.5h3" />
+    <rect x="6.9" y="3" width="10.2" height="18" rx="2.4" />
+    <path d="M10.7 17.8h2.6" />
   </Svg>
 )
 
 export const Tablet = (p) => (
   <Svg {...p}>
-    <rect x="4" y="2.5" width="16" height="19" rx="2.5" />
-    <path d="M10.5 18.5h3" />
+    <rect x="4.3" y="3.4" width="15.4" height="17.2" rx="2.5" />
+    <path d="M10.2 17.7h3.6" />
   </Svg>
 )
 
 export const Battery = (p) => (
   <Svg {...p}>
-    <rect x="2" y="7.5" width="16" height="9" rx="2" />
-    <path d="M21 10.5v3" />
-    <path d="M5 10.5v3" />
+    <rect x="3.2" y="7.6" width="15.5" height="8.8" rx="2.2" />
+    <path d="M21 10.3v3.4M6.5 11.9h4.9" />
   </Svg>
 )
 
@@ -190,34 +197,49 @@ export const Battery = (p) => (
 
 export const Lock = (p) => (
   <Svg {...p}>
-    <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
-    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    <rect x="5.2" y="10.5" width="13.6" height="10" rx="2.65" />
+    <path d="M8.1 10.5V7.1a3.9 3.9 0 0 1 7.8 0v3.4M12 14.4v2.2" />
   </Svg>
 )
 
 export const Shield = (p) => (
   <Svg {...p}>
-    <path d="M12 3l7.5 3v5.5c0 4.6-3.1 8.6-7.5 9.5-4.4-.9-7.5-4.9-7.5-9.5V6L12 3Z" />
-    <path d="m9 12 2 2 4-4" />
+    <path d="M12 3.5 19.4 6v5.7c0 4.3-2.8 7.6-7.4 9-4.6-1.4-7.4-4.7-7.4-9V6zm-3 8.6 2.1 2.1 4-4.3" />
   </Svg>
 )
 
 export const DeviceLocal = (p) => (
   <Svg {...p}>
-    <rect x="3" y="4.5" width="18" height="12" rx="2" />
-    <path d="M8 20.5h8M12 16.5v4" />
-    <path d="M9.5 10.5 12 13l2.5-2.5" />
+    <rect x="3.6" y="4.5" width="16.8" height="12" rx="2.2" />
+    <path d="M8.4 20h7.2m-3.6-3.5V20m-2.6-9.7 1.8 1.8 3.5-3.6" />
   </Svg>
 )
 
 export const Trash = (p) => (
   <Svg {...p}>
-    <path d="M4 7h16M10 7V5.5a1.5 1.5 0 0 1 1.5-1.5h1A1.5 1.5 0 0 1 14 5.5V7" />
-    <path d="M6.5 7l.8 12a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9l.8-12" />
+    <path d="M4.5 7.2h15m-10.3 0V5.8A1.4 1.4 0 0 1 10.6 4.4h2.8a1.4 1.4 0 0 1 1.4 1.4v1.4m-8.7 0 1 11.2a1.7 1.7 0 0 0 1.7 1.6h6.4a1.7 1.7 0 0 0 1.7-1.6l1-11.2m-7.7 3.5v5.6m3.6-5.6v5.6" />
   </Svg>
 )
 
 /* --- 品牌（第三方应用商店） --- */
+
+export const DownloadIcon = (p) => (
+  <Svg {...p}><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></Svg>
+)
+
+export const QrIcon = (p) => (
+  <Svg {...p}>
+    <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h3v3h3m-6 0v3h3m3-9v2" />
+  </Svg>
+)
+
+export const AndroidLogo = (p) => (
+  <Svg {...p}>
+    <path d="m6.4 7.5-2-3.2m13.2 3.2 2-3.2" />
+    <path d="M1 18a11 11 0 0 1 22 0z" fill="currentColor" stroke="none" />
+    <path d="M7 13h.1m9.8 0h.1" stroke="var(--android-eye, white)" strokeWidth="1.8" />
+  </Svg>
+)
 
 export const AppleLogo = ({ size = 20, ...p }) => (
   <svg

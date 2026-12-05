@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/app.dart';
 import 'package:night_sleep/app/app_toast.dart';
 import 'package:night_sleep/app/noise_session.dart';
@@ -212,13 +212,12 @@ void main() {
 
   /// 提示条的文字。
   ///
-  /// 测试树里**没有** `ToastOverlay`——它活在应用外壳 `AppScaffold` 里，而这里只挂了
-  /// 一个设置页。所以不能用 `find.text`，只能直接读 provider。
+  /// 单独挂载的设置页通过 provider 检查反馈。
   ///
   /// 从 `Scaffold` 取容器即可，不必知道挂的是哪一页（提醒页与根页都套了它）。
   String? toastOf(WidgetTester tester) => ProviderScope.containerOf(
         tester.element(find.byType(Scaffold).first),
-      ).read(toastProvider);
+      ).read(toastProvider)?.message;
 
   testWidgets('权限被拒时开关回弹且不写库', (tester) async {
     final scheduler = _FakeScheduler(grants: false);
@@ -252,14 +251,32 @@ void main() {
     expect(scheduler.lastSynced?.wakeMinutes, isNull, reason: '起床提醒还关着');
   });
 
-  testWidgets('提醒时间提供整列 44px 以上的点击区域', (tester) async {
+  testWidgets('提醒时间与标题同行，并提供至少 44px 的点击区域', (tester) async {
     final scheduler = _FakeScheduler(grants: true);
     await pumpSettings(tester, scheduler);
 
     await tester.tap(reminderToggle(0));
     await tester.pumpAndSettle();
-    echoSettings(bedtimeEnabled: true);
+    echoSettings(bedtimeEnabled: true, wakeEnabled: true);
     await tester.pumpAndSettle();
+
+    for (final width in [390.0, 1024.0]) {
+      tester.view.physicalSize = Size(width, 1800);
+      await tester.pumpAndSettle();
+      for (final (title, minutes, toggleIndex) in [
+        ('就寝提醒', SettingsPage.defaultBedtimeMinutes, 0),
+        ('起床提醒', SettingsPage.defaultWakeMinutes, 1),
+      ]) {
+        final titleRect = tester.getRect(find.text(title));
+        final timeRect = tester.getRect(find.text(minutesToClock(minutes)));
+        final toggleRect = tester.getRect(reminderToggle(toggleIndex));
+        expect(timeRect.left, greaterThan(titleRect.right));
+        expect(timeRect.center.dy, closeTo(titleRect.center.dy, 1));
+        expect(timeRect.center.dy, closeTo(toggleRect.center.dy, 1));
+        expect(timeRect.right, lessThan(toggleRect.left));
+      }
+      expect(tester.takeException(), isNull);
+    }
 
     final target = find.byKey(const ValueKey('bedtime-reminder-time'));
     expect(tester.getSize(target).height, greaterThanOrEqualTo(44));
@@ -300,9 +317,9 @@ void main() {
     final scheduler = _FakeScheduler(current: ReminderPermission.denied);
     await pumpSettings(tester, scheduler);
 
-    expect(find.textContaining('未获得通知权限'), findsOneWidget);
+    expect(find.textContaining('要使用睡眠提醒'), findsOneWidget);
 
-    await tester.tap(find.textContaining('未获得通知权限'));
+    await tester.tap(find.textContaining('要使用睡眠提醒'));
     await tester.pumpAndSettle();
     expect(scheduler.settingsOpened, 1);
   });
@@ -311,7 +328,20 @@ void main() {
     final scheduler = _FakeScheduler(current: ReminderPermission.granted);
     await pumpSettings(tester, scheduler);
 
-    expect(find.textContaining('未获得通知权限'), findsNothing);
+    expect(find.textContaining('要使用睡眠提醒'), findsNothing);
+  });
+
+  testWidgets('首次请求通知权限前不显示拒绝提示', (tester) async {
+    final scheduler = _FakeScheduler(
+      current: ReminderPermission.notDetermined,
+      grants: true,
+    );
+    await pumpSettings(tester, scheduler);
+
+    expect(find.textContaining('要使用睡眠提醒'), findsNothing);
+    await tester.tap(reminderToggle(0));
+    await tester.pumpAndSettle();
+    expect((await database.getSettings()).bedtimeReminderEnabled, isTrue);
   });
 
   testWidgets('平台不支持时如实说明，不假装已开启', (tester) async {
@@ -320,7 +350,7 @@ void main() {
 
     // 这一行**只在 denied 时出现**：unsupported 的成因可能是本设备取不到时区，
     // 与授权无关，说「未获得通知权限」是假话，而那个按钮点了也不会有反应。
-    expect(find.textContaining('未获得通知权限'), findsNothing);
+    expect(find.textContaining('要使用睡眠提醒'), findsNothing);
 
     await tester.tap(reminderToggle(0));
     await tester.pumpAndSettle();

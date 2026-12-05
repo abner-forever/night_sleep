@@ -1,66 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../platform/haptics.dart';
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
 import 'glass_surface.dart';
 
-/// Wraps any tappable child in the prototype's `tap-scale` press animation.
-///
-/// The design applies this to nearly every interactive element, including bare
-/// text buttons and list rows that are not [GlassSurface]s.
-class Pressable extends StatefulWidget {
-  const Pressable({
-    super.key,
-    required this.child,
-    required this.onTap,
-    this.scale = 0.972,
-    this.haptic = true,
-    this.semanticLabel,
-    this.isButton = true,
-  });
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final double scale;
-  final bool haptic;
-  final String? semanticLabel;
-  final bool isButton;
-
-  @override
-  State<Pressable> createState() => _PressableState();
-}
-
-class _PressableState extends State<Pressable> {
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = widget.onTap != null;
-    return Semantics(
-      label: widget.semanticLabel,
-      button: widget.isButton,
-      enabled: enabled,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-        onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
-        onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
-        onTap: enabled
-            ? () {
-                if (widget.haptic) AppHaptics.tap();
-                widget.onTap!();
-              }
-            : null,
-        child: AnimatedScale(
-          scale: _pressed ? widget.scale : 1,
-          duration: const Duration(milliseconds: 180),
-          curve: AppMotion.standardCurve,
-          child: widget.child,
-        ),
-      ),
-    );
-  }
-}
+export 'app_button.dart';
 
 /// 新版分区标题。
 class SectionHeader extends StatelessWidget {
@@ -198,145 +142,16 @@ class EmptyState extends StatelessWidget {
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 16),
-              Pressable(
-                onTap: onAction,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: tokens.accent,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    actionLabel!,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
+              SizedBox(
+                width: double.infinity,
+                child: AppButton(
+                  label: actionLabel!,
+                  onTap: onAction,
+                  variant: AppButtonVariant.filled,
                 ),
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 新版实色主操作按钮。
-///
-/// The prototype composes these from a label block plus a trailing icon, laid
-/// out with `space-between`; [subtitle] and [trailing] reproduce that.
-class PrimaryAction extends StatelessWidget {
-  const PrimaryAction({
-    super.key,
-    required this.label,
-    this.subtitle,
-    this.trailing,
-    this.onTrailingTap,
-    this.trailingSemanticLabel,
-    this.onTap,
-    this.onBlockedTap,
-    this.leading,
-    this.semanticLabel,
-  });
-
-  final String label;
-  final String? subtitle;
-  final Widget? trailing;
-  final VoidCallback? onTrailingTap;
-  final String? trailingSemanticLabel;
-  final Widget? leading;
-
-  /// 启用态：点击就执行它。
-  final VoidCallback? onTap;
-
-  /// 禁用态仍然接住点击时回调这里——按钮外观保持禁用，但不再是「点了没反应」。
-  ///
-  /// `onTap` 为空时才生效：能力还没实现（例如导入适配器未接入）的按钮既要如实
-  /// 显示成不可用，又要在用户按下去时说明原因。`onTap` 非空时本回调完全不参与。
-  final VoidCallback? onBlockedTap;
-
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final enabled = onTap != null;
-
-    return Opacity(
-      opacity: enabled ? 1 : 0.6,
-      child: Pressable(
-        // 禁用态也接住手势，好把「为什么不能用」讲给用户。
-        onTap: onTap ?? onBlockedTap,
-        // 触觉反馈只属于启用态：禁用态给提示时不该有「按下了」的手感。
-        haptic: enabled,
-        semanticLabel: semanticLabel ?? label,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: tokens.primaryActionFill,
-            borderRadius: BorderRadius.circular(17),
-          ),
-          child: Stack(
-            children: [
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 19, vertical: 16),
-                child: Row(
-                  children: [
-                    if (leading != null) ...[
-                      leading!,
-                      const SizedBox(width: 12)
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            label,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          if (subtitle != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                subtitle!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.8),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (trailing != null)
-                      Semantics(
-                        button: onTrailingTap != null,
-                        label: trailingSemanticLabel,
-                        child: GestureDetector(
-                          behavior: onTrailingTap == null
-                              ? HitTestBehavior.deferToChild
-                              : HitTestBehavior.opaque,
-                          onTap: enabled ? onTrailingTap : null,
-                          child: trailing!,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

@@ -1,9 +1,13 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 
 import '../platform/haptics.dart';
+import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'app_basics.dart';
 import 'app_sheet.dart';
+import 'ios_glass_view.dart';
 
 /// `HH:mm` ↔「距本地午夜的分钟数」。
 ///
@@ -21,12 +25,11 @@ int clockToMinutes(String clock) {
 
 /// 滚轮的一列。
 ///
-/// 与原型 `WheelColumn` 同构：5 行可见，越靠中间字号越大、颜色越深、字距越紧，
-/// CSS 那层端部淡出用 [ShaderMask] 复现。两处刻意的不同——行距 36px 而非原型的
-/// 44px（§8 偏差 #53），以及时刻列可以首尾相接（[looping]，偏差 #55）。
+/// 5 行可见，选中的数字靠滚轮中心对齐，时刻列可以首尾相接。
 class WheelColumn extends StatefulWidget {
   const WheelColumn({
     super.key,
+    required this.label,
     required this.items,
     required this.selectedIndex,
     required this.onChanged,
@@ -34,6 +37,7 @@ class WheelColumn extends StatefulWidget {
     this.looping = false,
   });
 
+  final String label;
   final List<String> items;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
@@ -45,9 +49,7 @@ class WheelColumn extends StatefulWidget {
   /// 2 月 31 日这类格子只有循环列才画得出来。
   final bool looping;
 
-  /// 一行的高度。原型是 44，v3.23 按使用方要求收紧到 36：同样一段手指行程能滚过
-  /// 更多格，滚起来省力（见规格 §8 偏差 #53）。
-  static const double itemExtent = 36;
+  static const double itemExtent = 42;
   static const int visibleItems = 5;
 
   @override
@@ -104,85 +106,105 @@ class _WheelColumnState extends State<WheelColumn> {
     super.dispose();
   }
 
+  void _selectIndex(int index) {
+    if (index == _active) return;
+    setState(() => _active = index);
+    AppHaptics.select();
+    widget.onChanged(widget.looping ? _wrap(index, _length) : index);
+  }
+
+  void _adjustBy(int step) {
+    if (!_controller.hasClients) return;
+    final next = _active + step;
+    _selectIndex(next);
+    _controller.jumpToItem(next);
+  }
+
+  void _scrollTo(int index) {
+    if (!_controller.hasClients || index == _active) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToItem(index);
+    } else {
+      _controller.animateToItem(
+        index,
+        duration: AppDurations.control,
+        curve: AppMotion.standardCurve,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final active = _wrap(_active, _length);
+    final canIncrease = widget.looping || active < _length - 1;
+    final canDecrease = widget.looping || active > 0;
 
-    return SizedBox(
-      width: widget.width,
-      height: WheelColumn.itemExtent * WheelColumn.visibleItems,
-      child: ShaderMask(
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.transparent,
-            Colors.black,
-            Colors.black,
-            Colors.transparent,
-          ],
-          stops: [0.0, 0.34, 0.66, 1.0],
-        ).createShader(rect),
-        blendMode: BlendMode.dstIn,
-        child: ListWheelScrollView.useDelegate(
-          controller: _controller,
-          itemExtent: WheelColumn.itemExtent,
-          perspective: 0.004,
-          diameterRatio: 1.7,
-          physics: const FixedExtentScrollPhysics(),
-          onSelectedItemChanged: (index) {
-            setState(() => _active = index);
-            AppHaptics.select();
-            // 对外只报一圈之内的下标：调用方拿它是去 `items[...]` 取值的。
-            widget.onChanged(widget.looping ? _wrap(index, _length) : index);
-          },
-          childDelegate: ListWheelChildBuilderDelegate(
-            // 循环列不报总数（`childCount: null`）：视口据此把上下都当成无边界的，
-            // 于是两头都能继续滚（见 `_minEstimatedScrollExtent`）。
-            childCount: widget.looping ? null : _length,
-            builder: (context, index) {
-              final distance = (index - _active).abs();
-              final isActive = distance == 0;
-              final opacity = distance > 1 ? 0.45 : (distance == 1 ? 0.7 : 1.0);
-              return Center(
-                child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 150),
-                  style: TextStyle(
-                    fontSize: isActive ? 22 : 17,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                    letterSpacing: isActive ? -0.66 : 0,
-                    color: (isActive ? tokens.textPrimary : tokens.textMuted)
-                        .withValues(alpha: opacity),
-                    fontFeatures: const [FontFeature.tabularFigures()],
+    return Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: widget.label,
+        value: widget.items[active],
+        increasedValue:
+            canIncrease ? widget.items[_wrap(active + 1, _length)] : null,
+        decreasedValue:
+            canDecrease ? widget.items[_wrap(active - 1, _length)] : null,
+        onIncrease: canIncrease ? () => _adjustBy(1) : null,
+        onDecrease: canDecrease ? () => _adjustBy(-1) : null,
+        child: SizedBox(
+          width: widget.width,
+          height: WheelColumn.itemExtent * WheelColumn.visibleItems,
+          child: ListWheelScrollView.useDelegate(
+            controller: _controller,
+            itemExtent: WheelColumn.itemExtent,
+            perspective: 0.002,
+            diameterRatio: 2.1,
+            physics: const FixedExtentScrollPhysics(),
+            onSelectedItemChanged: _selectIndex,
+            childDelegate: ListWheelChildBuilderDelegate(
+              childCount: widget.looping ? null : _length,
+              builder: (context, index) {
+                final distance = (index - _active).abs();
+                final active = distance == 0;
+                final highContrast = MediaQuery.highContrastOf(context);
+                final color = switch (distance) {
+                  0 => tokens.textPrimary,
+                  1 => tokens.textSecondary,
+                  _ => highContrast
+                      ? tokens.textSecondary
+                      : tokens.textMuted.withValues(alpha: 0.62),
+                };
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: active ? null : () => _scrollTo(index),
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration:
+                          reduceMotion ? Duration.zero : AppDurations.control,
+                      curve: AppMotion.standardCurve,
+                      style: AppTheme.num(
+                        context,
+                        size: active ? 25 : 19,
+                        weight: active ? FontWeight.w700 : FontWeight.w400,
+                        color: color,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(widget.items[_wrap(index, _length)],
+                            maxLines: 1),
+                      ),
+                    ),
                   ),
-                  child: Text(
-                    widget.items[_wrap(index, _length)],
-                    maxLines: 1,
-                  ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }
 
-/// Shared shell: the columns centred in a fixed-height band, with the selected
-/// row's backing colour painted behind them.
-///
-/// The prototype draws a `wheel-selection-rail` here — two hairlines bounding
-/// the selected row — and those are still deliberately **not** reproduced
-/// (removed on request; its own version was a 30% accent mixed into
-/// `--border-strong`, far more muted than the pure-accent lines this used to
-/// paint). What is painted instead is the **底色**横条 the design's iOS
-/// reference has, added on request in v3.23 — see 偏差 #53. The two are
-/// different elements: putting the hairlines back still means `border-top` /
-/// `border-bottom`.
-///
-/// 底色画在**列的下面**（`Stack` 的第一层），所以它不受列自己的 `ShaderMask`
-/// 影响——那个遮罩是给滚出视野的文字做淡出的，套到横条上会把两端啃掉。
+/// 滚轮列共用一条稳定的选中带。
 class _WheelShell extends StatelessWidget {
   const _WheelShell({required this.children});
 
@@ -195,8 +217,6 @@ class _WheelShell extends StatelessWidget {
     return SizedBox(
       height: WheelColumn.itemExtent * WheelColumn.visibleItems,
       child: Center(
-        // 宽度贴合内容（`MainAxisSize.min` + 外面这层 `Center`），底色才不会在
-        // 宽屏上拉成一整条横贯屏幕的带子——原型那两条线也是贴着数字的。
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -206,14 +226,24 @@ class _WheelShell extends StatelessWidget {
               child: DecoratedBox(
                 key: const ValueKey('wheel-selection-band'),
                 decoration: BoxDecoration(
-                  color: tokens.accentSoft,
+                  color: MediaQuery.highContrastOf(context)
+                      ? tokens.bgRaised
+                      : Color.alphaBlend(
+                          tokens.accent.withValues(alpha: 0.055),
+                          tokens.bgRaised,
+                        ),
                   borderRadius: BorderRadius.circular(AppRadii.wheelHighlight),
+                  border: Border.all(
+                    color: MediaQuery.highContrastOf(context)
+                        ? tokens.textSecondary
+                        : tokens.borderStrong,
+                    width: 0.75,
+                  ),
                 ),
               ),
             ),
-            // 数字离横条两端留一点边，否则贴边看着像被裁掉。
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: children,
@@ -313,6 +343,7 @@ class _AppTimePickerState extends State<AppTimePicker> {
     return _WheelShell(
       children: [
         WheelColumn(
+          label: '小时',
           items: AppTimePicker._hours,
           selectedIndex: _hour,
           width: 72,
@@ -320,19 +351,19 @@ class _AppTimePickerState extends State<AppTimePicker> {
           looping: true,
           onChanged: (i) => _select(i, _minute),
         ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 2),
+        ExcludeSemantics(
           child: Text(
             ':',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: tokens.accent,
-              fontFeatures: const [FontFeature.tabularFigures()],
+            style: AppTheme.num(
+              context,
+              size: 22,
+              weight: FontWeight.w700,
+              color: tokens.textSecondary,
             ),
           ),
         ),
         WheelColumn(
+          label: '分钟',
           items: AppTimePicker._minutes,
           selectedIndex: _minute,
           width: 72,
@@ -344,7 +375,13 @@ class _AppTimePickerState extends State<AppTimePicker> {
   }
 }
 
-/// `DatePicker` — year / month / day columns over a five-year window.
+/// 默认选择前后两年；编辑更早或更晚的记录时也保留原日期。
+({int first, int last}) _datePickerYears(DateTime today, int initialYear) => (
+      first: math.min(today.year - 2, initialYear),
+      last: math.max(today.year + 2, initialYear),
+    );
+
+/// `DatePicker` — year / month / day columns.
 ///
 /// 与 [AppTimePicker] 同一条约束：[value] 只是初始值，三列的一致性由本 widget
 /// 自己维持。父层送不进新值，`emit` 若去读 build 时的 `year` / `month` / `day`，
@@ -391,6 +428,7 @@ class _AppDatePickerState extends State<AppDatePicker> {
   late int _year;
   late int _month;
   late int _day;
+  late ({int first, int last}) _years;
 
   @override
   void initState() {
@@ -412,6 +450,7 @@ class _AppDatePickerState extends State<AppDatePicker> {
     final month = parts.length > 1 ? (parts[1] ?? today.month) : today.month;
     final day = parts.length > 2 ? (parts[2] ?? today.day) : today.day;
     _year = year;
+    _years = _datePickerYears(today, year);
     _month = month.clamp(1, 12);
     _day = day.clamp(1, AppDatePicker._daysInMonth(_year, _month));
   }
@@ -437,30 +476,32 @@ class _AppDatePickerState extends State<AppDatePicker> {
 
   @override
   Widget build(BuildContext context) {
-    final today = widget.now ?? DateTime.now();
-
-    final years = List.generate(5, (i) => '${today.year - 2 + i}');
+    final years = List.generate(
+      _years.last - _years.first + 1,
+      (i) => '${_years.first + i}',
+    );
     final days = List.generate(
       AppDatePicker._daysInMonth(_year, _month),
       (i) => (i + 1).toString().padLeft(2, '0'),
     );
-    final yearIndex = years.indexOf('$_year');
-
     return _WheelShell(
       children: [
         WheelColumn(
+          label: '年',
           items: years,
-          selectedIndex: yearIndex < 0 ? 2 : yearIndex,
+          selectedIndex: _year - _years.first,
           width: 76,
           onChanged: (i) => _select(int.parse(years[i]), _month, _day),
         ),
         WheelColumn(
+          label: '月',
           items: AppDatePicker._months,
           selectedIndex: (_month - 1).clamp(0, 11),
           width: 68,
           onChanged: (i) => _select(_year, i + 1, _day),
         ),
         WheelColumn(
+          label: '日',
           items: days,
           selectedIndex: (_day - 1).clamp(0, days.length - 1),
           width: 60,
@@ -503,33 +544,38 @@ class PickerSheet extends StatelessWidget {
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _PickerAction(
+                    child: AppButton(
                       label: '取消',
                       // 带结果 pop：调用方要能区分「取消」与「完成」。
                       // 两者都只是 `pop()` 时，滚了轮再点取消的草稿照样会被提交。
                       onTap: () => Navigator.of(context).pop(false),
-                      color: tokens.textMuted,
+                      foregroundColor: tokens.textMuted,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 8),
                     ),
                   ),
                 ),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.42,
-                    color: tokens.textPrimary,
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.42,
+                      color: tokens.textPrimary,
+                    ),
                   ),
                 ),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: _PickerAction(
+                    child: AppButton(
                       label: '完成',
-                      color: tokens.accent,
-                      bold: true,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 8),
                       onTap: () {
-                        AppHaptics.tap();
                         onDone?.call();
                         Navigator.of(context).pop(true);
                       },
@@ -540,47 +586,10 @@ class PickerSheet extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 13, 20, 22),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
             child: child,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PickerAction extends StatelessWidget {
-  const _PickerAction({
-    required this.label,
-    required this.onTap,
-    required this.color,
-    this.bold = false,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final Color color;
-  final bool bold;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      haptic: false,
-      scale: 0.96,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-              color: color,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -593,7 +602,6 @@ class _PickerAction extends StatelessWidget {
 /// （都算没确认）。**只有 `true` 才该落库**——弹层里的滚动是即时的，
 /// 草稿与「用户确认过」是两件事。
 ///
-/// 向后兼容：忽略返回值的调用方（编辑页的两个 picker）行为不变。
 Future<bool?> showPickerSheet({
   required BuildContext context,
   required String title,
@@ -603,4 +611,79 @@ Future<bool?> showPickerSheet({
     context: context,
     builder: (context) => PickerSheet(title: title, child: child),
   );
+}
+
+Map<String, Object?> _nativePickerTheme(BuildContext context) {
+  final tokens = AppTokens.of(context);
+  return {
+    'dark': Theme.of(context).brightness == Brightness.dark,
+    'surface': tokens.sheetBg.toARGB32(),
+    'text': tokens.textPrimary.toARGB32(),
+    'muted': tokens.textMuted.toARGB32(),
+    'tint': tokens.accent.toARGB32(),
+    'cornerRadius': AppRadii.sheet,
+  };
+}
+
+/// 在支持的 iOS 上使用系统半屏时间选择器，两个平台都只提交确认过的时间。
+Future<int?> showTimePickerSheet({
+  required BuildContext context,
+  required String title,
+  required int minutes,
+}) async {
+  final result = await tryShowIosPicker('pickTime', {
+    ..._nativePickerTheme(context),
+    'title': title,
+    'minutes': minutes,
+  });
+  if (result != null) return result['minutes'] as int?;
+  if (!context.mounted) return null;
+
+  var draft = minutesToClock(minutes);
+  final confirmed = await showPickerSheet(
+    context: context,
+    title: title,
+    child: AppTimePicker(value: draft, onChanged: (value) => draft = value),
+  );
+  return confirmed == true ? clockToMinutes(draft) : null;
+}
+
+/// 用 UTC 传输日历日期，避免系统时区改变表单中看到的那一天。
+Future<String?> showDatePickerSheet({
+  required BuildContext context,
+  required String title,
+  required String value,
+}) async {
+  final today = DateTime.now();
+  final date = DateTime.tryParse(value) ?? today;
+  final years = _datePickerYears(today, date.year);
+  final result = await tryShowIosPicker('pickDate', {
+    ..._nativePickerTheme(context),
+    'title': title,
+    'date':
+        DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch,
+    'firstYear': years.first,
+    'lastYear': years.last,
+  });
+  if (result != null) {
+    final milliseconds = result['date'] as int?;
+    if (milliseconds == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true)
+        .toIso8601String()
+        .split('T')
+        .first;
+  }
+  if (!context.mounted) return null;
+
+  var draft = value;
+  final confirmed = await showPickerSheet(
+    context: context,
+    title: title,
+    child: AppDatePicker(
+      value: value,
+      now: today,
+      onChanged: (date) => draft = date,
+    ),
+  );
+  return confirmed == true ? draft : null;
 }

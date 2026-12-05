@@ -1,23 +1,27 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../app/app_toast.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/subpage.dart';
 
 final privacyPolicyUrl =
     Uri.parse('https://abner-forever.github.io/night_sleep/#/privacy');
 
-class PrivacyPolicyPage extends StatefulWidget {
+class PrivacyPolicyPage extends ConsumerStatefulWidget {
   const PrivacyPolicyPage({super.key});
 
   @override
-  State<PrivacyPolicyPage> createState() => _PrivacyPolicyPageState();
+  ConsumerState<PrivacyPolicyPage> createState() => _PrivacyPolicyPageState();
 }
 
-class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
+class _PrivacyPolicyPageState extends ConsumerState<PrivacyPolicyPage> {
   late final WebViewController _controller;
   Uri? _pageUrl;
   Timer? _timeout;
@@ -104,9 +108,10 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
 
   void _showLinkError() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('暂时无法打开链接，请稍后重试。')),
-    );
+    ref.read(toastProvider.notifier).show(
+          '暂时无法打开链接，请稍后重试。',
+          type: ToastType.error,
+        );
   }
 
   void _onProgress(int progress) {
@@ -162,13 +167,8 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
         centerTitle: true,
         title: const Text('隐私协议',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-        leading: IconButton(
-          tooltip: '返回',
-          color: Theme.of(context).brightness == Brightness.dark
-              ? tokens.textPrimary
-              : Colors.black,
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => context.pop(),
+        leading: Center(
+          child: SubpageBackButton(onTap: () => context.pop()),
         ),
       ),
       body: SafeArea(
@@ -216,7 +216,10 @@ class _PrivacyPolicyPageState extends State<PrivacyPolicyPage> {
                       Text('请检查网络连接后重试。',
                           style: TextStyle(color: tokens.textMuted)),
                       const SizedBox(height: 16),
-                      TextButton(onPressed: _load, child: const Text('重新加载')),
+                      AppButton(
+                          label: '重新加载',
+                          onTap: _load,
+                          variant: AppButtonVariant.tonal),
                     ],
                   ),
                 ),

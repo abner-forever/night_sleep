@@ -37,7 +37,7 @@ class NoisePlayer {
 
   NoiseKind? _current;
 
-  /// The sound currently playing, or null.
+  /// 当前音效，暂停时仍保留，停止后为 null。
   NoiseKind? get current => _current;
 
   Stream<PlayerState> get stateStream => _audio.playerStateStream;
@@ -66,9 +66,7 @@ class NoisePlayer {
       // **能报给用户的失败在前面三步（`setAsset` 打不开资源）就已经抛出去了**；
       // 剩下的这一种 `just_audio` 自己会吞掉（它还同时让这个 Future 永不完成），
       // 这里也就无从知道，如实记在这里，不假装能看见。
-      unawaited(_audio.play().catchError((Object error) {
-        debugPrint('助眠音起播请求失败：$error');
-      }));
+      _start();
       _current = kind;
     } on NoisePlaybackFailure {
       rethrow;
@@ -78,8 +76,36 @@ class NoisePlayer {
     }
   }
 
-  Future<void> setVolume(double volume) =>
-      _audio.setVolume(volume.clamp(0.0, 1.0));
+  void _start() {
+    unawaited(_audio.play().catchError((Object error) {
+      debugPrint('助眠音起播请求失败：$error');
+    }));
+  }
+
+  Future<void> pause() async {
+    try {
+      await _audio.pause();
+    } catch (error) {
+      throw NoisePlaybackFailure('无法暂停音效：$error');
+    }
+  }
+
+  Future<void> resume({required double volume}) async {
+    try {
+      await _audio.setVolume(volume.clamp(0.0, 1.0));
+      _start();
+    } catch (error) {
+      throw NoisePlaybackFailure('无法继续播放：$error');
+    }
+  }
+
+  Future<void> setVolume(double volume) async {
+    try {
+      await _audio.setVolume(volume.clamp(0.0, 1.0));
+    } catch (error) {
+      debugPrint('无法调整助眠音量：$error');
+    }
+  }
 
   Future<void> stop() async {
     _current = null;

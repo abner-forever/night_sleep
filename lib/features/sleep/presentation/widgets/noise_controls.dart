@@ -1,9 +1,14 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/app_basics.dart';
 import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/widgets/app_loading_indicator.dart';
+import '../../../../core/widgets/ios_glass_view.dart';
 
 /// A sleep sound offered by the sheet.
 class NoiseOption {
@@ -81,6 +86,9 @@ class NoiseTile extends StatelessWidget {
     required this.onTap,
     required this.width,
     this.photo = false,
+    this.playing = false,
+    this.loading = false,
+    this.enabled = true,
     this.photoAspectRatio = 1.06,
   });
 
@@ -89,6 +97,9 @@ class NoiseTile extends StatelessWidget {
   final VoidCallback onTap;
   final double width;
   final bool photo;
+  final bool playing;
+  final bool loading;
+  final bool enabled;
   final double photoAspectRatio;
 
   @override
@@ -102,78 +113,80 @@ class NoiseTile extends StatelessWidget {
         'ocean' => 'ocean',
         'fire' => 'fire',
         'stream' => 'waterfall',
+        'wind' => 'night-lake',
         _ => 'forest',
       };
+      final duration = MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppDurations.control;
+      final foreground = active ? DuskColors.cream : Colors.white;
+      final scrim = active ? DuskColors.canvas : const Color(0xFF27272B);
       return Semantics(
-        button: true,
         selected: active,
-        label: '${option.label}，${active ? '停止播放' : '播放'}',
-        excludeSemantics: true,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            width: width,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                  color: active ? tokens.accent : Colors.transparent, width: 2),
-            ),
-            child: AspectRatio(
-              aspectRatio: compact ? 1.12 : photoAspectRatio,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(compact ? 12 : 15),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset('assets/images/$cover.jpg', fit: BoxFit.cover),
-                    const DecoratedBox(
+        child: Pressable(
+          haptic: false,
+          onTap: enabled ? onTap : null,
+          semanticLabel:
+              '${option.label}，${loading ? '正在加载' : playing ? '暂停播放' : '播放'}',
+          child: ExcludeSemantics(
+            child: SizedBox(
+              width: width,
+              child: AspectRatio(
+                aspectRatio: compact ? 1.12 : photoAspectRatio,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.panel),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset('assets/images/$cover.jpg',
+                          fit: BoxFit.cover),
+                      AnimatedContainer(
+                        duration: duration,
                         decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x1A061B36), Color(0xB3061B36)],
-                        stops: [.2, 1],
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              scrim.withValues(alpha: active ? 0.48 : 0.36),
+                              scrim.withValues(alpha: active ? 0.88 : 0.84),
+                            ],
+                          ),
+                        ),
                       ),
-                    )),
-                    Positioned(
-                        top: compact ? 8 : 10,
-                        left: compact ? 9 : 11,
-                        child: option.icon(
-                          compact ? 17 : 20,
-                          const Color(0xFFD2E4F7),
-                        )),
-                    Positioned(
-                      left: compact ? 9 : 12,
-                      right: compact ? 36 : 42,
-                      bottom: compact ? 8 : 12,
-                      child: Text(option.label,
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: playing
+                            ? NoisePlayingBars(color: foreground)
+                            : option.icon(20, foreground),
+                      ),
+                      Positioned(
+                        left: 12,
+                        right: compact ? 49 : 56,
+                        bottom: compact ? 15 : 18,
+                        child: Text(
+                          option.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.white,
-                              fontSize: compact ? 11 : 14,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                    Positioned(
-                      right: compact ? 8 : 11,
-                      bottom: compact ? 8 : 12,
-                      child: Container(
-                        width: compact ? 22 : 25,
-                        height: compact ? 22 : 25,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                            color: Colors.white, shape: BoxShape.circle),
-                        child: active
-                            ? AppIcons.stop(
-                                size: compact ? 10 : 12,
-                                color: const Color(0xFF24476C))
-                            : AppIcons.play(
-                                size: compact ? 10 : 12,
-                                color: const Color(0xFF24476C)),
+                            color: foreground,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        right: compact ? 9 : 12,
+                        bottom: compact ? 9 : 12,
+                        child: NoisePlayGlyph(
+                          selected: active,
+                          playing: playing,
+                          loading: loading,
+                          size: compact ? 34 : 38,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -182,9 +195,10 @@ class NoiseTile extends StatelessWidget {
       );
     }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
+    return Pressable(
+      onTap: enabled ? onTap : null,
+      selected: active,
+      haptic: false,
       child: AnimatedContainer(
         duration: AppDurations.control,
         curve: AppMotion.standardCurve,
@@ -221,6 +235,115 @@ class NoiseTile extends StatelessWidget {
   }
 }
 
+/// 播放状态和加载共用同一个按钮图形。
+class NoisePlayGlyph extends StatelessWidget {
+  const NoisePlayGlyph({
+    super.key,
+    required this.selected,
+    required this.playing,
+    this.loading = false,
+    this.size = 38,
+  });
+
+  final bool selected;
+  final bool playing;
+  final bool loading;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = selected ? brandActionInk : DuskColors.cream;
+    return AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppDurations.control,
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? DuskColors.sage : const Color(0xFF343534),
+      ),
+      child: loading
+          ? AppLoadingIndicator(size: 17, color: ink)
+          : Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              size: 22,
+              color: ink,
+            ),
+    );
+  }
+}
+
+/// 用循环律动标识播放状态，尊重系统的减弱动态效果设置。
+class NoisePlayingBars extends StatefulWidget {
+  const NoisePlayingBars({super.key, required this.color});
+
+  final Color color;
+
+  @override
+  State<NoisePlayingBars> createState() => _NoisePlayingBarsState();
+}
+
+class _NoisePlayingBarsState extends State<NoisePlayingBars>
+    with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _animation.stop();
+      _animation.value = 0;
+    } else if (!_animation.isAnimating) {
+      _animation.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 20,
+        height: 20,
+        child: AnimatedBuilder(
+          animation: _animation,
+          builder: (context, _) => Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final phase in [0.0, 0.22, 0.45])
+                Container(
+                  width: 4,
+                  height: 5 +
+                      13 *
+                          (0.5 +
+                              0.5 *
+                                  math.sin((_animation.value + phase) *
+                                      2 *
+                                      math.pi)),
+                  decoration: BoxDecoration(
+                    color: widget.color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Volume slider shared by the sleep-sounds sheet and the session drawer.
 class VolumeSlider extends StatelessWidget {
   const VolumeSlider({
@@ -240,49 +363,55 @@ class VolumeSlider extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
 
+    final useNative =
+        IosGlassScope.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+    final fallback = CupertinoSlider(
+      value: value,
+      activeColor: color,
+      onChanged: onChanged,
+    );
     return Row(
       children: [
-        AppIcons.volume(size: 18, color: tokens.textMuted, strokeWidth: 1.5),
-        const SizedBox(width: 12),
+        AppIcons.volume(size: 18, color: tokens.textSecondary),
+        const SizedBox(width: 8),
         Expanded(
-          child: Semantics(
-            label: '音量',
-            child: SizedBox(
-              height: 44,
-              child: CupertinoSlider(
-                value: value,
-                activeColor: color,
-                onChanged: onChanged,
-              ),
-            ),
+          child: SizedBox(
+            height: 44,
+            child: useNative
+                ? IosGlassView(
+                    control: IosGlassControl.slider,
+                    properties: {
+                      'value': value,
+                      'label': '音效音量',
+                      'tint': color.toARGB32(),
+                    },
+                    onAction: (value) {
+                      if (value is num) onChanged(value.toDouble());
+                    },
+                  )
+                : Semantics(label: '音效音量', child: fallback),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
         if (showPercentage)
-          SizedBox(
-            width: 32,
-            child: Text(
-              '${(value * 100).round()}%',
-              textAlign: TextAlign.right,
-              style: AppTheme.num(
-                context,
-                size: 10,
-                weight: FontWeight.w400,
-                color: tokens.textMuted,
-              ),
+          Text(
+            '${(value * 100).round()}%',
+            textAlign: TextAlign.right,
+            style: AppTheme.num(
+              context,
+              size: 12,
+              weight: FontWeight.w500,
+              color: tokens.textSecondary,
             ),
           )
         else
-          AppIcons.volume(size: 22, color: tokens.textMuted, strokeWidth: 1.5),
+          AppIcons.volume(size: 22, color: tokens.textSecondary),
       ],
     );
   }
 }
 
-/// 一颗时长 chip（「不限」/「15m」/…）。
-///
-/// 助眠音效弹层与会话页抽屉共用同一份：两处只是给的选项不同——弹层有「不限」与
-/// 90m，会话里最长 60m 且没有「不限」——样式本身不该有第二份。
+/// 睡眠会话设置中的定时选项。
 class TimerChip extends StatelessWidget {
   const TimerChip({
     super.key,
@@ -298,29 +427,13 @@ class TimerChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return AppButton(
+      label: label,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppDurations.control,
-        curve: AppMotion.standardCurve,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? tokens.accent : tokens.bgMuted,
-          borderRadius: BorderRadius.circular(AppRadii.panel),
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: AppDurations.control,
-          curve: AppMotion.standardCurve,
-          style: AppTheme.num(
-            context,
-            size: 14,
-            weight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? Colors.white : tokens.textSecondary,
-          ),
-          child: Text(label),
-        ),
-      ),
+      selected: selected,
+      variant: selected ? AppButtonVariant.filled : AppButtonVariant.text,
+      foregroundColor: selected ? brandActionInk : tokens.textSecondary,
+      backgroundColor: selected ? tokens.primaryActionFill : tokens.bgMuted,
     );
   }
 }

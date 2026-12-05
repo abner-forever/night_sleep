@@ -16,11 +16,11 @@ npm run build
 npm run preview -- --host 127.0.0.1
 ```
 
-网站结合 SaaS 展示风格与当前 Flutter APP 的视觉语言：浅蓝底、白色实体卡片、深蓝主题和纯蓝主按钮沿用应用配色；渐变标题、蓝紫柔光、设备展示光环、滚动入场和轻微鼠标视差保留官网的科技感。内容卡片使用更轻的投影、圆角与悬浮反馈，较强层次集中在设备展示及下载区。默认跟随系统，支持浅色、深色主题。首页和睡眠回顾展示当前应用截图；「应用预览」可切换概览、会话、声音面板、统计与设置，同时展示手机和 iPad 的实际布局，截图随网站主题切换。会话仍使用应用自身的独立深色界面。
+官网沿用应用的燕麦底色、鼠尾草绿按钮和深绿夜间主题，默认跟随系统。首屏背景取自应用的月湖启动图（原图署名见 `../assets/images/CREDITS.md`）。「应用预览」可切换概览、会话、助眠音效、统计与设置，在宽屏上对照手机与 iPad 的实际布局，窄屏可切换设备查看。截图随官网主题切换，睡前会话保留独立夜景。
 
 ## 截图维护
 
-当前图片于 2026-10-23 从 iPhone 16 Pro 与 iPad Pro 11 英寸（M4）竖屏模拟器重新采集，包含演示数据；Flutter 截图不含原生状态栏与手势条。iPad 使用真实侧栏 / 宽屏界面，图片保持各自比例，不裁切成手机截图。
+当前图片于 2026-12-05 从 iPhone 18 Pro 与 iPad Pro 11 英寸（M5）竖屏模拟器重新采集，包含演示数据；Flutter 截图不含原生状态栏与手势条。iPad 使用真实侧栏 / 宽屏界面，图片保持各自比例，不裁切成手机截图。
 
 在仓库根目录运行 `integration_test/visual_upgrade_test.dart`，按根目录 README 的说明保存手机和平板深浅主题截图，再执行：
 
@@ -28,15 +28,19 @@ npm run preview -- --host 127.0.0.1
 python3 tool/update_website_screenshots.py screenshots/<本轮目录>
 ```
 
-转换脚本需要 Pillow。它从同一批原图更新 `docs/images/` 的精选 PNG 与本目录 `public/screenshots/` 的 WebP，手机宽 720、平板宽 1000，等比缩放。命名为 `<页面>.webp` / `<页面>-dark.webp`，iPad 文件增加 `ipad-` 前缀；页面映射见脚本的 `SCREENS`。界面更新后需同时检查官网深浅主题、窄屏和宽屏，避免图片缺失或设备比例失真。
+仅刷新官网时可添加 `--website-only`。转换脚本需要 Pillow。它从同一批原图更新 `docs/images/` 的精选 PNG 与本目录 `public/screenshots/` 的 WebP，手机宽 720、平板宽 1000，等比缩放。命名为 `<页面>.webp` / `<页面>-dark.webp`，iPad 文件增加 `ipad-` 前缀；页面映射见脚本的 `SCREENS`。界面更新后需同时检查官网深浅主题、窄屏和宽屏，避免图片缺失或设备比例失真。
 
-## GitHub Pages
+## 官网双发
 
-发布地址：`https://abner-forever.github.io/night_sleep/`。
+正式 API 域名的根路径和 [GitHub Pages 镜像](https://abner-forever.github.io/night_sleep/) 共用一次 Vite 构建。推送官网改动到 `beta` 或 `main` 或手动运行官网工作流时，构建源码始终取自 `beta`。两个发布任务分别读取本次运行的 `github-pages` 产物，可单独重试失败的任务。GitHub Pages 保持 `Settings → Pages → Source → GitHub Actions`。
 
-仓库设置 `Settings → Pages → Source → GitHub Actions`，`github-pages` 环境允许 `beta` 和 `main` 部署。推送 `website/` 或官网工作流到任一分支后，`.github/workflows/website.yml` 自动检查并部署 **仅 `website/dist/`**；官网源码始终取自 `beta`，官网维护无需等待 App 正式发布。
+**正式服务器首次接入**
 
-Vite 使用相对资源路径；HashRouter 提供 `/#/download` 下载页，直接打开或刷新不依赖服务端路由回退。官网独立维护，Flutter Web 工程已移除。
+官网复用后端正式环境的部署配置。首次发布会自动创建站点目录，部署账号需有创建权限。若正式环境启用了分支保护或审批，官网发布也须满足相同要求。
+
+首次发布成功后，按 [Nginx 示例](../server/deploy/nginx.conf.example) 配置正式域名的 HTTPS 站点。根路径提供官网，`/api/` 转发给后端。后续发布会在静态文件校验通过后切换版本。
+
+**上线验收**：在正式域名访问 `/`、`/#/download`、`/#/privacy`，确认截图、样式和音效加载正常。`/api/health` 应返回服务 JSON，缺失的静态资源应返回 404。在 GitHub Pages 的 `/night_sleep/#/download` 和 `/night_sleep/#/privacy` 复查镜像及旧版 App 的协议入口。Vite 的相对资源路径可同时用于这两个站点。
 
 ## 隐私协议
 
@@ -48,7 +52,7 @@ App 的“关于夜深 → 隐私协议”使用系统 WebView 打开同一页�
 
 ## Android 下载与二维码
 
-官网主入口请求公开接口 `GET https://api.github.com/repos/abner-forever/night_sleep/releases/latest`，仅提供最新正式版；旁边的 Beta 入口请求 `GET https://api.github.com/repos/abner-forever/night_sleep/releases?per_page=30`，按语义版本筛选最新预发布包。无需后端或访问令牌，正式版不会被后续多个 Beta 挤出列表；尚无正式版时主入口明确提示，Beta 仍可单独下载。
+首页「应用下载」进入下载页。下载页按平台展示支持情况，Android 正式版请求公开接口 `GET https://api.github.com/repos/abner-forever/night_sleep/releases/latest`，仅提供最新正式版；页面下方的 Beta 入口请求 `GET https://api.github.com/repos/abner-forever/night_sleep/releases?per_page=30`，按语义版本筛选最新预发布包。无需后端或访问令牌，正式版不会被后续多个 Beta 挤出列表；尚无正式版时主入口明确提示，Beta 仍可单独下载。
 
 版本、直链、体积和 SHA-256 均来自 GitHub Release 及附件的 `digest`。只接受本仓库已公开、上传完成的 APK，要求版本化文件名和完整校验值；忽略草稿和没有可用附件的版本。首个 `0.49.0-preview.1` 旧包仅保留兼容。没有有效版本时禁用下载，二维码指向当前下载页。
 
@@ -62,7 +66,7 @@ App 的“关于夜深 → 隐私协议”使用系统 WebView 打开同一页�
 3. 构建通过后，针对源码提交自动创建标签，仅上传 APK 和 App 检查更新所需的 `release.json`，再公开 Release；核验文件保留在 Actions Artifact，说明放在发布正文。Beta 标记为 Pre-release，正式版设为 Latest。重跑已发布提交不产生重复版本；详细规则见 `../docs/release-plan.md`。
 4. 官网无需修改源码或重新构建；用户重新访问页面、缓存到期后会自动获取新版本。草稿阶段不会被官网读取，已有 Release 禁止覆盖。
 
-官网保留 iOS 的 App Store 入口并标注「暂缓支持」。`0.49.0-beta.2+3` 起配置项目专用长期签名，早期测试签名版本需导出记录并卸载迁移；证书保管见 `../docs/android-signing.md`，真机验收边界见 `../docs/release-plan.md`。
+下载页的 iOS / iPadOS 平台标注「暂缓支持」。`0.49.0-beta.2+3` 起配置项目专用长期签名，早期测试签名版本需导出记录并卸载迁移；证书保管见 `../docs/android-signing.md`，真机验收边界见 `../docs/release-plan.md`。
 
 ## 迁移来源
 

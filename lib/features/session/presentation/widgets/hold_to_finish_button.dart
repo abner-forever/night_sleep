@@ -1,7 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show kPrimaryButton;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/haptics.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/widgets/confirm_dialog.dart';
 import '../night_style.dart';
 
 /// 「长按结束睡眠」：全宽横向胶囊，按住时填充条从左扫到右。
@@ -14,7 +17,7 @@ import '../night_style.dart';
 /// `GestureDetector.onLongPressStart`——后者要等 500ms 的长按超时才触发，按住之后
 /// 要愣一下才动。原始指针事件不进手势竞技场，因此嵌在滚动视图里也不会与滚动手势抢。
 ///
-/// 形态换成原型 `.sleep-hold-button` 的横向胶囊（全宽、min-height 56、圆角 18），
+/// 形态换成原型 `.sleep-hold-button` 的横向胶囊（全宽、最小高度 56），
 /// 但**按住时长仍是 1.5 秒**——原型是 1.6 秒，那 0.1 秒是本项目 v3.1 的产品裁定，
 /// 且已有测试钉住，不为此改动。
 ///
@@ -68,7 +71,10 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
   /// 指针已经滑开，这次按住作废。
   bool _abandoned = false;
 
+  int? _pointer;
   Offset? _downAt;
+  bool _confirming = false;
+  bool _focused = false;
 
   @override
   void initState() {
@@ -94,12 +100,17 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
   }
 
   void _onDown(PointerDownEvent event) {
+    if (event.buttons != kPrimaryButton || _pointer != null || _confirming) {
+      return;
+    }
+    _pointer = event.pointer;
     _abandoned = false;
     _downAt = event.position;
-    _progress.forward();
+    _progress.forward(from: 0);
   }
 
   void _onMove(PointerMoveEvent event) {
+    if (_pointer != event.pointer) return;
     final downAt = _downAt;
     if (_abandoned || downAt == null) return;
     if ((event.position - downAt).distance <= _slop) return;
@@ -107,7 +118,9 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
     _progress.reverse();
   }
 
-  void _onUp() {
+  void _onUp(PointerUpEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
     _downAt = null;
     if (_fired) {
       _fired = false;
@@ -116,6 +129,30 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
     if (_abandoned) return;
     if (_progress.value < _tapThreshold) _hint();
     _progress.reverse();
+  }
+
+  void _onCancel(PointerCancelEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
+    _fired = false;
+    _downAt = null;
+    _progress.reverse();
+  }
+
+  Future<void> _confirmFinish() async {
+    if (_confirming || _pointer != null) return;
+    _confirming = true;
+    try {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: '结束睡眠？',
+        message: '结束后将停止本次计时，接着可以评估睡眠质量。',
+        confirmLabel: '结束睡眠',
+      );
+      if (mounted && confirmed) widget.onFinish();
+    } finally {
+      _confirming = false;
+    }
   }
 
   void _hint() {
@@ -127,79 +164,94 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
   Widget build(BuildContext context) {
     return Semantics(
       label: '结束睡眠',
-      hint: '按住不放，填充条扫满即结束',
+      hint: '激活后可确认结束睡眠',
       button: true,
-      onTap: _hint,
-      onLongPress: widget.onFinish,
-      child: Listener(
-        onPointerDown: _onDown,
-        onPointerMove: _onMove,
-        onPointerUp: (_) => _onUp(),
-        onPointerCancel: (_) {
-          // 与 `_onUp` 同款收尾：指针被系统取消（来电、手势被夺走）同样可能发生在
-          // 「已按满触发」之后。这里不复位 `_fired` 的话，下一次短按会被当成那次
-          // 触发的收尾而吞掉——既不给「按住不放」的提示，填充条也可能停在非零。
-          _fired = false;
-          _downAt = null;
-          _progress.reverse();
+      onTap: _confirmFinish,
+      excludeSemantics: true,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (focused) => setState(() => _focused = focused),
+        actions: {
+          ActivateIntent:
+              CallbackAction<ActivateIntent>(onInvoke: (_) => _confirmFinish()),
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (_) => _confirmFinish()),
         },
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedBuilder(
-              animation: _progress,
-              builder: (context, child) => Container(
-                constraints: const BoxConstraints(
-                  minHeight: NightStyle.holdButtonMinHeight,
-                  minWidth: double.infinity,
-                ),
-                decoration: BoxDecoration(
-                  color: NightStyle.glassFill,
-                  borderRadius:
-                      BorderRadius.circular(NightStyle.holdButtonRadius),
-                  border: Border.all(color: NightStyle.glassStroke),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    // `.sleep-hold-fill`：`transform: scaleX(0)` 起、`origin: left`。
-                    Positioned.fill(
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: _progress.value,
-                        child: const ColoredBox(color: NightStyle.holdFill),
-                      ),
+            Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _onDown,
+              onPointerMove: _onMove,
+              onPointerUp: _onUp,
+              onPointerCancel: _onCancel,
+              child: AnimatedBuilder(
+                animation: _progress,
+                builder: (context, child) => Container(
+                  constraints: const BoxConstraints(
+                    minHeight: NightStyle.holdButtonMinHeight,
+                    minWidth: double.infinity,
+                  ),
+                  decoration: BoxDecoration(
+                    color: NightStyle.glassFill,
+                    borderRadius: appButtonRadius,
+                    border: Border.all(
+                      color: _focused
+                          ? NightStyle.holdInk
+                          : NightStyle.glassStroke,
+                      width: _focused ? 2 : 1,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 17),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AppIcons.holdEnd(
-                            size: 20,
-                            color: NightStyle.holdInk,
-                            strokeWidth: 1.65,
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            '长按结束睡眠',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      // `.sleep-hold-fill`：`transform: scaleX(0)` 起、`origin: left`。
+                      Positioned.fill(
+                        child: FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: _progress.value,
+                          child: const ColoredBox(color: NightStyle.holdFill),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 17,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AppIcons.holdEnd(
+                              size: 20,
                               color: NightStyle.holdInk,
+                              strokeWidth: 1.65,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            const Flexible(
+                              child: Text(
+                                '长按结束睡眠',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: NightStyle.holdInk,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 9),
             const Text(
               '持续按住，避免误触',
-              style: TextStyle(fontSize: 10, color: NightStyle.textFaint),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: NightStyle.textFaint),
             ),
           ],
         ),

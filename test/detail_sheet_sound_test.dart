@@ -1,3 +1,4 @@
+import 'package:night_sleep/core/theme/app_tokens.dart';
 // 详情页「声音记录」区块：重新分析之后必须有一句结果。
 //
 // 这一条是 2026-10-16 使用方报出来的：他录了一整晚、点了「重新分析」，
@@ -9,9 +10,9 @@
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/app.dart';
 import 'package:night_sleep/app/app_toast.dart';
 import 'package:night_sleep/core/database/app_database.dart'
@@ -28,6 +29,7 @@ import 'package:night_sleep/features/settings/data/insight_credentials.dart';
 import 'package:night_sleep/features/sleep/data/clip_analyzer.dart';
 import 'package:night_sleep/features/sleep/data/sleep_repository.dart';
 import 'package:night_sleep/features/sleep/domain/sleep_entry.dart';
+import 'package:night_sleep/features/sleep/domain/sleep_quality.dart';
 import 'package:night_sleep/features/sleep/presentation/sheets/detail_sheet.dart';
 import 'package:night_sleep/features/sleep/presentation/sheets/sound_card.dart';
 
@@ -155,6 +157,30 @@ void main() {
     );
   }
 
+  testWidgets('窄屏大字号下时长和本地估算分数完整显示', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final start = DateTime.utc(2026, 12, 3, 23, 15);
+    final entry = SleepEntry(
+      id: 'summary',
+      startAtUtc: start,
+      endAtUtc: start.add(const Duration(hours: 8, minutes: 5)),
+      timeZoneId: 'UTC',
+      quality: SleepQuality.good,
+      createdAtUtc: start,
+      updatedAtUtc: start,
+    );
+    await pumpSheet(tester, entry,
+        analyzer: _StubAnalyzer(database, 0), size: const Size(320, 2000));
+
+    final duration = find.text('8\u00a0小时 5\u00a0分');
+    final score = find.text('${entry.score}\u00a0分');
+    expect(duration, findsOneWidget);
+    expect(score, findsOneWidget);
+    expect(tester.getRect(duration).overlaps(tester.getRect(score)), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('全部弃权时说清「看过几段、一段都没把握」，而不是让界面一动不动', (tester) async {
     final entry = await seedNight(clips: 27);
     final analyzer = _StubAnalyzer(database, 27);
@@ -164,7 +190,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(analyzer.calls, 1);
-    final toast = container.read(toastProvider);
+    final toast = container.read(toastProvider)?.message;
     expect(toast, contains('看过 27 段'));
     expect(toast, contains('没有一段有把握'));
     expect(toast, contains('待标注'));
@@ -179,7 +205,8 @@ void main() {
 
     expect(
       ProviderScope.containerOf(tester.element(find.byType(DetailSheet)))
-          .read(toastProvider),
+          .read(toastProvider)
+          ?.message,
       contains('其中 1 段给出了自动判断'),
     );
   });
@@ -194,7 +221,8 @@ void main() {
 
     expect(
       ProviderScope.containerOf(tester.element(find.byType(DetailSheet)))
-          .read(toastProvider),
+          .read(toastProvider)
+          ?.message,
       contains('没有可分析的片段'),
     );
   });
@@ -268,8 +296,9 @@ void main() {
     final band = find.byKey(const ValueKey('sleep-detail-header-band'));
     expect(tester.widget(back), isA<SubpageBackButton>());
     expect(tester.widget<Opacity>(band).opacity, 0);
-    expect(tester.getRect(band), const Rect.fromLTWH(0, 0, 430, 103));
-    expect(tester.getTopLeft(back).dy, 59);
+    expect(tester.getRect(band), const Rect.fromLTWH(0, 0, 430, 115));
+    expect(tester.getTopLeft(back).dy, 65);
+    expect(tester.getCenter(title).dy, tester.getCenter(back).dy);
     final titleTop = tester.getTopLeft(title).dy;
     final backTop = tester.getTopLeft(back).dy;
 
@@ -286,7 +315,7 @@ void main() {
     );
     final gradient =
         (backdrop.decoration as BoxDecoration).gradient! as LinearGradient;
-    expect(gradient.colors.last, const Color(0x00061426));
+    expect(gradient.colors.last, DuskColors.canvas.withValues(alpha: 0));
   });
 
   testWidgets('分析抛错时给出「分析失败」，不静默', (tester) async {
@@ -298,7 +327,8 @@ void main() {
 
     expect(
       ProviderScope.containerOf(tester.element(find.byType(DetailSheet)))
-          .read(toastProvider),
+          .read(toastProvider)
+          ?.message,
       contains('分析失败'),
     );
   });

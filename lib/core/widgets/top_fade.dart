@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 
@@ -36,15 +36,18 @@ class TopFade extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final fadeTint = tint ?? tokens.bgBase;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final fadeTint = highContrast ? tokens.bgBase : tint ?? tokens.bgBase;
+    final duration =
+        MediaQuery.disableAnimationsOf(context) ? Duration.zero : _fadeDuration;
 
     return IgnorePointer(
       child: AnimatedSlide(
-        duration: _fadeDuration,
+        duration: duration,
         curve: AppMotion.standardCurve,
         offset: visible ? Offset.zero : const Offset(0, -10 / 144),
         child: AnimatedOpacity(
-          duration: _fadeDuration,
+          duration: duration,
           curve: AppMotion.standardCurve,
           opacity: visible ? 1 : 0,
           child: SizedBox(
@@ -76,6 +79,7 @@ class TopFade extends StatelessWidget {
                 child: Stack(
                   children: [
                     BackdropFilter(
+                      enabled: !highContrast,
                       filter: ui.ImageFilter.blur(
                         sigmaX: blurSigma,
                         sigmaY: blurSigma,

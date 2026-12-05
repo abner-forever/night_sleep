@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/database/app_database.dart' show databaseProvider;
 import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_icons.dart';
 import '../../data/sleep_repository.dart' show sleepEntriesProvider;
 import '../../domain/clip_analysis.dart';
@@ -457,8 +458,8 @@ class _SoundCardState extends ConsumerState<SoundCard>
       ),
       child: Column(
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          Pressable(
+            haptic: false,
             onTap: () {
               AppHaptics.select();
               widget.onToggle();
@@ -776,25 +777,15 @@ class _PlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effective = enabled ? color : color.withValues(alpha: 0.4);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.55,
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: playing ? effective : effective.withValues(alpha: 0.09),
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: playing
-              ? AppIcons.stop(size: 13, color: Colors.white, strokeWidth: 2)
-              : AppIcons.play(size: 13, color: effective, strokeWidth: 2),
-        ),
-      ),
+    return AppIconButton(
+      label: playing ? '停止播放' : '播放声音',
+      onTap: enabled ? onTap : null,
+      haptic: false,
+      backgroundColor: playing ? color : color.withValues(alpha: 0.09),
+      feedbackColor: playing ? Colors.white : color,
+      child: playing
+          ? AppIcons.stop(size: 14, color: Colors.white, strokeWidth: 2)
+          : AppIcons.play(size: 14, color: color, strokeWidth: 2),
     );
   }
 }
@@ -1124,14 +1115,17 @@ class _LabelChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final color = soundEventColor(tokens, kind);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
       onTap: onTap,
+      selected: selected,
+      haptic: false,
+      feedbackRadius: appButtonRadius,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: selected ? 1 : 0),
         duration: AppDurations.control,
         curve: AppMotion.standardCurve,
         builder: (context, selectedAmount, child) => Container(
+          constraints: BoxConstraints(minHeight: appButtonTarget(context)),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: Color.lerp(
@@ -1139,7 +1133,7 @@ class _LabelChoice extends StatelessWidget {
               color.withValues(alpha: 0.14),
               selectedAmount,
             ),
-            borderRadius: BorderRadius.circular(AppRadii.pill),
+            borderRadius: appButtonRadius,
             border: Border.all(
               color: Color.lerp(
                 tokens.border,
@@ -1148,7 +1142,7 @@ class _LabelChoice extends StatelessWidget {
               )!,
             ),
           ),
-          child: child,
+          child: Align(widthFactor: 1, heightFactor: 1, child: child),
         ),
         child: AnimatedDefaultTextStyle(
           duration: AppDurations.control,

@@ -1,16 +1,17 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/app_toast.dart';
 import 'package:night_sleep/app/noise_session.dart';
 import 'package:night_sleep/core/database/app_database.dart';
 import 'package:night_sleep/core/platform/reminders.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/widgets/ios_controls.dart';
+import 'package:night_sleep/core/widgets/wheel_picker.dart';
 import 'package:night_sleep/features/session/presentation/night_scene.dart';
 import 'package:night_sleep/features/session/presentation/sleep_session_page.dart';
 import 'package:night_sleep/features/session/presentation/widgets/night_backdrop.dart';
@@ -149,7 +150,7 @@ void main() {
       expect(find.text('夜景氛围'), findsOneWidget);
       expect(find.text('常用白噪音'), findsOneWidget);
       expect(find.text('开始睡眠'), findsOneWidget);
-      expect(find.text('屏幕将保持暗色，轻触夜景即可切换氛围'), findsOneWidget);
+      expect(find.text('睡眠期间保持暗色'), findsOneWidget);
       // 旧空状态已被 setup 态取代。
       expect(find.text('没有正在进行的睡眠'), findsNothing);
     });
@@ -299,7 +300,8 @@ void main() {
       expect(await database.activeSession(), isNull);
       expect(
         ProviderScope.containerOf(tester.element(find.byType(SleepSessionPage)))
-            .read(toastProvider),
+            .read(toastProvider)
+            ?.message,
         contains('闹钟未开启'),
         reason: '被拒必须给出说明，不能静默弹回',
       );
@@ -320,8 +322,19 @@ void main() {
       await tester.tap(toggleLabeled('起床闹钟'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<IosToggle>(toggleLabeled('起床闹钟')).value, isTrue);
-      expect(find.text('06:30'), findsOneWidget, reason: '草稿复用设置里的起床提醒时刻');
+      final toggle = toggleLabeled('起床闹钟');
+      final time = find.text('06:30');
+      expect(tester.widget<IosToggle>(toggle).value, isTrue);
+      expect(time, findsOneWidget, reason: '草稿复用设置里的起床提醒时刻');
+      expect(tester.getRect(time).right, lessThan(tester.getRect(toggle).left));
+      expect(
+          tester.getCenter(time).dy, closeTo(tester.getCenter(toggle).dy, 0.5));
+      await tester.tap(time);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppTimePicker), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(find.text('06:30'), findsOneWidget);
       expect(
         await database.activeSession(),
         isNull,
@@ -471,8 +484,7 @@ void main() {
           reason: '这一档机型上整页应当一屏放下、一点都不用滚',
         );
         expect(
-          tester.getRect(find.text('屏幕将保持暗色，轻触夜景即可切换氛围')).top -
-              buttonRect(tester).bottom,
+          tester.getRect(find.text('睡眠期间保持暗色')).top - buttonRect(tester).bottom,
           greaterThanOrEqualTo(8),
           reason: '开始睡眠按钮与下方提示文案之间要留出间距',
         );

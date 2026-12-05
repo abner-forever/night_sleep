@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/feature_icon.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/subpage.dart';
@@ -29,10 +30,7 @@ class _SleepImportPageState extends State<SleepImportPage> {
     ('快速眼动', 'REM 时长与占比'),
   ];
 
-  /// 按钮是禁用的，但点得动：点过之后在**本页**给一句解释。
-  ///
-  /// 之所以不走 `toastProvider`：它挂在 `AppScaffold` 里，而这一页 push 在外壳
-  /// 之上，提示条会被整个盖住，等于没提示。
+  /// 点击未就绪的导入按钮时，在操作旁解释还需要补充什么。
   bool _blockedNotice = false;
 
   @override
@@ -55,15 +53,22 @@ class _SleepImportPageState extends State<SleepImportPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '小米手环',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.96,
-                            color: tokens.textMuted,
-                          ),
-                        ),
+                        Row(children: [
+                          FeatureIcon.wearable
+                              .build(color: tokens.accentBlue, size: 20),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              '小米手环',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.96,
+                                color: tokens.textMuted,
+                              ),
+                            ),
+                          )
+                        ]),
                         const SizedBox(height: 4),
                         Text(
                           '导入睡眠数据',
@@ -216,7 +221,7 @@ class _SleepImportPageState extends State<SleepImportPage> {
                 onBlockedTap: () => setState(() => _blockedNotice = true),
                 trailing: AppIcons.chevronRight(
                   size: 18,
-                  color: Colors.white,
+                  color: brandActionInk,
                   strokeWidth: 2.2,
                 ),
               ),

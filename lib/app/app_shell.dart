@@ -1,14 +1,17 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/haptics.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/widgets/app_button.dart';
 import '../core/widgets/app_icons.dart';
 import '../core/widgets/app_logo.dart';
 import '../core/widgets/app_sheet.dart' show openSheetCount;
+import '../core/widgets/ios_glass_view.dart';
+import '../core/widgets/spring_selection.dart';
 import '../core/widgets/top_fade.dart';
 
 /// The four primary destinations. Order matches the prototype's `NAV`.
@@ -33,7 +36,7 @@ final activeTabProvider = StateProvider<AppTab>((ref) => AppTab.home);
 
 double _tabBarHeight(BuildContext context) => math.max(
       50,
-      32 + MediaQuery.textScalerOf(context).scale(10) * 1.2,
+      32 + MediaQuery.textScalerOf(context).scale(11) * 1.2,
     );
 
 double tabBarFloat(BuildContext context) {
@@ -41,8 +44,12 @@ double tabBarFloat(BuildContext context) {
   return math.max(safeBottom, 10);
 }
 
-double tabBarReserve(BuildContext context) =>
-    4 + _tabBarHeight(context) + tabBarFloat(context) + 16;
+double tabBarReserve(BuildContext context) => IosGlassScope.of(context)
+    ? _nativeTabBarHeight(context) + 16
+    : 4 + _tabBarHeight(context) + tabBarFloat(context) + 16;
+
+double _nativeTabBarHeight(BuildContext context) =>
+    64 + MediaQuery.paddingOf(context).bottom;
 
 List<double> _tabBarSaturationMatrix(double saturation) {
   const lumR = 0.2126;
@@ -76,10 +83,26 @@ List<double> _tabBarSaturationMatrix(double saturation) {
 }
 
 double pageBottomInset(BuildContext context) {
+  final playerInset = context
+          .dependOnInheritedWidgetOfExactType<FloatingPlayerInset>()
+          ?.height ??
+      0;
   if (MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint) {
-    return MediaQuery.paddingOf(context).bottom + 40;
+    return MediaQuery.paddingOf(context).bottom + 40 + playerInset;
   }
-  return tabBarReserve(context);
+  return tabBarReserve(context) + playerInset;
+}
+
+/// 为悬浮控件留出滚动余量，让位于列表末尾的内容也能滚到控件上方。
+class FloatingPlayerInset extends InheritedWidget {
+  const FloatingPlayerInset(
+      {super.key, required this.height, required super.child});
+
+  final double height;
+
+  @override
+  bool updateShouldNotify(FloatingPlayerInset oldWidget) =>
+      height != oldWidget.height;
 }
 
 /// 页面在状态栏下方需要的留白。
@@ -92,7 +115,10 @@ double pageBottomInset(BuildContext context) {
 /// 渐变带整整 144px 也才有东西可模糊。
 double pageTopInset(BuildContext context) =>
     MediaQuery.paddingOf(context).top +
-    (MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint ? 48 : 24);
+    math.max(
+      iosWindowControlClearance(context),
+      MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint ? 48 : 24,
+    );
 
 /// The page's horizontal gutter.
 ///
@@ -117,12 +143,14 @@ class AppShell extends StatefulWidget {
     required this.onSelect,
     required this.child,
     this.onOpenNoise,
+    this.showBottomNavigation = true,
   });
 
   final AppTab current;
   final ValueChanged<AppTab> onSelect;
   final Widget child;
   final VoidCallback? onOpenNoise;
+  final bool showBottomNavigation;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -142,65 +170,105 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= kWideLayoutBreakpoint;
-        final softHomeTopFade = widget.current == AppTab.home &&
-            Theme.of(context).brightness == Brightness.light;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isWide)
-              _Sidebar(
-                  current: widget.current,
-                  onSelect: widget.onSelect,
-                  onOpenNoise: widget.onOpenNoise),
-            Expanded(
-              child: Stack(
-                children: [
-                  NotificationListener<ScrollNotification>(
-                    onNotification: _onScroll,
-                    // No bottom padding here: the pages inset their own scroll
-                    // views. See [pageBottomInset].
-                    child: widget.child,
-                  ),
-                  if (!isWide)
-                    // Retired while a sheet is open, as the design does.
-                    ValueListenableBuilder<int>(
-                      valueListenable: openSheetCount,
-                      builder: (context, open, _) => TopFade(
-                        visible: _scrolled && open == 0,
-                        tint: softHomeTopFade
-                            ? homeHeaderTopColor.withValues(alpha: 0.22)
-                            : null,
-                        blurSigma: softHomeTopFade ? 8 : 14,
-                      ),
-                    ),
-                  if (!isWide)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: openSheetCount,
-                        builder: (context, open, child) => Visibility(
-                          visible: open == 0,
-                          maintainState: true,
-                          maintainAnimation: true,
-                          child: child!,
-                        ),
-                        child: _TabBar(
-                          current: widget.current,
-                          onSelect: widget.onSelect,
-                        ),
-                      ),
-                    ),
-                ],
+    final useIosGlass = IosGlassScope.of(context);
+    // 页面留白与导航共用窗口宽度，避免横向安全区使两者跨过不同断点。
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
+    final softHomeTopFade = widget.current == AppTab.home &&
+        Theme.of(context).brightness == Brightness.light;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isWide)
+          _Sidebar(
+              current: widget.current,
+              onSelect: widget.onSelect,
+              onOpenNoise: widget.onOpenNoise),
+        Expanded(
+          child: Stack(
+            children: [
+              NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                // No bottom padding here: the pages inset their own scroll
+                // views. See [pageBottomInset].
+                child: widget.child,
               ),
-            ),
-          ],
-        );
-      },
+              if (!isWide)
+                // Retired while a sheet is open, as the design does.
+                ValueListenableBuilder<int>(
+                  valueListenable: openSheetCount,
+                  builder: (context, open, _) => TopFade(
+                    visible: _scrolled && open == 0,
+                    tint: softHomeTopFade
+                        ? homeHeaderTopColor.withValues(alpha: 0.22)
+                        : null,
+                    blurSigma: softHomeTopFade ? 8 : 14,
+                  ),
+                ),
+              if (!isWide && (!useIosGlass || widget.showBottomNavigation))
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: openSheetCount,
+                    builder: (context, open, child) => Visibility(
+                      visible: open == 0,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      child: child!,
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: _BottomNavigation(
+                        current: widget.current,
+                        onSelect: widget.onSelect,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({required this.current, required this.onSelect});
+
+  final AppTab current;
+  final ValueChanged<AppTab> onSelect;
+
+  static final _labels = [for (final tab in AppTab.values) tab.label];
+
+  @override
+  Widget build(BuildContext context) {
+    if (!IosGlassScope.of(context)) {
+      return _TabBar(current: current, onSelect: onSelect);
+    }
+    final usePlatformView = IosGlassScope.usePlatformViews(context);
+    return SizedBox(
+      key: const ValueKey('app-bottom-navigation'),
+      height: _nativeTabBarHeight(context),
+      child: usePlatformView
+          ? IosGlassView(
+              control: IosGlassControl.tabs,
+              properties: {
+                'selected': current.index,
+                'labels': _labels,
+                'tint': AppTokens.of(context).accent.toARGB32(),
+              },
+              onAction: (index) {
+                if (index is int &&
+                    index >= 0 &&
+                    index < AppTab.values.length) {
+                  onSelect(AppTab.values[index]);
+                }
+              },
+            )
+          : null,
     );
   }
 }
@@ -215,16 +283,18 @@ class _TabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final padding = MediaQuery.paddingOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     return ClipRect(
       key: const ValueKey('app-bottom-navigation'),
       child: BackdropFilter(
+        enabled: !highContrast,
         filter: ui.ImageFilter.compose(
           outer: ui.ColorFilter.matrix(_tabBarSaturationMatrix(1.8)),
           inner: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: tokens.bgNavbar,
+            color: highContrast ? tokens.bgBase : tokens.bgNavbar,
             border: Border(
               top: BorderSide(color: tokens.border, width: 0.5),
             ),
@@ -246,16 +316,36 @@ class _TabBar extends StatelessWidget {
               padding.right,
               tabBarFloat(context),
             ),
-            child: Row(
+            child: Stack(
               children: [
-                for (final tab in AppTab.values)
-                  Expanded(
-                    child: _TabItem(
-                      tab: tab,
-                      active: tab == current,
-                      onTap: () => onSelect(tab),
+                Positioned.fill(
+                  child: SpringSelection(
+                    index: current.index,
+                    count: AppTab.values.length,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 2),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: tokens.accentSoft,
+                          borderRadius: BorderRadius.circular(AppRadii.panel),
+                        ),
+                      ),
                     ),
                   ),
+                ),
+                Row(
+                  children: [
+                    for (final tab in AppTab.values)
+                      Expanded(
+                        child: _TabItem(
+                          tab: tab,
+                          active: tab == current,
+                          onTap: () => onSelect(tab),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -265,7 +355,7 @@ class _TabBar extends StatelessWidget {
   }
 }
 
-class _TabItem extends StatefulWidget {
+class _TabItem extends StatelessWidget {
   const _TabItem(
       {required this.tab, required this.active, required this.onTap});
 
@@ -274,86 +364,68 @@ class _TabItem extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_TabItem> createState() => _TabItemState();
-}
-
-class _TabItemState extends State<_TabItem> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final tab = widget.tab;
-    final active = widget.active;
     final color = active ? tokens.accent : tokens.textMuted;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final glyph = _tabGlyph(tab, color, active);
 
-    // 四个标签都按设计稿在选中时切换实心图标。
-    final glyph = _tabGlyph(context, tab, color, active);
-
-    return Semantics(
+    return Pressable(
       selected: active,
-      button: true,
-      label: tab.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: () {
-          AppHaptics.select();
-          widget.onTap();
-        },
-        child: AnimatedOpacity(
-          opacity: _pressed ? 0.58 : 1,
-          duration: const Duration(milliseconds: 150),
-          curve: AppMotion.standardCurve,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: _tabBarHeight(context)),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 28,
-                  height: 27,
-                  child: Center(
-                    // 实心 / 线框字形之间淡入淡出，而不是「啪」地换一个符号。
-                    // 位移胶囊已经在滑，图标跟着换颜色与形状，整条标签才像一次动作。
-                    child: AnimatedSwitcher(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      switchInCurve: const Cubic(0.2, 0.8, 0.3, 1.15),
-                      switchOutCurve: Curves.easeIn,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.88, end: 1)
-                              .animate(animation),
-                          child: child,
-                        ),
+      semanticLabel: tab.label,
+      feedbackRadius: appButtonRadius,
+      haptic: false,
+      onTap: () {
+        AppHaptics.select();
+        onTap();
+      },
+      child: ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: _tabBarHeight(context)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 28,
+                height: 27,
+                child: Center(
+                  // 切换描边粗细时淡入淡出。
+                  // 位移胶囊已经在滑，图标跟着换颜色与形状，整条标签才像一次动作。
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    switchInCurve: const Cubic(0.2, 0.8, 0.3, 1.15),
+                    switchOutCurve: Curves.easeIn,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.88, end: 1)
+                            .animate(animation),
+                        child: child,
                       ),
-                      child: KeyedSubtree(
-                        key: ValueKey('${tab.id}-$active'),
-                        child: glyph,
-                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey('${tab.id}-$active'),
+                      child: glyph,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: AppDurations.control,
-                  curve: AppMotion.standardCurve,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.2,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    letterSpacing: -0.1,
-                    color: color,
-                  ),
-                  child: Text(tab.label),
+              ),
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: reduceMotion ? Duration.zero : AppDurations.control,
+                curve: AppMotion.standardCurve,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  letterSpacing: -0.1,
+                  color: color,
                 ),
-              ],
-            ),
+                child: Text(tab.label),
+              ),
+            ],
           ),
         ),
       ),
@@ -362,7 +434,6 @@ class _TabItemState extends State<_TabItem> {
 }
 
 Widget _tabGlyph(
-  BuildContext context,
   AppTab tab,
   Color color,
   bool active,
@@ -372,22 +443,7 @@ Widget _tabGlyph(
     active: active,
     size: 24,
     color: color,
-    cutoutColor: AppTokens.of(context).bgNavbar,
   );
-}
-
-Widget _strokedGlyph(AppTab tab, Color color, bool active) {
-  final strokeWidth = active ? 2.1 : 1.65;
-  return switch (tab) {
-    AppTab.home =>
-      AppIcons.home(size: 21, color: color, strokeWidth: strokeWidth),
-    AppTab.log =>
-      AppIcons.pen(size: 21, color: color, strokeWidth: strokeWidth),
-    AppTab.stats =>
-      AppIcons.chart(size: 21, color: color, strokeWidth: strokeWidth),
-    AppTab.settings =>
-      AppIcons.gear(size: 21, color: color, strokeWidth: strokeWidth),
-  };
 }
 
 /// `ios-sidebar` — the wide-layout navigation rail.
@@ -429,24 +485,27 @@ class _Sidebar extends StatelessWidget {
                 children: [
                   const AppLogo(size: 40, cornerRadius: 12),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '夜深',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
-                          color: tokens.textPrimary,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '夜深',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                            color: tokens.textPrimary,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '睡眠记录',
-                        style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                      ),
-                    ],
+                        Text(
+                          '睡眠记录',
+                          style:
+                              TextStyle(fontSize: 12, color: tokens.textMuted),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -473,41 +532,40 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
             if (onOpenNoise != null)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  AppHaptics.tap();
-                  onOpenNoise!();
-                },
+              Pressable(
+                onTap: onOpenNoise,
+                feedbackRadius: appButtonRadius,
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: tokens.accentSoft,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: appButtonRadius,
                   ),
                   child: Row(
                     children: [
                       AppIcons.music(
                           size: 16, color: tokens.textMuted, strokeWidth: 1.6),
                       const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '助眠音效',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.textPrimary,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '助眠音效',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.textPrimary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '白噪音',
-                            style: TextStyle(
-                                fontSize: 11, color: tokens.textMuted),
-                          ),
-                        ],
+                            Text(
+                              '白噪音',
+                              style: TextStyle(
+                                  fontSize: 11, color: tokens.textMuted),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -532,27 +590,34 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final color = active ? tokens.accent : tokens.textSecondary;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    void activate() {
+      AppHaptics.select();
+      onTap();
+    }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        AppHaptics.select();
-        onTap();
-      },
+    return Pressable(
+      selected: active,
+      onTap: activate,
+      haptic: false,
+      feedbackRadius: appButtonRadius,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        constraints: const BoxConstraints(minHeight: 44),
+        duration: reduceMotion ? Duration.zero : AppDurations.control,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: active ? tokens.accentSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: appButtonRadius,
         ),
         child: Row(
           children: [
-            _strokedGlyph(
-                tab, active ? tokens.accent : tokens.textMuted, active),
+            AppIcons.tabGlyph(tab.id,
+                active: active,
+                color: active ? tokens.accent : tokens.textMuted),
             const SizedBox(width: 12),
-            AnimatedDefaultTextStyle(
-              duration: AppDurations.control,
+            Expanded(
+                child: AnimatedDefaultTextStyle(
+              duration: reduceMotion ? Duration.zero : AppDurations.control,
               curve: AppMotion.standardCurve,
               style: TextStyle(
                 fontSize: 14,
@@ -560,7 +625,7 @@ class _SidebarItem extends StatelessWidget {
                 color: color,
               ),
               child: Text(tab.label),
-            ),
+            )),
           ],
         ),
       ),

@@ -1,14 +1,16 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../domain/sleep_export.dart';
 
@@ -46,14 +48,12 @@ class _ExportPreviewPageState extends ConsumerState<ExportPreviewPage> {
       loading: () => _shell(const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
         ),
       ]),
-      error: (error, stack) => _shell([
-        EmptyState(
+      error: (_, __) => _shell([
+        SleepRecordsError(
           icon: AppIcons.wave(size: 30, color: tokens.danger, strokeWidth: 1.6),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
         ),
       ]),
       data: (records) => _content(context, records),

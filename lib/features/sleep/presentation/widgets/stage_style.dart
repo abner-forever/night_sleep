@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../domain/sleep_quality.dart';
@@ -15,13 +15,23 @@ Color stageColor(AppTokens tokens, SleepStageType stage) => switch (stage) {
       SleepStageType.rem => tokens.stageRem,
     };
 
-/// `durationColor` — one cue shared by bars, hero digits and record cards.
+/// `durationColor` — one cue shared by hero digits and record cards.
 Color durationBandColor(AppTokens tokens, double hours) =>
     switch (durationBand(hours)) {
       DurationBand.healthy => tokens.accent,
       DurationBand.slightlyShort => tokens.caution,
       DurationBand.short => tokens.danger,
     };
+
+/// 与柱顶显示的一位小数对齐，同一时长在各个统计视图中同色。
+Color durationBarColor(AppTokens tokens, double hours) {
+  final palette = tokens.durationBarPalette;
+  final tenths = (hours * 10).round();
+  final position =
+      ((tenths - 60) / 5).clamp(0.0, (palette.length - 1).toDouble());
+  return Color.lerp(palette[position.floor()], palette[position.ceil()],
+      position - position.floor())!;
+}
 
 /// `scoreColor` — one cue shared by rings and score labels.
 Color scoreBandColor(AppTokens tokens, num score) => switch (scoreBand(score)) {

@@ -1,12 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/haptics.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_basics.dart';
-import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/widgets/feature_icon.dart';
 import '../../domain/sleep_quality.dart';
 
-/// 五档睡眠质量：彩色圆形星标、未评分时不预选。
+/// 五档单选评分，未评分时不预选。
 class QualityChoice extends StatelessWidget {
   const QualityChoice({
     super.key,
@@ -19,113 +21,114 @@ class QualityChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final quality in SleepQuality.values)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Semantics(
-                container: true,
-                excludeSemantics: true,
-                button: true,
-                selected: quality == value,
-                label: '睡眠质量 ${quality.label}',
-                child: Pressable(
-                  haptic: false,
+    const spacing = 6.0;
+    final labelWidth = MediaQuery.textScalerOf(context).scale(13) * 2 + 12;
+    final minWidth = math.max(appButtonTarget(context), labelWidth);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // 两字标签随系统字号放大，紧凑宽度下把选项分到下一行。
+        final fittingColumns =
+            ((constraints.maxWidth + spacing) / (minWidth + spacing))
+                .floor()
+                .clamp(1, SleepQuality.values.length);
+        final columns = fittingColumns == 4 ? 3 : fittingColumns;
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final quality in SleepQuality.values)
+              SizedBox(
+                width: width,
+                child: _QualityOption(
+                  quality: quality,
+                  selected: quality == value,
                   onTap: () {
+                    if (quality == value) return;
                     AppHaptics.select();
                     onChanged(quality);
                   },
-                  child: AnimatedContainer(
-                    duration: AppDurations.control,
-                    curve: AppMotion.standardCurve,
-                    constraints: const BoxConstraints(minHeight: 76),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      children: [
-                        AnimatedContainer(
-                          duration: AppDurations.control,
-                          width: 38,
-                          height: 38,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: quality == value
-                                ? Colors.transparent
-                                : _qualityColor(tokens, quality)
-                                    .withValues(alpha: 0.10),
-                            border: Border.all(
-                              color: _qualityColor(tokens, quality).withValues(
-                                alpha: quality == value ? 1 : 0.22,
-                              ),
-                            ),
-                          ),
-                          child: quality == value
-                              ? AppIcons.filledStar(
-                                  size: 20,
-                                  color: _qualityColor(tokens, quality),
-                                )
-                              : AppIcons.star(
-                                  size: 20,
-                                  color: _qualityColor(tokens, quality),
-                                  strokeWidth: value != null &&
-                                          quality.value <= value!.value
-                                      ? 2
-                                      : 1.5,
-                                ),
-                        ),
-                        const SizedBox(height: 8),
-                        AnimatedDefaultTextStyle(
-                          duration: AppDurations.control,
-                          curve: AppMotion.standardCurve,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: quality == value
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            color: quality == value
-                                ? _qualityColor(tokens, quality)
-                                : colorMix(
-                                    _qualityColor(tokens, quality),
-                                    0.72,
-                                    tokens.textSecondary,
-                                  ),
-                          ),
-                          child: Text(
-                            quality.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
+}
 
-  static Color _qualityColor(AppTokens tokens, SleepQuality quality) {
-    return switch (quality) {
-      SleepQuality.veryPoor => tokens.danger,
-      SleepQuality.poor => tokens.warn,
-      SleepQuality.fair => tokens.caution,
-      SleepQuality.good => tokens.good,
-      SleepQuality.excellent => tokens.accentViolet,
+class _QualityOption extends StatelessWidget {
+  const _QualityOption({
+    required this.quality,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SleepQuality quality;
+  final bool selected;
+  final VoidCallback onTap;
+  static const _radius = BorderRadius.all(Radius.circular(AppRadii.panel));
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final (accent, icon) = switch (quality) {
+      SleepQuality.veryPoor => (tokens.danger, FeatureIcon.qualityVeryPoor),
+      SleepQuality.poor => (tokens.warn, FeatureIcon.qualityPoor),
+      SleepQuality.fair => (tokens.caution, FeatureIcon.qualityFair),
+      SleepQuality.good => (tokens.accent, FeatureIcon.qualityGood),
+      SleepQuality.excellent => (tokens.good, FeatureIcon.qualityExcellent),
     };
+    final foreground = selected ? accent : tokens.textMuted;
+
+    return Semantics(
+      checked: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Pressable(
+        onTap: onTap,
+        haptic: false,
+        showFeedbackFill: false,
+        isButton: false,
+        semanticLabel: '睡眠质量 ${quality.label}',
+        feedbackRadius: _radius,
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppDurations.control,
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? accent : tokens.bgMuted,
+                  ),
+                  child: icon.build(
+                    size: 34,
+                    color: selected ? tokens.bgCardSolid : tokens.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  quality.label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

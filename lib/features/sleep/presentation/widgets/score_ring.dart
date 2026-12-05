@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -63,7 +63,8 @@ class ScoreRing extends StatelessWidget {
               if (prominent) ...[
                 const SizedBox(height: 3),
                 Text(estimated ? '估算评分' : '睡眠评分',
-                    style: TextStyle(fontSize: 9, color: tokens.textSecondary)),
+                    style:
+                        TextStyle(fontSize: 11, color: tokens.textSecondary)),
               ],
             ],
           ),

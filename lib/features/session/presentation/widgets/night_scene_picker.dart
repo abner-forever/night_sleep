@@ -1,9 +1,14 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/haptics.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_icons.dart';
 import '../night_scene.dart';
 import '../night_style.dart';
+
+const _labelSize = 11.0;
+const _labelLineHeight = 1.2;
+const _labelGap = 6.0;
 
 /// 「夜景氛围」选择器：横向滚动的八张预览卡。两态共用同一排卡，只差外壳。
 ///
@@ -30,9 +35,10 @@ class NightScenePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 标签随系统字号增高，给横向列表同步留高，避免大字体时被固定高度裁切。
-    final labelExtra = (MediaQuery.textScalerOf(context).scale(10) - 10)
-            .clamp(0.0, double.infinity) *
-        1.2;
+    final labelHeight =
+        (MediaQuery.textScalerOf(context).scale(_labelSize) * _labelLineHeight)
+                .ceilToDouble() +
+            1;
     if (compact) {
       return Container(
         padding: const EdgeInsets.fromLTRB(0, 10, 0, 3),
@@ -41,15 +47,15 @@ class NightScenePicker extends StatelessWidget {
           borderRadius: BorderRadius.circular(NightStyle.pickerRadius),
           border: Border.all(color: NightStyle.pickerStroke),
         ),
-        child: SizedBox(
-          height: NightStyle.scenePreviewHeight + 34 + labelExtra,
-          child: _list(const EdgeInsets.fromLTRB(12, 5, 12, 10)),
+        child: _list(
+          const EdgeInsets.fromLTRB(12, 5, 12, 8),
+          labelHeight,
         ),
       );
     }
 
     // deck 内的排版：标题左缩进 16 + 2（标题行自己的 2）、上 16；列表自带左右 16、
-    // 上 5、下 10，于是卡片贴着 deck 的内边缘起滚。窄屏（`max-width: 390px`）时
+    // 上 4、下 8，于是卡片贴着 deck 的内边缘起滚。窄屏（`max-width: 390px`）时
     // deck 的内边距收到 13，这里的两个数跟着减 3（15 / 13）。
     final narrow = NightStyle.narrowDeck(context);
     final titleGutter = narrow ? 15.0 : 18.0;
@@ -59,9 +65,14 @@ class NightScenePicker extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(titleGutter, 16, titleGutter, 10),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   AppIcons.sparkle(
                     size: 15,
@@ -69,52 +80,56 @@ class NightScenePicker extends StatelessWidget {
                     strokeWidth: 1.6,
                   ),
                   const SizedBox(width: 7),
-                  const Text(
-                    '夜景氛围',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: NightStyle.pickerTitleInk,
+                  const Flexible(
+                    child: Text(
+                      '夜景氛围',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: NightStyle.pickerTitleInk,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const Spacer(),
               const Text(
                 '左右滑动切换',
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11,
                   color: NightStyle.pickerHintInk,
                 ),
               ),
             ],
           ),
         ),
-        SizedBox(
-          height: NightStyle.scenePreviewHeight + 33 + labelExtra,
-          child: _list(EdgeInsets.fromLTRB(listGutter, 5, listGutter, 10)),
-        ),
+        _list(EdgeInsets.fromLTRB(listGutter, 4, listGutter, 8), labelHeight),
       ],
     );
   }
 
-  Widget _list(EdgeInsets padding) {
-    return ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: padding,
-      itemCount: NightScene.values.length,
-      separatorBuilder: (_, __) => const SizedBox(width: 9),
-      itemBuilder: (context, index) {
-        final option = NightScene.values[index];
-        return NightSceneChoice(
-          scene: option,
-          selected: option == scene,
-          onTap: () {
-            AppHaptics.select();
-            onChanged(option);
-          },
-        );
-      },
+  Widget _list(EdgeInsets padding, double labelHeight) {
+    return SizedBox(
+      height: NightStyle.scenePreviewHeight +
+          _labelGap +
+          labelHeight +
+          padding.vertical,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: padding,
+        itemCount: NightScene.values.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        itemBuilder: (context, index) {
+          final option = NightScene.values[index];
+          return NightSceneChoice(
+            scene: option,
+            selected: option == scene,
+            onTap: () {
+              AppHaptics.select();
+              onChanged(option);
+            },
+          );
+        },
+      ),
     );
   }
 }
@@ -138,17 +153,17 @@ class NightSceneChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final labelWidth = MediaQuery.textScalerOf(context).scale(_labelSize) *
+        scene.label.runes.length;
+    return Pressable(
       onTap: onTap,
-      child: Semantics(
-        selected: selected,
-        button: true,
-        label: scene.label,
-        // 卡片里的标签 `Text` 会再生成一份语义，不排掉的话读屏会把「银河」念两遍。
-        excludeSemantics: true,
+      haptic: false,
+      selected: selected,
+      semanticLabel: scene.label,
+      child: ExcludeSemantics(
         child: SizedBox(
-          width: NightStyle.scenePreviewWidth,
+          width:
+              labelWidth.clamp(NightStyle.scenePreviewWidth, double.infinity),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -210,7 +225,7 @@ class NightSceneChoice extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: _labelGap),
               Text(
                 scene.label,
                 maxLines: 1,
@@ -219,8 +234,8 @@ class NightSceneChoice extends StatelessWidget {
                   // 固定行高：不固定的话标签会继承 Material 3 的 1.43 行高，
                   // 42 的缩略图 + 6 的间距 + 14 的文字撑破这一排算好的 61px，
                   // 布局无论主题如何都得稳。
-                  height: 1.2,
-                  fontSize: 10,
+                  height: _labelLineHeight,
+                  fontSize: _labelSize,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   color:
                       selected ? NightStyle.selectedInk : NightStyle.textMuted,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -51,12 +51,14 @@ class SleepTimes extends StatelessWidget {
                   ? AppIcons.bed(size: 12, color: tokens.textSecondary)
                   : AppIcons.sun(size: 12, color: tokens.textSecondary),
               const SizedBox(width: 4),
-              Text(
-                '${bedtime ? entry.bedtimeLabel : entry.wakeLabel} ${bedtime ? '入睡' : '起床'}',
-                style: AppTheme.num(context,
-                    size: size,
-                    weight: FontWeight.w400,
-                    color: tokens.textSecondary),
+              Flexible(
+                child: Text(
+                  '${bedtime ? entry.bedtimeLabel : entry.wakeLabel} ${bedtime ? '入睡' : '起床'}',
+                  style: AppTheme.num(context,
+                      size: size,
+                      weight: FontWeight.w400,
+                      color: tokens.textSecondary),
+                ),
               ),
             ],
           ),
@@ -110,7 +112,7 @@ class SleepSummary extends StatelessWidget {
           Text(
             '$periodLabel睡眠评分',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 16,
               fontWeight: FontWeight.w600,
               color: tokens.textPrimary,
             ),
@@ -146,14 +148,7 @@ class SleepSummary extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            '基于已保存的睡眠记录',
-            style: TextStyle(fontSize: 10, color: tokens.textMuted),
-          ),
-          const SizedBox(height: 18),
-          Container(height: 1, color: tokens.border),
-          const SizedBox(height: 17),
+          const SizedBox(height: 22),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,25 +157,22 @@ class SleepSummary extends StatelessWidget {
                   label: '平均时长',
                   value: average?.toStringAsFixed(1) ?? '—',
                   unit: average == null ? '' : 'h',
-                  note: '建议 7–9 小时',
                 ),
               ),
-              const _MetricDivider(),
+              const SizedBox(width: 12),
               Expanded(
                 child: _SummaryMetric(
                   label: '达标天数',
                   value: '$good',
                   unit: '/${records.length}',
-                  note: '目标 ≥ 7 小时',
                 ),
               ),
-              const _MetricDivider(),
+              const SizedBox(width: 12),
               Expanded(
                 child: _SummaryMetric(
                   label: '记录夜数',
                   value: '${records.length}',
                   unit: '',
-                  note: '$periodLabel记录',
                 ),
               ),
             ],
@@ -196,13 +188,11 @@ class _SummaryMetric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.unit,
-    required this.note,
   });
 
   final String label;
   final String value;
   final String unit;
-  final String note;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +202,7 @@ class _SummaryMetric extends StatelessWidget {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 10, color: tokens.textMuted),
+          style: TextStyle(fontSize: 13, color: tokens.textSecondary),
         ),
         const SizedBox(height: 7),
         Text.rich(
@@ -240,42 +230,28 @@ class _SummaryMetric extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          note,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 9, color: tokens.good),
-        ),
       ],
     );
   }
 }
 
-class _MetricDivider extends StatelessWidget {
-  const _MetricDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 54,
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: AppTokens.of(context).border,
-    );
-  }
-}
-
 class SleepStageSummary extends StatelessWidget {
-  const SleepStageSummary(
-      {super.key, required this.entry, this.horizontal = false});
+  const SleepStageSummary({
+    super.key,
+    required this.entry,
+    this.horizontal = false,
+    this.highContrastText = false,
+  });
 
   final SleepEntry entry;
   final bool horizontal;
+  final bool highContrastText;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final captionColor =
+        highContrastText ? tokens.textSecondary : tokens.textMuted;
     final total =
         entry.stages.fold<int>(0, (sum, segment) => sum + segment.minutes);
     final stages = [
@@ -296,8 +272,10 @@ class SleepStageSummary extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 7),
-          Text(stage.label,
-              style: TextStyle(fontSize: 12, color: tokens.textSecondary)),
+          Flexible(
+            child: Text(stage.label,
+                style: TextStyle(fontSize: 12, color: tokens.textSecondary)),
+          ),
         ],
       );
       final duration = Text(
@@ -305,12 +283,14 @@ class SleepStageSummary extends StatelessWidget {
         style: AppTheme.num(context,
             size: horizontal ? 16 : 12,
             weight: FontWeight.w500,
-            color: total > 0 ? tokens.accent : tokens.textMuted),
+            color: total > 0
+                ? (highContrastText ? tokens.textPrimary : tokens.accent)
+                : captionColor),
       );
       final percent = Text(
         total > 0 ? '${(minutes / total * 100).round()}%' : '未测量',
         style: AppTheme.num(context,
-            size: 11, weight: FontWeight.w400, color: tokens.textMuted),
+            size: 11, weight: FontWeight.w400, color: captionColor),
       );
       return horizontal
           ? Expanded(
@@ -370,8 +350,7 @@ class SleepStageSummary extends StatelessWidget {
         if (total == 0)
           Text(
             '这一晚没有睡眠阶段数据。手写记录只有起止时间和主观质量；深睡、浅睡、REM 要等设备测量或导入之后才会显示。',
-            style:
-                TextStyle(fontSize: 11, height: 1.6, color: tokens.textMuted),
+            style: TextStyle(fontSize: 11, height: 1.6, color: captionColor),
           ),
       ],
     );

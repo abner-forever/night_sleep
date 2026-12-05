@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/app_shell.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 
@@ -60,7 +60,7 @@ void main() {
         final label = tester.getRect(find.text('首页'));
         expect(screen.height - label.bottom,
             greaterThanOrEqualTo(bottomInset - 4));
-        expect(screen.height - label.bottom, closeTo(bottomInset + 4.5, 0.01));
+        expect(screen.height - label.bottom, closeTo(bottomInset + 4, 0.01));
         final reserve = tester
             .widget<ListView>(find.byType(ListView))
             .padding!

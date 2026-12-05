@@ -33,7 +33,7 @@
   justify-content: space-between;
   gap: var(--space-4);
   min-height: var(--nav-height);
-  padding-block: var(--space-4);
+  padding-block: var(--space-2);
 }
 
 /* --- 桌面导航 --- */
@@ -101,20 +101,25 @@
 .navbar__toggle {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: var(--radius-full);
   color: var(--text);
   transition: background-color var(--duration) var(--ease-out);
 }
 
-.navbar__toggle:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .navbar__toggle:hover {
+    background: var(--surface-hover);
+  }
 }
 
 /* --- 移动端菜单 --- */
 
 .navbar__mobile {
+  max-height: calc(100dvh - var(--nav-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg);
   border-top: 1px solid var(--border);
   padding: var(--space-4) var(--space-6) var(--space-8);
@@ -144,9 +149,10 @@
   color: var(--text-2);
 }
 
-.navbar__mobile-links a:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+@media (hover: hover) {
+  .navbar__mobile-links a:hover {
+    color: var(--accent);
+  }
 }
 
 /* --- 断点 --- */

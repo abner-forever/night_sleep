@@ -1,16 +1,19 @@
 import '../../../app/app_shell.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/feature_icon.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_statistics.dart';
 import '../../sleep/domain/sound_event.dart';
@@ -57,15 +60,16 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     return entries.when(
       loading: () => Padding(
         padding: inset,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+            child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
-      error: (error, stack) => Padding(
+      error: (_, __) => ListView(
         padding: inset,
-        child: EmptyState(
-          icon: AppIcons.chart(size: 30, color: tokens.danger),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
-        ),
+        children: [
+          SleepRecordsError(
+            icon: FeatureIcon.statistics.build(size: 30, color: tokens.danger),
+          ),
+        ],
       ),
       data: (records) {
         final stats = SleepStatistics.from(
@@ -85,45 +89,32 @@ class _StatsPageState extends ConsumerState<StatsPage> {
             // 想翻更早的记录得有个去处。库里一条记录都没有时不显示它——
             // 那一刻它通向一个只能显示空状态的地方，而下面的空状态已经把话说完了。
             Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Expanded(
+                const Flexible(
                   child: PageHeading(title: '统计'),
                 ),
-                if (records.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4, left: 12),
-                    child: Pressable(
-                      onTap: () => context.push('/stats/all'),
+                if (records.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  Flexible(
+                    flex: 2,
+                    child: AppButton(
+                      label: '全部数据',
                       semanticLabel: '查看全部数据',
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '全部数据',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: tokens.accent,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          AppIcons.chevronRight(
-                            size: 14,
-                            color: tokens.accent,
-                            strokeWidth: 2,
-                          ),
-                        ],
-                      ),
+                      onTap: () => context.push('/stats/all'),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      trailing: AppIcons.chevronRight(
+                          size: 14, color: tokens.accent, strokeWidth: 2),
                     ),
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 18),
             if (stats.isEmpty)
               EmptyState(
-                icon: AppIcons.chart(
-                    size: 30, color: tokens.accent, strokeWidth: 1.6),
+                icon: FeatureIcon.statistics
+                    .build(size: 30, color: tokens.accent),
                 title: '暂无统计数据',
                 body: '记录几晚睡眠后，这里会显示时长趋势、评分与声音分析。',
               )
@@ -135,7 +126,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     for (final period in StatsPeriod.values)
                       SegmentOption(value: period, label: period.label),
                   ],
-                  expand: true,
+                  fontSize: 14,
                   selected: _period,
                   onChanged: (period) => setState(() {
                     _period = period;
@@ -201,7 +192,7 @@ class _DurationChartCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final showDayLabels = stats.period.days <= 14;
+
     final barGap = stats.period.days > 14 ? 3.0 : 8.0;
 
     return QuietSurface(
@@ -212,26 +203,14 @@ class _DurationChartCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              FeatureIcon.statistics.build(size: 22, color: tokens.accent),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '每日睡眠时长',
-                      style: TextStyle(
-                        fontSize: 12,
+                child: Text('每日睡眠时长',
+                    style: TextStyle(
+                        fontSize: 17,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.96,
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '柱高代表时长 · 蓝线为 7 小时目标',
-                      style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                    ),
-                  ],
-                ),
+                        color: tokens.textPrimary)),
               ),
               Text(
                 '平均 ${stats.averageHours!.toStringAsFixed(1)}h',
@@ -250,7 +229,7 @@ class _DurationChartCard extends StatelessWidget {
             children: [
               // Y axis: ceiling, the 7h target, and the floor.
               SizedBox(
-                width: 30,
+                width: 44,
                 height: _chartHeight,
                 child: Stack(
                   children: [
@@ -260,7 +239,7 @@ class _DurationChartCard extends StatelessWidget {
                       child: Text(
                         '${stats.chartCeiling.toStringAsFixed(0)}h',
                         style: AppTheme.num(context,
-                            size: 10, color: tokens.textMuted),
+                            size: 12, color: tokens.textMuted),
                       ),
                     ),
                     Positioned(
@@ -268,10 +247,10 @@ class _DurationChartCard extends StatelessWidget {
                           _chartHeight * stats.targetHeightPercent / 100 - 6,
                       right: 0,
                       child: Text(
-                        '7h',
+                        '目标 7h',
                         style: AppTheme.num(
                           context,
-                          size: 10,
+                          size: 12,
                           color: tokens.accent,
                         ),
                       ),
@@ -282,7 +261,7 @@ class _DurationChartCard extends StatelessWidget {
                       child: Text(
                         '${stats.chartFloor.toStringAsFixed(0)}h',
                         style: AppTheme.num(context,
-                            size: 10, color: tokens.textMuted),
+                            size: 12, color: tokens.textMuted),
                       ),
                     ),
                   ],
@@ -299,7 +278,8 @@ class _DurationChartCard extends StatelessWidget {
                     final slot = (constraints.maxWidth -
                             barGap * (stats.entries.length - 1)) /
                         stats.entries.length;
-                    final showEventIcons = slot >= 24;
+                    final showEventIcons = slot >= 30;
+                    final showDayLabels = slot >= 26;
                     final selectedIndex = selected == null
                         ? -1
                         : stats.entries
@@ -315,24 +295,17 @@ class _DurationChartCard extends StatelessWidget {
                             key: statsDurationChartKey,
                             clipBehavior: Clip.none,
                             children: [
-                              // Baseline, target and ceiling rules.
-                              for (final fraction in [
-                                0.0,
-                                stats.targetHeightPercent / 100,
-                                1.0,
-                              ])
-                                Positioned(
-                                  left: 0,
-                                  right: 0,
-                                  bottom: _chartHeight * fraction,
-                                  child: Container(
-                                    height: 1,
-                                    color: fraction ==
-                                            stats.targetHeightPercent / 100
-                                        ? tokens.accent.withValues(alpha: 0.72)
-                                        : tokens.border.withValues(alpha: 0.55),
-                                  ),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: _chartHeight *
+                                    stats.targetHeightPercent /
+                                    100,
+                                child: Container(
+                                  height: 1,
+                                  color: tokens.accent.withValues(alpha: 0.48),
                                 ),
+                              ),
                               Positioned.fill(
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -345,7 +318,7 @@ class _DurationChartCard extends StatelessWidget {
                                         entry: entry,
                                         percent: stats.barPercentFor(entry),
                                         selected: selected?.id == entry.id,
-                                        showLabel: showDayLabels &&
+                                        showLabel: slot >= 42 &&
                                             selected?.id != entry.id,
                                         onTap: () {
                                           AppHaptics.select();
@@ -383,7 +356,7 @@ class _DurationChartCard extends StatelessWidget {
                                         entry.dayLabel,
                                         style: AppTheme.num(
                                           context,
-                                          size: 10,
+                                          size: 12,
                                           color: tokens.textMuted,
                                         ),
                                       ),
@@ -397,23 +370,18 @@ class _DurationChartCard extends StatelessWidget {
                                     // 梦话夜数」里一直有，信息没有丢。
                                     if (showEventIcons)
                                       SizedBox(
-                                        height: 12,
+                                        height: 16,
                                         child: Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
                                           children: [
                                             if (entry.hasSnore)
-                                              AppIcons.snore(
-                                                size: 10,
-                                                color: tokens.accentBlue,
-                                                strokeWidth: 1.5,
-                                              ),
+                                              FeatureIcon.snore.build(
+                                                  size: 12, color: tokens.warn),
                                             if (entry.hasTalk)
-                                              AppIcons.bubble(
-                                                size: 10,
-                                                color: tokens.accentViolet,
-                                                strokeWidth: 1.5,
-                                              ),
+                                              FeatureIcon.talk.build(
+                                                  size: 12,
+                                                  color: tokens.accentBlue),
                                           ],
                                         ),
                                       ),
@@ -430,41 +398,36 @@ class _DurationChartCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Divider(height: 1, color: tokens.border),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '点按柱状图查看当晚摘要',
-                  style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                ),
-              ),
-              if (selected != null)
-                Pressable(
-                  onTap: () => onOpenDetail(selected!),
-                  child: Text(
-                    '查看 ${selected!.dateLabel.substring(5)} 详情',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.accent,
-                    ),
-                  ),
-                )
-              else
+          if (selected case final entry?) ...[
+            const SizedBox(height: 14),
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 8,
+              overflowAlignment: OverflowBarAlignment.end,
+              overflowSpacing: 4,
+              children: [
                 Text(
-                  '近 ${stats.period.days} 天',
-                  style: AppTheme.num(
-                    context,
-                    size: 14,
-                    weight: FontWeight.w600,
-                    color: tokens.textSecondary,
-                  ),
+                  [
+                    '质量${entry.quality?.label ?? '未评'}',
+                    if (entry.hasSnore) '打鼾',
+                    if (entry.hasTalk) '梦话',
+                    if (entry.soundClips.isEmpty)
+                      '无声音记录'
+                    else if (!entry.hasSnore && !entry.hasTalk)
+                      '${entry.soundClips.length} 段声音记录',
+                  ].join(' · '),
+                  style: TextStyle(fontSize: 14, color: tokens.textSecondary),
                 ),
-            ],
-          ),
+                AppButton(
+                  label: '查看 ${entry.dateLabel.substring(5)} 详情',
+                  onTap: () => onOpenDetail(entry),
+                  variant: AppButtonVariant.tonal,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -489,18 +452,18 @@ class _Bar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final color = durationBandColor(tokens, entry.durationHours);
+    final color = durationBarColor(tokens, entry.durationHours);
     final selectionOutline = Color.lerp(color, Colors.white, 0.2)!;
 
-    return Semantics(
+    return Pressable(
       key: statsDurationBarKey(entry.id),
-      button: true,
       selected: selected,
-      label:
+      haptic: false,
+      scale: 1,
+      semanticLabel:
           '选择 ${entry.dateLabel}，睡眠 ${entry.durationHours.toStringAsFixed(1)} 小时',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+      onTap: onTap,
+      child: ExcludeSemantics(
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -514,9 +477,9 @@ class _Bar extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: AppTheme.num(
                     context,
-                    size: 10,
+                    size: 12,
                     weight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected ? color : tokens.textSecondary,
+                    color: selected ? tokens.textPrimary : tokens.textSecondary,
                   ),
                 ),
               ),
@@ -530,9 +493,20 @@ class _Bar extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: AppDurations.control,
                   curve: AppMotion.standardCurve,
+                  width: 38,
                   height: (percent / 100 * 160).clamp(6.0, 160.0),
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.72),
+                    color: color,
+                    gradient: Theme.of(context).brightness == Brightness.dark
+                        ? LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              color,
+                              Color.lerp(color, tokens.bgCardSolid, 0.14)!
+                            ],
+                          )
+                        : null,
                     borderRadius:
                         const BorderRadius.vertical(top: Radius.circular(5)),
                     border: selected
@@ -615,7 +589,7 @@ class _SelectedDurationLabel extends StatelessWidget {
           maxLines: 1,
           style: AppTheme.num(
             context,
-            size: 11,
+            size: 13,
             weight: FontWeight.w700,
             color: tokens.textPrimary,
           ).copyWith(
@@ -647,28 +621,15 @@ class _SoundSummary extends StatelessWidget {
         children: [
           Expanded(
             child: _SoundSummaryItem(
-              icon: AppIcons.snore(
-                size: 19,
-                color: tokens.accent,
-                strokeWidth: 1.5,
-              ),
+              icon: FeatureIcon.snore.build(size: 19, color: tokens.warn),
               label: '打鼾夜数',
               value: '${stats.snoreNights}',
             ),
           ),
-          Container(
-            width: 1,
-            height: 38,
-            margin: const EdgeInsets.symmetric(horizontal: 20),
-            color: tokens.border,
-          ),
+          const SizedBox(width: 24),
           Expanded(
             child: _SoundSummaryItem(
-              icon: AppIcons.bubble(
-                size: 19,
-                color: tokens.accent,
-                strokeWidth: 1.5,
-              ),
+              icon: FeatureIcon.talk.build(size: 19, color: tokens.accentBlue),
               label: '梦话夜数',
               value: '${stats.talkNights}',
             ),
@@ -703,7 +664,7 @@ class _SoundSummaryItem extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: TextStyle(fontSize: 10, color: tokens.textMuted),
+                style: TextStyle(fontSize: 13, color: tokens.textMuted),
               ),
               const SizedBox(height: 4),
               Text.rich(
@@ -721,7 +682,7 @@ class _SoundSummaryItem extends StatelessWidget {
                     TextSpan(
                       text: ' 晚',
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: 13,
                         color: tokens.textMuted,
                       ),
                     ),
@@ -760,15 +721,12 @@ class _TranscriptCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          for (var index = 0; index < items.length; index++) ...[
-            if (index > 0) Divider(height: 1, color: tokens.border),
-            _TranscriptRow(item: items[index]),
-          ],
+          for (final item in items) _TranscriptRow(item: item),
           const SizedBox(height: 8),
           Text(
             '转录内容来自夜间录音，仅供参考，不构成医疗建议。',
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 13,
               height: 1.5,
               color: tokens.textMuted,
             ),
@@ -801,7 +759,7 @@ class _TranscriptRow extends StatelessWidget {
             '$date · ${item.clip.timeLabel}',
             style: AppTheme.num(
               context,
-              size: 10,
+              size: 12,
               weight: FontWeight.w400,
               color: tokens.textMuted,
             ),

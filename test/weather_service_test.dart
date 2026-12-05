@@ -142,6 +142,29 @@ void main() {
     );
   });
 
+  test('城市名缺失或为空时仍解析天气实况', () {
+    const weather = {
+      'temperature': 24.4,
+      'temperatureMax': 27,
+      'temperatureMin': 19,
+      'weatherCode': 1,
+      'weatherText': '多云',
+      'weatherEmoji': '⛅',
+      'isDay': false,
+      'windspeed': 12,
+    };
+
+    for (final payload in [
+      weather,
+      {...weather, 'city': '  '}
+    ]) {
+      final snapshot = WeatherSnapshot.fromJson(payload);
+      expect(snapshot.city, isNull);
+      expect(snapshot.temperature, 24.4);
+      expect(snapshot.weatherText, '多云');
+    }
+  });
+
   test('provider 层把请求失败上报为埋点，异常继续往上抛', () async {
     final log = _RecordingLog();
     final client = MockClient(
@@ -151,6 +174,8 @@ void main() {
       overrides: [
         eventLogProvider.overrideWithValue(log),
         weatherHttpClientProvider.overrideWithValue(client),
+        // 接口地址现在是构建时注入的，测试里必须显式给一个，否则不会发请求。
+        weatherBaseUrlProvider.overrideWithValue('http://localhost:8080/api'),
         deviceLocationProvider.overrideWithValue(const _StaticLocation()),
       ],
     );
@@ -192,6 +217,7 @@ void main() {
       overrides: [
         eventLogProvider.overrideWithValue(log),
         weatherHttpClientProvider.overrideWithValue(client),
+        weatherBaseUrlProvider.overrideWithValue('http://localhost:8080/api'),
         deviceLocationProvider.overrideWithValue(const _StaticLocation()),
       ],
     );
@@ -199,6 +225,92 @@ void main() {
 
     await container.read(weatherProvider.future);
 
+    expect(log.events, isEmpty);
+  });
+
+  group('接口基址解析', () {
+    test('显式配置优先于一切，连本地都不探', () async {
+      var probed = false;
+      final url = await resolveWeatherApiBaseUrl(
+        configuredUrl: ' https://api.example.com/api ',
+        debug: true,
+        probe: (_) async {
+          probed = true;
+          return true;
+        },
+      );
+      expect(url, 'https://api.example.com/api');
+      expect(probed, isFalse);
+    });
+
+    test('debug 下本地服务在跑就用本地', () async {
+      final url = await resolveWeatherApiBaseUrl(
+        configuredUrl: '',
+        debug: true,
+        probe: (baseUrl) async => baseUrl == 'http://10.0.2.2:8080/api',
+      );
+      expect(url, 'http://10.0.2.2:8080/api');
+    });
+
+    test('debug 下本地没起服务、也没注入地址，就不发请求', () async {
+      // 仓库里没有兜底的线上地址，开源检出直接 `flutter run` 就是这个状态：
+      // 空串即「这次不请求」，不是失败。
+      final url = await resolveWeatherApiBaseUrl(
+        configuredUrl: '',
+        debug: true,
+        probe: (_) async => false,
+      );
+      expect(url, '');
+    });
+
+    test('发布构建只认注入地址，不探测本机', () async {
+      var probed = false;
+      final url = await resolveWeatherApiBaseUrl(
+        configuredUrl: 'https://api.example.com/api',
+        debug: false,
+        probe: (_) async {
+          probed = true;
+          return true;
+        },
+      );
+      expect(url, 'https://api.example.com/api');
+      expect(probed, isFalse);
+    });
+
+    test('发布构建没注入地址时返回空串', () async {
+      final url = await resolveWeatherApiBaseUrl(
+        configuredUrl: '   ',
+        debug: false,
+        probe: (_) async => true,
+      );
+      expect(url, '');
+    });
+  });
+
+  test('没有注入接口地址、本机也没服务时不发请求', () async {
+    final log = _RecordingLog();
+    var requested = false;
+    // 本机探测要失败（404），否则 debug 下会「探到本地服务」而照常请求。
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/health')) return http.Response('', 404);
+      requested = true;
+      return http.Response('{}', 200);
+    });
+    final container = ProviderContainer(
+      overrides: [
+        eventLogProvider.overrideWithValue(log),
+        weatherHttpClientProvider.overrideWithValue(client),
+        weatherBaseUrlProvider.overrideWithValue(''),
+        deviceLocationProvider.overrideWithValue(const _StaticLocation()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await expectLater(
+      container.read(weatherProvider.future),
+      completion(isNull),
+    );
+    expect(requested, isFalse);
     expect(log.events, isEmpty);
   });
 }

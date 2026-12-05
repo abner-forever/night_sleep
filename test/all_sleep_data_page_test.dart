@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/config/app_config.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
@@ -114,7 +114,8 @@ void main() {
       {for (final bar in chartOf(tester).bars) bar.label: bar.value};
 
   bool nextEnabled(WidgetTester tester) =>
-      tester.widget<Pressable>(find.byKey(periodNextButtonKey)).onTap != null;
+      tester.widget<AppIconButton>(find.byKey(periodNextButtonKey)).onTap !=
+      null;
 
   Future<void> tapSegment(WidgetTester tester, String label) async {
     await tester.tap(find.text(label));
@@ -208,7 +209,7 @@ void main() {
 
     expect(nextEnabled(tester), isFalse, reason: '开局就在最新一条所在的周期');
     expect(
-      tester.widget<Pressable>(find.byKey(periodPreviousButtonKey)).onTap,
+      tester.widget<AppIconButton>(find.byKey(periodPreviousButtonKey)).onTap,
       isNotNull,
       reason: '往前翻没有边界',
     );

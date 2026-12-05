@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:night_sleep/app/app_shell.dart';
+import 'package:night_sleep/core/widgets/ios_glass_view.dart';
 import 'package:night_sleep/core/widgets/subpage.dart';
 import 'package:night_sleep/features/session/presentation/widgets/hold_to_finish_button.dart';
 import 'package:night_sleep/features/sleep/presentation/sheets/sound_card.dart';
@@ -29,10 +31,12 @@ void main() {
 
   /// How long each screen is held. The sampler runs every ~1.3s, so this is
   /// several frames per screen.
-  const hold = Duration(seconds: 5);
+  const hold = Duration(
+    seconds: int.fromEnvironment('SCREEN_TOUR_HOLD_SECONDS', defaultValue: 5),
+  );
 
   Future<void> settle(WidgetTester tester) async {
-    // 先推一帧：刚触发的导航（比如点「开始入睡」）要在这一帧之后才把目标页建出来，
+    // 先推一帧：刚触发的导航（比如点「进入睡眠模式」）要在这一帧之后才把目标页建出来，
     // 会话页的判据才有意义。
     await tester.pump();
     // 会话页两态（v3.2 的进行中、v3.3 的入睡前）的背景都是一个 60 秒循环的夜景动画，
@@ -46,7 +50,11 @@ void main() {
       return;
     }
     try {
-      await tester.pumpAndSettle(const Duration(seconds: 2));
+      await tester.pumpAndSettle(
+        const Duration(milliseconds: 200),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 4),
+      );
     } catch (_) {
       // Several screens animate forever — the home ring, the waveform
       // indicator — so settling is best-effort by design.
@@ -96,7 +104,11 @@ void main() {
   /// 「睡眠洞察」实测落在 y=821.8、屏高 874，正好被那条胶囊压住。
   /// 试过补 `ensureVisible` + 额外 `drag`，结果整趟巡检卡死（2026-10-02），已回退；
   /// 那一步的代价由 [step] 的复位兜住，不连坐。
-  Future<void> tapText(WidgetTester tester, String text) async {
+  Future<void> tapText(
+    WidgetTester tester,
+    String text, {
+    bool reveal = false,
+  }) async {
     final finder = find.text(text);
     if (finder.evaluate().isEmpty) {
       // A `ListView` does not build what is below the fold, so an item that is
@@ -112,28 +124,23 @@ void main() {
         throw StateError('找不到「$text」');
       }
     }
+    if (reveal) await tester.ensureVisible(finder.first);
     await tester.tap(finder.first);
     await settle(tester);
   }
 
-  /// 同 [tapText]，但按子串找——会话页那条摘要读作「白噪音 · 音量 50%」，
-  /// 音量是变的，整串匹配不上。
-  Future<void> tapContaining(WidgetTester tester, String text) async {
-    final finder = find.textContaining(text);
-    if (finder.evaluate().isEmpty) {
-      try {
-        await tester.scrollUntilVisible(
-          finder,
-          240,
-          scrollable: find.byType(Scrollable).first,
-          maxScrolls: 12,
-        );
-      } catch (_) {
-        throw StateError('找不到「$text」');
-      }
+  Future<void> selectTab(WidgetTester tester, AppTab tab) async {
+    final nativeTabs = find.byWidgetPredicate(
+      (widget) =>
+          widget is IosGlassView && widget.control == IosGlassControl.tabs,
+    );
+    if (nativeTabs.evaluate().isNotEmpty) {
+      // 巡检测试注入的是 Flutter 触摸事件，通过回调切页以便拍到 UIKit 控件。
+      tester.widget<IosGlassView>(nativeTabs).onAction(tab.index);
+      await settle(tester);
+    } else {
+      await tapText(tester, tab.label);
     }
-    await tester.tap(finder.first);
-    await settle(tester);
   }
 
   /// 长按「结束睡眠」并显式推帧。
@@ -155,12 +162,17 @@ void main() {
   /// Leaves whatever is on top. `pageBack()` is unusable here: sub-pages carry
   /// the design's own back pill rather than an AppBar.
   Future<void> goBack(WidgetTester tester) async {
-    final pill = find.descendant(
-      of: find.byType(Subpage),
-      matching: find.byType(GestureDetector),
-    );
+    final pill = find.byType(SubpageBackButton);
     if (pill.evaluate().isNotEmpty) {
-      await tester.tap(pill.first);
+      final nativeBack = find.descendant(
+        of: pill,
+        matching: find.byType(IosGlassView),
+      );
+      if (nativeBack.evaluate().isNotEmpty) {
+        tester.widget<IosGlassView>(nativeBack).onAction(null);
+      } else {
+        await tester.tap(pill.first);
+      }
       await settle(tester);
       return;
     }
@@ -202,8 +214,8 @@ void main() {
     });
 
     // ── 会话页：入睡前态 ───────────────────────────────────────────────────
-    // **趁状态干净时走**：会话要「先开一个」才到得了，而开完会把首页从「开始入睡」
-    // 换成「正在睡眠」。放在首页步骤之后、其余步骤之前，末尾按住到底把会话结束，
+    // **趁状态干净时走**：会话要「先开一个」才到得了，而开完会把首页从「进入睡眠模式」
+    // 换成「返回睡眠会话」。放在首页步骤之后、其余步骤之前，末尾按住到底把会话结束，
     // 首页也就还原了——顺带把「按住 → 评星」这条链路也拍进巡检。
     //
     // v3.3 起进页面还**没有**开始记录：首页那颗按钮只进页面，页内那颗「开始睡眠」
@@ -217,11 +229,11 @@ void main() {
       await settle(tester);
       await goHome(tester);
 
-      // 上一轮巡检可能留下一个没结束的会话，那首页就没有「开始入睡」。
-      if (find.text('开始入睡').evaluate().isNotEmpty) {
-        await tapText(tester, '开始入睡');
+      // 上一轮巡检可能留下一个没结束的会话，那首页就没有「进入睡眠模式」。
+      if (find.text('进入睡眠模式').evaluate().isNotEmpty) {
+        await tapText(tester, '进入睡眠模式');
       } else {
-        await tapContaining(tester, '正在睡眠');
+        await tapText(tester, '返回睡眠会话');
       }
       await settle(tester);
 
@@ -233,7 +245,7 @@ void main() {
     });
 
     // 打开白噪音底部弹窗：**入口在这一屏**（进行中那一屏照原型只回显，不给入口）。
-    // 拍完必须收掉——它是模态弹窗，会盖住下面的内容。
+    // 拍完用「完成」收起面板，再进入下一步。
     await step(tester, 'session-noise', () async {
       await tapText(tester, '完整设置');
       await Future<void>.delayed(hold);
@@ -243,21 +255,11 @@ void main() {
       }
     });
 
-    // **真的选中一个音，并把弹窗再打开一次。**
-    //
-    // 这一步是 2026-10-03 在 macOS 上撞见 `PathNotFoundException` 之后补的：整条巡检
-    // 里只有这里会走到 `NoisePlayer` 的真实合成与落盘，而在此之前脚本只开弹窗、从不选
-    // 声音——等于那条路径一次也没被走过，报错自然也就没被拦住。选中会真的出声，所以
-    // 紧接着点「关闭」那格停掉；`_ensureFile` 的落盘断言另有一条不需要界面的
-    // `integration_test/noise_playback_test.dart` 钉着，这里管的是「界面上点了有没有事」。
+    // 重新打开弹窗，播放实际打包的「风」，取景后停播。
     await step(tester, 'session-noise-play', () async {
       await tapText(tester, '完整设置');
       await Future<void>.delayed(hold);
-      // **弹窗里那几格要用宫格限定住。** 弹窗是叠在入睡前那一屏上的，底下那棵树
-      // 还在——「雨声 / 海浪 / 棕噪音 / 风扇」四个标签在常用白噪音四格里也各有一份，
-      // 直接 `find.text('风扇')` 会命中两个，`ensureVisible` 当场抛
-      // `Bad state: Too many elements`（2026-10-03 实测，还把后面三步一起带塌）。
-      // 整个 `lib/` 里只有这个弹窗用 `GridView`，拿它做范围最准。
+      // 底下的常用白噪音也可能出现同名项，因此把查找范围限定在面板宫格内。
       Finder tile(String label) => find.descendant(
             of: find.byType(GridView),
             matching: find.text(label),
@@ -265,11 +267,11 @@ void main() {
 
       // 面板是 `SingleChildScrollView`，小屏上宫格可能有一半在折线以下；
       // `tapText` 只在「找不到」时才滚，所以这里显式滚到可见再点。
-      await tester.ensureVisible(tile('风扇'));
+      await tester.ensureVisible(tile('风'));
       await settle(tester);
-      await tester.tap(tile('风扇'));
+      await tester.tap(tile('风'));
       await settle(tester);
-      // 合成要几十毫秒，起播还要过一层平台通道。
+      // 等待资源通过平台通道开始播放。
       await Future<void>.delayed(hold);
 
       // 失败文案是红色的那一行（`noise.failure`）。它出现就意味着声音没出来，
@@ -305,30 +307,32 @@ void main() {
       await Future<void>.delayed(hold);
     });
 
-    // 长按到底 → 评星弹层；跳过收尾，把首页还原成「开始入睡」。
+    // 长按到底后，已有足够时长的会话进入评星，本轮刚创建的短会话可以丢弃。
     await step(tester, 'session-finish', () async {
       await holdFinishButton(tester, 25);
       await Future<void>.delayed(hold);
       if (find.text('跳过').evaluate().isNotEmpty) {
         await tester.tap(find.text('跳过'));
         await settle(tester);
+      } else if (find.text('丢弃这次会话').evaluate().isNotEmpty) {
+        await tapText(tester, '丢弃这次会话', reveal: true);
       }
     });
 
     await step(tester, 'review', () async {
-      await tapText(tester, '回顾');
+      await selectTab(tester, AppTab.log);
       await Future<void>.delayed(hold);
     });
 
     await step(tester, 'stats', () async {
-      await tapText(tester, '统计');
+      await selectTab(tester, AppTab.stats);
       await Future<void>.delayed(hold);
       await tapText(tester, '30天');
       await Future<void>.delayed(hold);
     });
 
     await step(tester, 'settings', () async {
-      await tapText(tester, '设置');
+      await selectTab(tester, AppTab.settings);
       await Future<void>.delayed(hold);
     });
 
@@ -358,14 +362,16 @@ void main() {
     });
 
     await step(tester, 'settings-demo', () async {
-      await tapText(tester, '演示数据');
+      await tapText(tester, '睡眠数据管理', reveal: true);
+      await tapText(tester, '演示数据', reveal: true);
       await Future<void>.delayed(hold);
+      await goBack(tester);
       await goBack(tester);
     });
 
     await step(tester, 'detail-sheet', () async {
-      await tapText(tester, '首页');
-      await tapText(tester, '详情');
+      await selectTab(tester, AppTab.home);
+      await tapText(tester, '最近一次睡眠', reveal: true);
       await Future<void>.delayed(hold);
       // Expanded, so the waveform and transcript are on screen too.
       //
@@ -373,22 +379,18 @@ void main() {
       // 与标注选项里的那一项。`find.text('打鼾')` 因此会命中两个 widget，
       // `tester.tap` 直接抛「Found 2 widgets」。这里要的是展开那张卡，所以认
       // `SoundCard` 本身。
-      final card = find.byType(SoundCard).first;
-      if (card.evaluate().isEmpty) {
-        await tester.scrollUntilVisible(
-          card,
-          240,
-          scrollable: find.byType(Scrollable).first,
-          maxScrolls: 12,
-        );
+      final cards = find.byType(SoundCard);
+      if (cards.evaluate().isNotEmpty) {
+        final card = cards.first;
+        await tester.ensureVisible(card);
+        await tester.tap(card);
+        await Future<void>.delayed(hold);
       }
-      await tester.tap(card);
-      await Future<void>.delayed(hold);
       await goBack(tester);
     });
 
     await step(tester, 'noise-sheet', () async {
-      await tapText(tester, '白噪音');
+      await tapText(tester, '助眠音效', reveal: true);
       await Future<void>.delayed(hold);
     });
   });

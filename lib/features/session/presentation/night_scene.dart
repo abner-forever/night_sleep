@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 会话页的夜景氛围。id 与中文标签逐字取自原型的 `SLEEP_SCENES`。
 enum NightScene {
@@ -28,31 +28,31 @@ enum NightScene {
   Gradient get photoTint => switch (this) {
         NightScene.aurora => _css(
             160,
-            const [Color(0xAD103C64), Color(0x661B6E70), Color(0xFF061426)],
+            const [Color(0xAD103C64), Color(0x661B6E70), Color(0xFF192A22)],
             const [0, .35, .90]),
         NightScene.ocean => _css(
-            180, const [Color(0x88071B3B), Color(0xFF061426)], const [0, .90]),
+            180, const [Color(0x88071B3B), Color(0xFF192A22)], const [0, .90]),
         NightScene.moon => _css(
             180,
-            const [Color(0xBD153665), Color(0x66061426), Color(0xFF061426)],
+            const [Color(0xBD153665), Color(0x66061426), Color(0xFF192A22)],
             const [0, .35, .90]),
         NightScene.cloud => _css(
             180,
-            const [Color(0x994C6286), Color(0x6616395B), Color(0xFF061426)],
+            const [Color(0x994C6286), Color(0x6616395B), Color(0xFF192A22)],
             const [0, .40, .95]),
         NightScene.firefly => _css(
-            180, const [Color(0xB30C2847), Color(0xFF061426)], const [0, .95]),
+            180, const [Color(0xB30C2847), Color(0xFF192A22)], const [0, .95]),
         NightScene.galaxy => _css(
             160,
-            const [Color(0xB3302C67), Color(0xB316254A), Color(0xFF061426)],
+            const [Color(0xB3302C67), Color(0xB316254A), Color(0xFF192A22)],
             const [0, .40, .95]),
         NightScene.rain => _css(
-            180, const [Color(0xA80C2847), Color(0xFF061426)], const [0, .95]),
+            180, const [Color(0xA80C2847), Color(0xFF192A22)], const [0, .95]),
         NightScene.meteor => _css(180, const [
-            Color(0xEB0B3979),
-            Color(0x80183F76),
-            Color(0xC7061426),
-            Color(0xFF061426)
+            Color(0xEB787957),
+            Color(0x80566A57),
+            Color(0xC7192A22),
+            Color(0xFF192A22)
           ], const [
             0,
             .35,
@@ -76,7 +76,7 @@ enum NightScene {
   /// 整页底色，逐字取自 `.sleep-scene-*`。
   Gradient get background => switch (this) {
         NightScene.meteor => _css(
-            165, [const Color(0xFF11162A), const Color(0xFF080B16)], [0, .72]),
+            165, [const Color(0xFF495E4D), const Color(0xFF192A22)], [0, .72]),
         NightScene.aurora => _css(165, [
             const Color(0xFF071D29),
             const Color(0xFF0A1224),
@@ -150,7 +150,7 @@ enum NightScene {
         NightScene.meteor => const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF1B2340), Color(0xFF11162A)]),
+            colors: [Color(0xFF1B2340), Color(0xFF495E4D)]),
         NightScene.aurora => _css(145, [
             const Color(0xFF0B3A3A),
             const Color(0xFF172850),

@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/database/app_database.dart' show AppDatabase;
 import 'package:night_sleep/core/theme/app_tokens.dart';
@@ -206,7 +206,8 @@ void main() {
 
     expect(find.text('无法读取记录'), findsOneWidget);
     expect(find.text('从备份恢复'), findsOneWidget);
-    expect(find.textContaining('数据库坏了'), findsOneWidget);
+    expect(find.textContaining('数据库坏了'), findsNothing);
+    expect(find.text('重新读取'), findsOneWidget);
     // 库里可能有一堆记录，只是这一刻读不出来——把它说成「没有」就是替用户下了
     // 一个没根据的结论，那正是这一页最不该犯的错。
     expect(find.text('暂无可导出的记录'), findsNothing);

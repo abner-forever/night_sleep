@@ -23,54 +23,35 @@ abstract final class AppConfig {
   /// `source` value marking bundled sample rows.
   static const String demoSource = 'demo';
 
-  /// Beta 测试分支使用的 Cloudflare Worker Preview。
-  static const String betaWeatherApiBaseUrl =
-      'https://beta-night-sleep.abner-foreverheart.workers.dev/api';
-
-  /// 正式分支使用的 Cloudflare Worker Production。
-  static const String productionWeatherApiBaseUrl =
-      'https://night-sleep.abner-foreverheart.workers.dev/api';
-
-  /// 天气接口基址。
+  /// 天气接口基址，**只从构建时注入**（`--dart-define=WEATHER_API_BASE_URL=...`）。
   ///
-  /// 发布构建由工作流传入分支名，自动选择 Beta Preview 或 Production Worker。
-  /// debug 默认连接本机 NestJS 服务；Android 模拟器使用宿主机的 10.0.2.2。
-  static String get weatherApiBaseUrl {
-    const configured = String.fromEnvironment(
-      'WEATHER_API_BASE_URL',
-      defaultValue: '',
-    );
-    const releaseChannel = String.fromEnvironment(
-      'APP_RELEASE_CHANNEL',
-      defaultValue: '',
-    );
-    return resolveWeatherApiBaseUrl(
-      configuredUrl: configured,
-      releaseChannel: releaseChannel,
-      debug: kDebugMode,
-      platform: defaultTargetPlatform,
-    );
-  }
+  /// 仓库里不保存线上地址：这是公开仓库，接口域名没必要写进源码。注入有两条路：
+  ///
+  /// - 发布包：GitHub Actions 按分支挂到对应的 Environment（`server-beta` /
+  ///   `server-prod`），从里面的 `WEATHER_API_BASE_URL` 变量取值后写进这个变量
+  ///   （见 `android.yml`）；
+  /// - 本地调试：未入库的 `.env.local`，
+  ///   `flutter run --dart-define-from-file=.env.local`（`tool/run_local.sh` 的用法）。
+  ///
+  /// 两条路都没提供时是空串，此时**不发任何天气请求**——首页那张卡不出现。
+  /// 这是「没有的能力就显示为没有」，不是错误状态。
+  ///
+  /// 值必须带 `/api` 前缀，且是 `https://`：release 构建不允许明文 HTTP
+  /// （Android `network_security_config.xml` 与 iOS `Info.plist` 都没开对线上的例外）。
+  static const String weatherApiBaseUrl = String.fromEnvironment(
+    'WEATHER_API_BASE_URL',
+    defaultValue: '',
+  );
 
-  static String resolveWeatherApiBaseUrl({
-    required String configuredUrl,
-    required String releaseChannel,
-    required bool debug,
-    required TargetPlatform platform,
-  }) {
-    final configured = configuredUrl.trim();
-    if (configured.isNotEmpty) return configured;
-    if (debug) {
-      return platform == TargetPlatform.android
-          ? 'http://10.0.2.2:8080/api'
-          : 'http://localhost:8080/api';
-    }
-    return switch (releaseChannel.trim()) {
-      'beta' => betaWeatherApiBaseUrl,
-      'main' => productionWeatherApiBaseUrl,
-      _ => '',
-    };
-  }
+  /// debug 构建下本地开发服务的候选地址，按顺序探测。
+  ///
+  /// `localhost` 覆盖 iOS 模拟器与 `adb reverse tcp:8080 tcp:8080`；
+  /// `10.0.2.2` 是 Android 模拟器映射宿主机的专用地址——**真机上它不存在**，
+  /// 连过去是静默丢包，所以探测必须带短超时（见 `weather_service.dart`）。
+  static const List<String> debugLocalWeatherApiBaseUrls = [
+    'http://localhost:8080/api',
+    'http://10.0.2.2:8080/api',
+  ];
 
   /// 可选城市名。为空时服务端根据请求 IP 解析城市级大致位置。
   static const String weatherLocation = String.fromEnvironment(

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useI18n } from '../../i18n/index.jsx'
 import ThemeToggle from '../ui/ThemeToggle.jsx'
 import Logo from '../ui/Logo.jsx'
-import { ArrowRight, Close, Menu } from '../ui/Icons.jsx'
+import { Close, Menu } from '../ui/Icons.jsx'
 import './Navbar.css'
 
 // 首页区块锚点。用 Link 而非 <a>，避免整页刷新。
@@ -17,6 +17,8 @@ const SECTION_LINKS = [
 export default function Navbar() {
   const { t } = useI18n()
   const { pathname } = useLocation()
+  const headerRef = useRef(null)
+  const toggleRef = useRef(null)
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
 
@@ -33,21 +35,31 @@ export default function Navbar() {
   }, [pathname])
 
   useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : ''
+    if (!open) return
+    const desktop = window.matchMedia('(min-width: 900px)')
+    const closeOnDesktop = () => { if (desktop.matches) setOpen(false) }
+    const closeOutside = (event) => {
+      if (!headerRef.current?.contains(event.target)) setOpen(false)
+    }
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      toggleRef.current?.focus()
+    }
+    desktop.addEventListener('change', closeOnDesktop)
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    document.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = ''
+      desktop.removeEventListener('change', closeOnDesktop)
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+      document.removeEventListener('keydown', onKey)
     }
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
-
   return (
-    <header className={`navbar ${scrolled || open ? 'is-scrolled' : ''}`}>
+    <header ref={headerRef} className={`navbar ${scrolled || open ? 'is-scrolled' : ''}`}>
       <nav className="container navbar__inner" aria-label={t('nav.primary')}>
         <Logo />
 
@@ -65,12 +77,12 @@ export default function Navbar() {
           <ThemeToggle className="navbar__theme" />
 
           <Link className="btn btn--primary btn--sm navbar__cta" to="/download">
-            {t('nav.cta')}
-            <ArrowRight size={15} />
+            {t('nav.download')}
           </Link>
 
           <button
             type="button"
+            ref={toggleRef}
             className="navbar__toggle"
             aria-label={open ? t('nav.closeMenu') : t('nav.openMenu')}
             aria-expanded={open}
@@ -108,8 +120,7 @@ export default function Navbar() {
           to="/download"
           onClick={() => setOpen(false)}
         >
-          {t('nav.cta')}
-          <ArrowRight size={16} />
+          {t('nav.download')}
         </Link>
       </div>
     </header>

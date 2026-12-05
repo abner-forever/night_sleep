@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_basics.dart';
@@ -135,6 +135,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final stackActions = MediaQuery.textScalerOf(context).scale(16) >= 24;
     final backup = _prepared?.backup;
     final missing =
         backup == null ? 0 : backup.clipCount - backup.audioPaths.length;
@@ -155,8 +156,8 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                         color: tokens.textPrimary)),
                 const SizedBox(height: 12),
                 Text(
-                  '默认读取上面导出目录中最新的 ZIP 完整备份或 JSON 存档，'
-                  '需要时也可以换一份。CSV 用于表格查看，不支持恢复。',
+                  '可读取默认导出目录中最新的 ZIP 或 JSON 备份，也可以手动选择文件。'
+                  'CSV 用于表格查看。',
                   style: TextStyle(
                       fontSize: 13, height: 1.6, color: tokens.textSecondary),
                 ),
@@ -172,32 +173,45 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                   label: _busy ? '正在处理…' : '读取备份',
                   subtitle: _location?.label ?? '正在读取默认目录…',
                   onTap: _busy ? null : _chooseDefault,
-                  trailing: Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 68,
-                      minHeight: 40,
-                    ),
-                    alignment: Alignment.center,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '换一份',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _busy
-                            ? Colors.white.withValues(alpha: 0.5)
-                            : Colors.white,
-                      ),
+                  trailing: stackActions
+                      ? null
+                      : Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 68,
+                            minHeight: 44,
+                          ),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: brandActionInk.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '选择文件',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _busy
+                                  ? brandActionInk.withValues(alpha: 0.5)
+                                  : brandActionInk,
+                            ),
+                          ),
+                        ),
+                  onTrailingTap: stackActions ? null : _choose,
+                  trailingSemanticLabel: stackActions ? null : '选择备份文件',
+                ),
+                if (stackActions) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: AppButton(
+                      label: '选择文件',
+                      onTap: _busy ? null : _choose,
+                      variant: AppButtonVariant.outlined,
                     ),
                   ),
-                  onTrailingTap: _choose,
-                  trailingSemanticLabel: '手动选择其他备份文件',
-                ),
+                ],
               ],
             ),
           ),
@@ -235,12 +249,16 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
           ],
           if (_error != null || _result != null) ...[
             const SizedBox(height: 16),
-            Text(_error ?? _result!,
-                style: TextStyle(
-                    fontSize: 13,
-                    height: 1.6,
-                    color:
-                        _error == null ? tokens.textSecondary : tokens.danger)),
+            Semantics(
+              liveRegion: true,
+              child: Text(_error ?? _result!,
+                  style: TextStyle(
+                      fontSize: 13,
+                      height: 1.6,
+                      color: _error == null
+                          ? tokens.textSecondary
+                          : tokens.danger)),
+            ),
           ],
         ],
       ),

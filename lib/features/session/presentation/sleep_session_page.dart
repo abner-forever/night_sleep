@@ -1,13 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_shell.dart';
 import '../../../app/app_toast.dart';
 import '../../../app/night_recording.dart';
+import '../../../app/noise_preview.dart';
 import '../../../app/noise_session.dart';
 import '../../../app/reminder_permission.dart';
 import '../../../app/reminder_sync.dart';
@@ -332,6 +333,7 @@ class _SleepSessionPageState extends ConsumerState<SleepSessionPage>
 
     setState(() => _starting = true);
     final noise = ref.read(noiseSessionControllerProvider);
+    final preview = ref.read(noisePreviewProvider);
     try {
       await ref.read(sessionRepositoryProvider).start(
             now: widget.now,
@@ -343,6 +345,8 @@ class _SleepSessionPageState extends ConsumerState<SleepSessionPage>
             noiseId: noise.activeId,
             noiseVolume: noise.volume,
           );
+      // 确认开始睡眠后结束目录试听，避免把试听音效录进本次会话。
+      await preview.stop();
       // 与收尾同款：会话闹钟（9003）与日常起床提醒（9002）必须成对推导。
       await syncAllReminders(
         ref.read(databaseProvider),
@@ -351,7 +355,9 @@ class _SleepSessionPageState extends ConsumerState<SleepSessionPage>
     } catch (error) {
       if (!mounted) return;
       setState(() => _starting = false);
-      ref.read(toastProvider.notifier).show('开始失败：$error');
+      ref
+          .read(toastProvider.notifier)
+          .show('开始失败：$error', type: ToastType.error);
       return;
     }
 
@@ -401,14 +407,13 @@ class _SleepSessionPageState extends ConsumerState<SleepSessionPage>
 
   /// 起床时刻也只在草稿里改。只有「完成」才提交——滚了轮再点取消不该生效。
   Future<void> _pickWakeTimeDraft() async {
-    var draft = minutesToClock(_draftWakeMinutes);
-    final confirmed = await showPickerSheet(
+    final minutes = await showTimePickerSheet(
       context: context,
       title: '起床闹钟',
-      child: AppTimePicker(value: draft, onChanged: (value) => draft = value),
+      minutes: _draftWakeMinutes,
     );
-    if (confirmed != true || !mounted) return;
-    setState(() => _draftWakeMinutes = clockToMinutes(draft));
+    if (minutes == null || !mounted) return;
+    setState(() => _draftWakeMinutes = minutes);
   }
 
   /// 结束这次会话：评星 → 落库 → 停白噪音 → 撤闹钟 → 切到「回顾」。
@@ -452,7 +457,9 @@ class _SleepSessionPageState extends ConsumerState<SleepSessionPage>
           .finish(now: now, quality: quality);
     } catch (error) {
       if (!mounted) return;
-      ref.read(toastProvider.notifier).show('保存失败：$error');
+      ref
+          .read(toastProvider.notifier)
+          .show('保存失败：$error', type: ToastType.error);
       return;
     }
 
@@ -486,7 +493,9 @@ class _SleepSessionPageState extends ConsumerState<SleepSessionPage>
 
     if (!mounted) return;
     unawaited(AppHaptics.success());
-    ref.read(toastProvider.notifier).show('睡眠记录已保存，补充一下今晚的感受吧。');
+    ref
+        .read(toastProvider.notifier)
+        .show('睡眠记录已保存，补充一下今晚的感受吧。', type: ToastType.success);
     ref.read(activeTabProvider.notifier).state = AppTab.log;
     context.go('/');
   }
@@ -594,7 +603,7 @@ class _SessionBody extends StatelessWidget {
     );
   }
 
-  static const _kHeaderHeight = 40.0;
+  static const _kHeaderHeight = SessionHeader.minHeight;
 
   /// 为 deck 预留的高度。实测手机宽度下，带白噪音的事件行约为 390；
   /// 高估只会把余量交给 hero 上下的空气，低估才会把 deck 推到按钮下面。
@@ -700,40 +709,26 @@ class _LiveDeck extends StatelessWidget {
       key: const ValueKey('sleep-live-deck'),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment(-0.7, -1),
-          end: Alignment(0.7, 1),
-          colors: [NightStyle.deckFillTop, NightStyle.deckFillBottom],
-        ),
+        color: NightStyle.deckFill,
         borderRadius: BorderRadius.circular(NightStyle.deckRadius),
         border: Border.all(color: NightStyle.deckStroke),
-        boxShadow: const [
-          BoxShadow(
-            color: NightStyle.deckShadow,
-            offset: Offset(0, 20),
-            blurRadius: 50,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NightScenePicker(
+            scene: scene,
+            onChanged: onChanged,
+            compact: false,
+          ),
+          const Divider(height: 1, color: NightStyle.controlRowDivider),
+          SessionEventsCard(
+            session: session,
+            now: now,
+            compact: compact,
+            embedded: true,
           ),
         ],
-      ),
-      child: BackdropFilter(
-        filter: NightStyle.deckFilter(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            NightScenePicker(
-              scene: scene,
-              onChanged: onChanged,
-              compact: false,
-            ),
-            const Divider(height: 1, color: NightStyle.controlRowDivider),
-            SessionEventsCard(
-              session: session,
-              now: now,
-              compact: compact,
-              embedded: true,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -787,20 +782,10 @@ class _RejectedSheet extends StatelessWidget {
               },
             ),
             const SizedBox(height: 10),
-            Pressable(
+            AppButton(
+              label: '丢弃这次会话',
               onTap: onDiscard,
-              child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  '丢弃这次会话',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.danger,
-                  ),
-                ),
-              ),
+              variant: AppButtonVariant.destructive,
             ),
             const SizedBox(height: 16),
           ],

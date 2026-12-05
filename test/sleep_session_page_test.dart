@@ -2,11 +2,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 // `material.dart` 不带出 `ValueListenable`，而假录音服务要拿它当返回类型。
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/app.dart';
 import 'package:night_sleep/app/app_shell.dart';
 import 'package:night_sleep/app/app_toast.dart';
@@ -952,7 +952,7 @@ void main() {
     // 「用户点的那一档」与「任意一档」。
     await tester.tap(find.bySemanticsLabel('睡眠质量 极好'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text('保存评分'));
     await tester.pumpAndSettle();
 
     expect(
@@ -1124,10 +1124,11 @@ void main() {
 
     expect(await database.allRecords(), isEmpty);
     expect(find.text('昨晚睡得怎么样？'), findsNothing);
-    // 测试树里没有 ToastOverlay（它活在外壳里），只能直接读 provider。
+    // 单独挂载的会话页通过 provider 检查反馈。
     expect(
       ProviderScope.containerOf(tester.element(find.byType(SleepSessionPage)))
-          .read(toastProvider),
+          .read(toastProvider)
+          ?.message,
       contains('按住不放'),
       reason: '短按必须告诉用户正确的操作方式',
     );

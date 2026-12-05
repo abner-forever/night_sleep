@@ -1,106 +1,205 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_tokens.dart';
-import '../core/widgets/liquid_glass.dart';
-import 'app_shell.dart';
+import '../core/widgets/app_icons.dart';
+import '../core/widgets/app_sheet.dart' show openSheetCount;
 
-/// The most recent transient message, or null. Set it from anywhere with
-/// `ref.read(toastProvider.notifier).show('...')`.
-final toastProvider =
-    NotifierProvider<ToastController, String?>(ToastController.new);
+import 'app_shell.dart' show tabBarReserve;
 
-class ToastController extends Notifier<String?> {
-  @override
-  String? build() => null;
+enum ToastType { info, success, warning, error }
 
-  /// Shows [message] for 3.6s, matching the prototype's dismissal timer.
-  void show(String message) {
-    state = message;
-  }
+@immutable
+class ToastMessage {
+  const ToastMessage(this.message, this.type);
 
-  void clear() {
-    if (state != null) state = null;
-  }
+  final String message;
+  final ToastType type;
 }
 
-/// `app-toast` — a floating pill above the tab bar that fades and lifts in.
+/// 应用当前显示的短消息。每次调用 [ToastController.show] 都会重新计时。
+final toastProvider =
+    NotifierProvider<ToastController, ToastMessage?>(ToastController.new);
+
+class ToastController extends Notifier<ToastMessage?> {
+  @override
+  ToastMessage? build() => null;
+
+  void show(String message, {ToastType type = ToastType.info}) {
+    state = ToastMessage(message, type);
+  }
+
+  void clear() => state = null;
+}
+
+/// 位于路由和弹层上方的非阻塞反馈层。
 class ToastOverlay extends ConsumerStatefulWidget {
-  const ToastOverlay({super.key});
+  const ToastOverlay({required this.child, this.router, super.key});
+
+  final Widget child;
+  final GoRouter? router;
 
   @override
   ConsumerState<ToastOverlay> createState() => _ToastOverlayState();
 }
 
 class _ToastOverlayState extends ConsumerState<ToastOverlay> {
-  static const _visibleFor = Duration(milliseconds: 3600);
+  Timer? _dismissTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(toastProvider, (_, toast) {
+      _dismissTimer?.cancel();
+      if (toast == null) return;
+      final duration = switch (toast.type) {
+        ToastType.info ||
+        ToastType.success =>
+          const Duration(milliseconds: 3600),
+        ToastType.warning || ToastType.error => const Duration(seconds: 5),
+      };
+      _dismissTimer = Timer(duration, ref.read(toastProvider.notifier).clear);
+    }, fireImmediately: true);
+  }
+
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final message = ref.watch(toastProvider);
-
-    ref.listen<String?>(toastProvider, (previous, next) {
-      if (next != null) {
-        // Restart the timer for each new message.
-        Future<void>.delayed(_visibleFor).then((_) {
-          if (mounted && ref.read(toastProvider) == next) {
-            ref.read(toastProvider.notifier).clear();
-          }
-        });
-      }
-    });
-
-    final tokens = AppTokens.of(context);
-    final padding = MediaQuery.paddingOf(context);
-    final visible = message != null;
-
-    return Positioned(
-      left: padding.left + 16,
-      right: padding.right + 16,
-      bottom: pageBottomInset(context),
-      child: IgnorePointer(
-        child: AnimatedSlide(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          offset: visible ? Offset.zero : const Offset(0, 0.75),
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 180),
-            opacity: visible ? 1 : 0,
-            // 从下方顶上来时顺带「长开」一点：只有位移与淡入的话，
-            // 一颗胶囊看起来像被搬进来，而不是弹出来。
-            child: AnimatedScale(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              scale: visible ? 1 : 0.94,
-              child: Center(
-                child: LiquidGlass(
-                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                  blur: 28,
-                  saturation: 1.5,
-                  // 旧实现是「模糊 + 不透明底」，模糊其实被底盖住了；
-                  // 换成半透明的强材质，背景才真的透得进来。
-                  tint: tokens.materialStrong,
-                  expandWidth: false,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  shadow: [
-                    BoxShadow(
-                      color: const Color(0xFF16285B).withValues(alpha: 0.18),
-                      blurRadius: 30,
-                      offset: const Offset(0, 12),
+    final toast = ref.watch(toastProvider);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.child,
+        if (toast != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: Listenable.merge(
+                    [widget.router?.routerDelegate, openSheetCount]),
+                builder: (context, card) {
+                  final hasBottomBar = widget.router?.routerDelegate
+                              .currentConfiguration.last.matchedLocation ==
+                          '/' &&
+                      openSheetCount.value == 0 &&
+                      MediaQuery.sizeOf(context).width < kWideLayoutBreakpoint;
+                  final bottom = math.max(
+                    MediaQuery.viewInsetsOf(context).bottom + 12,
+                    hasBottomBar
+                        ? tabBarReserve(context)
+                        : MediaQuery.paddingOf(context).bottom + 16,
+                  );
+                  return SafeArea(
+                      minimum: EdgeInsets.fromLTRB(16, 16, 16, bottom),
+                      child: card!);
+                },
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: TweenAnimationBuilder<double>(
+                    key: ObjectKey(toast),
+                    tween: Tween(begin: 0, end: 1),
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : AppDurations.control,
+                    curve: AppMotion.standardCurve,
+                    builder: (context, value, child) => Opacity(
+                      opacity: value,
+                      child: Transform.translate(
+                        offset: Offset(0, 6 * (1 - value)),
+                        child: child,
+                      ),
                     ),
-                  ],
-                  child: Text(
-                    message ?? '',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.textPrimary,
-                    ),
+                    child: _ToastCard(toast: toast),
                   ),
                 ),
               ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ToastCard extends StatelessWidget {
+  const _ToastCard({required this.toast});
+
+  final ToastMessage toast;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final (label, color, icon) = switch (toast.type) {
+      ToastType.info => (
+          '提示',
+          tokens.accentBlue,
+          AppIcons.about(size: 20, color: tokens.accentBlue),
+        ),
+      ToastType.success => (
+          '成功',
+          tokens.good,
+          AppIcons.check(size: 20, color: tokens.good),
+        ),
+      ToastType.warning => (
+          '警告',
+          tokens.warn,
+          Icon(Icons.warning_amber_rounded, size: 20, color: tokens.warn),
+        ),
+      ToastType.error => (
+          '错误',
+          tokens.danger,
+          Icon(Icons.error_outline_rounded, size: 20, color: tokens.danger),
+        ),
+    };
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      excludeSemantics: true,
+      label: '$label，${toast.message}',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Material(
+          color: tokens.bgRaised,
+          elevation: 6,
+          shadowColor: Colors.black.withValues(alpha: 0.4),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.panel),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(child: icon),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    toast.message,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: tokens.textPrimary,
+                        ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/widgets/quiet_surface.dart';
 import 'package:night_sleep/features/home/presentation/sleep_calendar_page.dart';
 import 'package:night_sleep/features/sleep/data/sleep_repository.dart';
 import 'package:night_sleep/features/sleep/domain/sleep_entry.dart';
@@ -28,9 +29,12 @@ SleepEntry _night({
 void main() {
   Future<void> pumpCalendar(
     WidgetTester tester,
-    List<SleepEntry> entries,
-  ) async {
-    tester.view.physicalSize = const Size(430, 1800);
+    List<SleepEntry> entries, {
+    double width = 430,
+    ThemeData? theme,
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = Size(width, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -40,7 +44,12 @@ void main() {
           sleepEntriesProvider.overrideWith((ref) => entries),
         ],
         child: MaterialApp(
-          theme: AppTheme.light(),
+          theme: theme ?? AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           home: const SleepCalendarPage(),
         ),
       ),
@@ -73,8 +82,88 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('9 月 21 日'), findsOneWidget);
-    expect(find.text('这一晚已记录'), findsOneWidget);
     expect(find.text('查看详情'), findsOneWidget);
+    final summary = find.widgetWithText(QuietSurface, '查看详情');
+    expect(find.descendant(of: summary, matching: find.text('8.0 h')),
+        findsOneWidget);
+    expect(find.descendant(of: summary, matching: find.text('23:00–07:00')),
+        findsOneWidget);
+  });
+
+  testWidgets('窄屏大字和宽屏下的当晚摘要都完整显示数据', (tester) async {
+    final night = _night(id: 'sep-22', wake: DateTime(2026, 9, 22, 7));
+    for (final (width, theme, textScale) in [
+      (320.0, AppTheme.dark(), 2.0),
+      (1024.0, AppTheme.light(), 1.0),
+    ]) {
+      await pumpCalendar(tester, [night],
+          width: width, theme: theme, textScale: textScale);
+      final summary = find.widgetWithText(QuietSurface, '查看详情');
+      final card = tester.getRect(summary);
+      const fields = ['8.0 h', '23:00–07:00', '评分'];
+      final bounds = [
+        for (final label in fields)
+          tester.getRect(find.descendant(
+            of: summary,
+            matching: find.text(label),
+          ))
+      ];
+      for (final field in bounds) {
+        expect(field.left, greaterThan(card.left));
+        expect(field.right, lessThan(card.right));
+        expect(field.bottom, lessThan(card.bottom));
+      }
+      if (width == 1024) {
+        expect(bounds[0].right, lessThan(bounds[1].left));
+        expect(bounds[1].right, lessThan(bounds[2].left));
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('有记录的日期在日期格底部居中显示圆点', (tester) async {
+    final night = _night(id: 'sep-22', wake: DateTime(2026, 9, 22, 7));
+    for (final (width, theme) in [
+      (320.0, AppTheme.light()),
+      (1024.0, AppTheme.dark()),
+    ]) {
+      await pumpCalendar(tester, [night], width: width, theme: theme);
+
+      Finder dotIn(Finder day) => find.descendant(
+            of: day,
+            matching: find.byWidgetPredicate((widget) {
+              if (widget is! SizedBox ||
+                  widget.width != 7 ||
+                  widget.height != 7) {
+                return false;
+              }
+              final child = widget.child;
+              return child is DecoratedBox &&
+                  child.decoration is BoxDecoration &&
+                  (child.decoration as BoxDecoration).shape == BoxShape.circle;
+            }),
+          );
+      final recordedDay = find.bySemanticsLabel('22 日，有睡眠记录');
+      final dot = dotIn(recordedDay);
+      final date = tester.widget<Text>(find.descendant(
+        of: recordedDay,
+        matching: find.text('22'),
+      ));
+      final cell = find.descendant(
+        of: recordedDay,
+        matching: find.byType(AnimatedContainer),
+      );
+      expect(dot, findsOneWidget);
+      expect(date.style?.inherit, isFalse);
+      expect(date.style?.fontFamily, isNull);
+      expect(date.style?.fontSize, 15);
+      expect(tester.getSize(dot), const Size.square(7));
+      expect(tester.getCenter(dot).dx, closeTo(tester.getCenter(cell).dx, 1));
+      expect(tester.getRect(dot).bottom,
+          closeTo(tester.getRect(cell).bottom - 4, 1));
+      expect(dotIn(find.bySemanticsLabel('21 日，无睡眠记录')), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('可以翻到上一个月', (tester) async {

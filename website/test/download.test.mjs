@@ -114,7 +114,9 @@ test('限流或断网时提示失败，只回退一天内缓存，空发布列�
   const cached = await client.load()
   assert(cached.failed && cached.stale && cached.download)
   time += 86400001
-  assert.equal((await client.load()).download, null)
+  const expired = await client.load()
+  assert.equal(expired.download, null)
+  assert.deepEqual(expired.history, [])
   mode = 'ok'
   await client.load({ refresh: true })
   mode = 'empty'

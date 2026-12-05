@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/features/session/presentation/widgets/hold_to_finish_button.dart';
 
@@ -98,6 +100,34 @@ void main() {
 
     expect(finished, 0);
     expect(hints, 1, reason: '短按要告诉用户「按住不放」才有效');
+  });
+
+  testWidgets('辅助技术激活时先确认，取消后仍可重新发起', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var finished = 0;
+    await pumpButton(tester, onFinish: () => finished++);
+
+    Future<void> activate() async {
+      final node = tester.getSemantics(find.bySemanticsLabel('结束睡眠'));
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(find.text('结束睡眠？'), findsOneWidget);
+    }
+
+    try {
+      await activate();
+      expect(finished, 0);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(finished, 0);
+
+      await activate();
+      await tester.tap(find.text('结束睡眠'));
+      await tester.pumpAndSettle();
+      expect(finished, 1);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('按满触发后指针被取消，再短按仍给提示', (tester) async {

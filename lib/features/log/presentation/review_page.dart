@@ -1,28 +1,28 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_shell.dart';
 import '../../../app/app_toast.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/feature_icon.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/quiet_surface.dart';
+import '../../../core/widgets/rolling_number.dart';
 import '../../../core/widgets/wheel_picker.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_math.dart';
 import '../../sleep/domain/sleep_quality.dart';
 import '../../sleep/domain/sleep_score.dart';
 import '../../sleep/domain/sleep_window.dart';
-import '../../sleep/presentation/widgets/quality_rating.dart';
-import '../../sleep/presentation/widgets/event_tiles.dart';
-import '../../sleep/presentation/widgets/sleep_summary.dart';
-import '../../sleep/presentation/widgets/stage_style.dart';
-import 'review_duration_hero.dart';
+import '../../sleep/presentation/widgets/sleep_feedback_card.dart';
 import 'review_night_picker.dart';
 
 /// 回顾 Tab：给已经存在的一晚补充时间、感受、事件和备注。
@@ -73,82 +73,153 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
     return entries.when(
       loading: () => Padding(
         padding: inset,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+            child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
-      error: (error, stack) => Padding(
+      error: (_, __) => ListView(
         padding: inset,
-        child: EmptyState(
-          icon: AppIcons.moon(
-            size: 30,
-            color: Theme.of(context).colorScheme.error,
+        children: [
+          SleepRecordsError(
+            icon: AppIcons.moon(
+              size: 30,
+              color: Theme.of(context).colorScheme.error,
+            ),
           ),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
-        ),
+        ],
       ),
-      data: (records) => _content(context, records),
+      data: (records) => _content(context, records, inset),
     );
   }
 
-  Widget _content(BuildContext context, List<SleepEntry> records) {
+  Widget _content(
+    BuildContext context,
+    List<SleepEntry> records,
+    EdgeInsets inset,
+  ) {
     final real =
         records.where((entry) => entry.source != AppConfig.demoSource).toList();
     final selected = _resolve(real);
-    final children = <Widget>[
-      const PageHeading(title: '睡得怎么样？'),
-      const SizedBox(height: 5),
-      Text(
-        '补充醒来后的感受；时间和事件也可以在这里修正。',
-        style: TextStyle(
-          fontSize: 13,
-          height: 1.6,
-          color: AppTokens.of(context).textSecondary,
-        ),
-      ),
-      const SizedBox(height: 20),
-    ];
-
     if (selected == null) {
-      children.add(_NoNightState(hasDemoData: records.isNotEmpty));
-    } else {
-      children.add(
+      return _NoNightState(hasDemoData: records.isNotEmpty, inset: inset);
+    }
+
+    return ListView(
+      padding: inset,
+      children: [
+        const PageHeading(title: '睡眠回顾'),
+        const SizedBox(height: 14),
         _ReviewEditor(
           key: ValueKey(selected.id),
           entry: selected,
           onPickNight: () => _pickNight(real, selected),
         ),
-      );
-    }
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        pageGutter(context),
-        pageTopInset(context),
-        pageGutter(context),
-        pageBottomInset(context),
-      ),
-      children: children,
+      ],
     );
   }
 }
 
 /// 空状态：没有可回顾的真实记录。
 class _NoNightState extends StatelessWidget {
-  const _NoNightState({required this.hasDemoData});
+  const _NoNightState({required this.hasDemoData, required this.inset});
 
   final bool hasDemoData;
+  final EdgeInsets inset;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return EmptyState(
-      icon: AppIcons.moon(size: 30, color: tokens.accent, strokeWidth: 1.6),
-      title: hasDemoData ? '只有演示数据，不能补充' : '还没有可回顾的记录',
-      body: hasDemoData
-          ? '演示记录是样本，不是你自己的睡眠。要回顾自己的某一晚，先手动补录一条。'
-          : '补录第一晚之后，就能在这里补充当晚的感受了。',
-      actionLabel: '手动补录某一晚',
-      onAction: () => context.push('/log/new'),
+    final theme = Theme.of(context).textTheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sideBySide = constraints.maxWidth - inset.horizontal >= 500 &&
+            MediaQuery.textScalerOf(context).scale(16) <= 21;
+        final alignment = sideBySide ? TextAlign.start : TextAlign.center;
+        final illustration = Container(
+          width: 124,
+          height: 124,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: tokens.accentSoft,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+          ),
+          child: AppIcons.reviewJournal(size: 92, color: tokens.accent),
+        );
+        final details = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment:
+              sideBySide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                '还没有可回顾的记录',
+                textAlign: alignment,
+                style: theme.headlineSmall,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              hasDemoData ? '目前只有演示数据。补录一晚后，就能在这里回顾。' : '记录一晚睡眠后，就能在这里回顾。',
+              textAlign: alignment,
+              style: theme.bodyMedium?.copyWith(color: tokens.textSecondary),
+            ),
+            const SizedBox(height: 22),
+            AppButton(
+              label: '手动补录某一晚',
+              onTap: () => context.push('/log/new'),
+              variant: AppButtonVariant.filled,
+              leading: AppIcons.pen(size: 16, color: brandActionInk),
+            ),
+          ],
+        );
+
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding:
+                  EdgeInsets.fromLTRB(inset.left, inset.top, inset.right, 0),
+              sliver:
+                  const SliverToBoxAdapter(child: PageHeading(title: '睡眠回顾')),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(inset.left, 24, inset.right, 0),
+              sliver: SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: inset.bottom),
+                  child: Align(
+                    alignment: const Alignment(0, -0.32),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 560),
+                      child: QuietSurface(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 32),
+                        tint: tokens.bgCardSolid,
+                        child: sideBySide
+                            ? Row(
+                                children: [
+                                  illustration,
+                                  const SizedBox(width: 28),
+                                  Expanded(child: details),
+                                ],
+                              )
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  illustration,
+                                  const SizedBox(height: 22),
+                                  details
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -213,38 +284,39 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
   }
 
   Future<void> _pickDate() async {
-    await showPickerSheet(
+    final date = await showDatePickerSheet(
       context: context,
       title: '选择日期',
-      child: AppDatePicker(
-        value: _date,
-        onChanged: (value) => setState(() => _date = value),
-      ),
+      value: _date,
     );
+    if (!mounted || date == null) return;
+    setState(() => _date = date);
   }
 
   Future<void> _pickTime({required bool bedtime}) async {
-    await showPickerSheet(
+    final minutes = await showTimePickerSheet(
       context: context,
       title: bedtime ? '入睡时间' : '起床时间',
-      child: AppTimePicker(
-        value: bedtime ? _bedtime : _wakeTime,
-        onChanged: (value) => setState(() {
-          if (bedtime) {
-            _bedtime = value;
-          } else {
-            _wakeTime = value;
-          }
-        }),
-      ),
+      minutes: clockToMinutes(bedtime ? _bedtime : _wakeTime),
     );
+    if (!mounted || minutes == null) return;
+    final time = minutesToClock(minutes);
+    setState(() {
+      if (bedtime) {
+        _bedtime = time;
+      } else {
+        _wakeTime = time;
+      }
+    });
   }
 
   Future<void> _save() async {
     if (_saving) return;
     final window = _window;
     if (_timingChanged && !window.isPlausible) {
-      ref.read(toastProvider.notifier).show('睡眠时长需要在 0 到 24 小时之间。');
+      ref
+          .read(toastProvider.notifier)
+          .show('睡眠时长需要在 0 到 24 小时之间。', type: ToastType.warning);
       return;
     }
 
@@ -263,11 +335,15 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
           );
       if (!mounted) return;
       setState(() => _saving = false);
-      ref.read(toastProvider.notifier).show('已更新这一晚的感受。');
+      ref
+          .read(toastProvider.notifier)
+          .show('已更新这一晚的感受。', type: ToastType.success);
     } catch (error) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ref.read(toastProvider.notifier).show('保存失败：$error');
+      ref
+          .read(toastProvider.notifier)
+          .show('保存失败：$error', type: ToastType.error);
     }
   }
 
@@ -288,61 +364,13 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ReviewDurationHero(
+                  _ReviewNightSummary(
+                    date: formatDate(_entry.wakeLocal),
+                    source: _entry.source,
+                    minutes: (window.durationHours * 60).round(),
                     onTap: widget.onPickNight,
-                    semanticLabel: '换一晚回顾',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                formatDate(_entry.wakeLocal),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: tokens.textSecondary,
-                                ),
-                              ),
-                            ),
-                            AppIcons.moon(
-                              size: 22,
-                              color: tokens.accent,
-                              strokeWidth: 1.6,
-                            ),
-                            const SizedBox(width: 10),
-                            AppIcons.chevronDown(
-                              size: 16,
-                              color: tokens.textMuted,
-                              strokeWidth: 1.8,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        SleepDuration(
-                          hours: window.durationHours,
-                          size: 46,
-                        ),
-                        const SizedBox(height: 14),
-                        _DurationStatus(
-                          hours: window.durationHours,
-                          color: durationBandColor(
-                            tokens,
-                            window.durationHours,
-                          ),
-                        ),
-                        const SizedBox(height: 11),
-                        Text(
-                          '来自：${_sourceLabel(_entry.source)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   const SectionHeader('睡眠时间'),
                   IosListGroup(
                     quiet: true,
@@ -364,11 +392,6 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 9),
-                  Text(
-                    '日期按醒来当天记录，时长会自动计算。',
-                    style: TextStyle(fontSize: 10, color: tokens.textMuted),
-                  ),
                 ],
               ),
             );
@@ -377,42 +400,14 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ReviewSectionHeading(
-                    title: '睡眠质量',
-                    trailing: _quality == null
-                        ? null
-                        : Text(
-                            _quality!.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: _qualityColor(tokens, _quality!),
-                            ),
-                          ),
-                  ),
-                  QuietSurface(
-                    borderRadius: BorderRadius.circular(AppRadii.card),
-                    borderColor: colorMix(
-                      tokens.border,
-                      0.6,
-                      Colors.transparent,
-                    ),
-                    padding: const EdgeInsets.all(10),
-                    child: QualityChoice(
-                      value: _quality,
-                      onChanged: (quality) =>
-                          setState(() => _quality = quality),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const _ReviewSectionHeading(
-                    title: '睡眠事件',
-                    hint: '可多选',
-                  ),
-                  SleepEventPicker(
+                  SleepFeedbackCard(
+                    quality: _quality,
                     events: _events,
-                    onChanged: (events) => setState(() => _events = events),
-                    keyPrefix: 'review-event',
+                    onQualityChanged: (quality) =>
+                        setState(() => _quality = quality),
+                    onEventsChanged: (events) =>
+                        setState(() => _events = events),
+                    eventKeyPrefix: 'review-event',
                   ),
                   const SizedBox(height: 20),
                   const _ReviewSectionHeading(title: '备注', hint: '选填'),
@@ -426,7 +421,7 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
                         color: tokens.textPrimary,
                       ),
                       decoration: InputDecoration(
-                        hintText: '梦境、感受、特殊情况……',
+                        hintText: '记下昨晚的感受',
                         hintStyle: TextStyle(
                           fontSize: 14,
                           color: tokens.textMuted,
@@ -465,21 +460,105 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
       ],
     );
   }
+}
 
-  static String _sourceLabel(String source) => switch (source) {
-        'session' => '睡眠会话',
-        'import' => '导入',
-        _ => '手动记录',
-      };
+class _ReviewNightSummary extends StatelessWidget {
+  const _ReviewNightSummary({
+    required this.date,
+    required this.source,
+    required this.minutes,
+    required this.onTap,
+  });
 
-  static Color _qualityColor(AppTokens tokens, SleepQuality quality) {
-    return switch (quality) {
-      SleepQuality.veryPoor => tokens.danger,
-      SleepQuality.poor => tokens.warn,
-      SleepQuality.fair => tokens.caution,
-      SleepQuality.good => tokens.good,
-      SleepQuality.excellent => tokens.accentViolet,
+  final String date;
+  final String source;
+  final int minutes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final (sourceLabel, sourceIcon, sourceColor) = switch (source) {
+      'session' => ('睡眠会话', FeatureIcon.sleep, tokens.accentViolet),
+      'import' => ('导入', FeatureIcon.importedRecord, tokens.accentBlue),
+      _ => ('手动记录', FeatureIcon.manualRecord, tokens.good),
     };
+    final number = AppTheme.num(context, size: 35, weight: FontWeight.w600);
+    final unit = TextStyle(fontSize: 14, color: tokens.textSecondary);
+    return QuietSurface(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('睡眠时长',
+                        style: TextStyle(
+                            fontSize: 13, color: tokens.textSecondary)),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        sourceIcon.build(size: 16, color: sourceColor),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text('来自：$sourceLabel',
+                              style: TextStyle(
+                                  fontSize: 12, color: tokens.textSecondary)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    for (final (value, suffix) in [
+                      if (minutes >= 60) (minutes ~/ 60, '小时'),
+                      if (minutes < 60 || minutes % 60 != 0)
+                        (minutes % 60, '分钟'),
+                    ])
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          RollingNumber('$value', style: number),
+                          const SizedBox(width: 3),
+                          Text(suffix, style: unit),
+                        ],
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 2,
+            child: AppButton(
+              key: const ValueKey('review-night-selector'),
+              label: date,
+              variant: AppButtonVariant.tonal,
+              semanticLabel: '换一晚回顾',
+              onTap: onTap,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              textStyle: Theme.of(context).textTheme.titleMedium,
+              trailing: AppIcons.chevronDown(
+                  size: 20, color: tokens.accent, strokeWidth: 2),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -491,77 +570,13 @@ class _ReviewSaveAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Opacity(
-      opacity: onTap == null ? 0.55 : 1,
-      child: Pressable(
-        key: const ValueKey('review-save'),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 54),
-          decoration: BoxDecoration(
-            color: tokens.primaryActionFill,
-            borderRadius: BorderRadius.circular(27),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcons.check(
-                size: 18,
-                color: Colors.white,
-                strokeWidth: 2.2,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                saving ? '保存中…' : '保存补充',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              // 与左侧图标 + 间距等宽，保证文案中心就是按钮中心。
-              const SizedBox(width: 26),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DurationStatus extends StatelessWidget {
-  const _DurationStatus({required this.hours, required this.color});
-
-  final double hours;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final (label, icon) = switch (hours) {
-      <= 0 => ('请检查睡眠时间', AppIcons.moon),
-      > 9 => ('睡眠偏长', AppIcons.moon),
-      >= 7 => ('时长达标', AppIcons.check),
-      >= 6 => ('略显不足', AppIcons.moon),
-      _ => ('睡眠不足', AppIcons.moon),
-    };
-    return Row(
-      children: [
-        icon(size: 13, color: color, strokeWidth: 2),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: color),
-        ),
-        const Spacer(),
-        Text(
-          '建议 7–9 小时',
-          style: TextStyle(fontSize: 10, color: tokens.textMuted),
-        ),
-      ],
+    return AppButton(
+      key: const ValueKey('review-save'),
+      label: saving ? '保存中…' : '保存补充',
+      onTap: onTap,
+      loading: saving,
+      variant: AppButtonVariant.filled,
+      minHeight: 54,
     );
   }
 }
@@ -570,12 +585,10 @@ class _ReviewSectionHeading extends StatelessWidget {
   const _ReviewSectionHeading({
     required this.title,
     this.hint,
-    this.trailing,
   });
 
   final String title;
   final String? hint;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -597,9 +610,8 @@ class _ReviewSectionHeading extends StatelessWidget {
           if (hint != null)
             Text(
               hint!,
-              style: TextStyle(fontSize: 10, color: tokens.textMuted),
+              style: TextStyle(fontSize: 12, color: tokens.textSecondary),
             ),
-          if (trailing != null) trailing!,
         ],
       ),
     );
@@ -642,11 +654,9 @@ class _FieldRow extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 Flexible(
-                  child: Text(
+                  child: RollingNumber(
                     value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
+                    alignment: Alignment.centerRight,
                     style: AppTheme.num(
                       context,
                       size: 14,
@@ -677,30 +687,10 @@ class _ManualEntryLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     return Center(
-      child: Pressable(
+      child: AppButton(
+        label: '手动补录某一晚',
         onTap: () => context.push('/log/new'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '手动补录某一晚',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.accent,
-                ),
-              ),
-              const SizedBox(width: 4),
-              AppIcons.chevronRight(
-                size: 14,
-                color: tokens.accent,
-                strokeWidth: 2,
-              ),
-            ],
-          ),
-        ),
+        trailing: AppIcons.chevronRight(size: 14, color: tokens.accent),
       ),
     );
   }

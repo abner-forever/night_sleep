@@ -1,31 +1,35 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_shell.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/platform/system_bars.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_loading_indicator.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
+import '../../../core/widgets/feature_icon.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../sleep/data/session_repository.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_session.dart';
 import '../../sleep/presentation/sheets/detail_sheet.dart';
 import '../../sleep/presentation/widgets/stage_chart.dart';
 import '../../sleep/presentation/widgets/sleep_summary.dart';
 import '../../sleep/presentation/widgets/stage_style.dart';
-import '../data/weather_location.dart';
 import '../data/weather_service.dart';
 import '../domain/home_insight.dart';
 import '../domain/weather_snapshot.dart';
+import 'widgets/home_masthead.dart';
+import 'widgets/home_weather_icon.dart';
 import 'widgets/sleep_hero.dart';
 import 'widgets/tonight_comfort.dart';
 
@@ -38,6 +42,10 @@ import 'widgets/tonight_comfort.dart';
 /// 返回**函数**而不是时刻：`Provider<DateTime>` 会缓存第一次读到的值，卡片上的
 /// 时长就永远停在应用启动那一刻。每次 build 现读一次才是对的。
 final homeNowProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+const _onNightPhotoSecondary = DuskColors.cream;
+const _enterSleepMode = '进入睡眠模式';
+const _resumeSleepSession = '返回睡眠会话';
 
 /// Home — sleep overview, the night just gone, and the recent history.
 class HomePage extends ConsumerWidget {
@@ -62,30 +70,34 @@ class HomePage extends ConsumerWidget {
     final session = ref.watch(activeSessionProvider).valueOrNull;
     final clock = ref.watch(homeNowProvider);
     final now = clock();
-    final weather = ref.watch(weatherProvider);
+    final weather = ref.watch(weatherProvider.select(
+      (state) => state.isLoading || state.hasError ? null : state.valueOrNull,
+    ));
 
     // 外壳不再兜底留白，状态栏留白由页面自己补（见 [pageTopInset]），
     // 所以加载与错误分支也要和数据分支的 ListView 用同一套顶部与横向留白。
+    final padding = MediaQuery.paddingOf(context);
     final inset = EdgeInsets.only(
       top: pageTopInset(context),
       bottom: pageBottomInset(context),
-      left: pageGutter(context),
-      right: pageGutter(context),
+      left: pageGutter(context) + padding.left,
+      right: pageGutter(context) + padding.right,
     );
 
     return entries.when(
       loading: () => Padding(
         padding: inset,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+            child: AppLoadingIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
-      error: (error, stack) => Padding(
+      error: (_, __) => ListView(
         padding: inset,
-        child: EmptyState(
-          icon: AppIcons.moon(
-              size: 30, color: Theme.of(context).colorScheme.error),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
-        ),
+        children: [
+          SleepRecordsError(
+            icon: AppIcons.moon(
+                size: 30, color: Theme.of(context).colorScheme.error),
+          ),
+        ],
       ),
       data: (records) => _HomeContent(
         records: records,
@@ -119,7 +131,7 @@ class _HomeContent extends StatelessWidget {
   final SleepSession? session;
   final DateTime now;
   final DateTime Function() clock;
-  final AsyncValue<WeatherSnapshot?> weather;
+  final WeatherSnapshot? weather;
   final bool animateRing;
   final VoidCallback onRingConsumed;
   final VoidCallback onOpenNoise;
@@ -128,12 +140,19 @@ class _HomeContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final today = records.firstOrNull;
+    final latest = records.firstOrNull;
+    final activeSession = session;
+    final actionLabel =
+        activeSession == null ? _enterSleepMode : _resumeSleepSession;
+    final onSleepAction = activeSession == null
+        ? onStartSleep
+        : () => context.push('/sleep/session');
     final wide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
+    final largeText = MediaQuery.textScalerOf(context).scale(16) >= 24;
     if (animateRing) {
       WidgetsBinding.instance.addPostFrameCallback((_) => onRingConsumed());
     }
-    final stages = today == null
+    final stages = latest == null
         ? null
         : Padding(
             padding: EdgeInsets.all(wide ? 24 : 6),
@@ -141,30 +160,41 @@ class _HomeContent extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionHeader('睡眠阶段', padding: EdgeInsets.zero),
-                SleepStageSummary(entry: today, horizontal: wide),
+                SleepStageSummary(
+                  entry: latest,
+                  horizontal: wide && !largeText,
+                  highContrastText: true,
+                ),
               ],
             ),
           );
     final overview = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _masthead(context, wide, clock, weather),
+        if (wide)
+          Stack(children: [
+            Positioned.fill(
+                child: HomeCloudDrift(key: HomeLaunchScope.of(context)?.lake)),
+            _masthead(context, wide, largeText, clock, weather),
+          ])
+        else
+          _masthead(context, wide, largeText, clock, weather),
         SizedBox(height: wide ? 18 : 14),
-        if (today != null)
-          SleepHeroCard(entry: today, animateRing: animateRing, wide: wide)
+        if (latest != null)
+          SleepHeroCard(
+            entry: latest,
+            animateRing: animateRing,
+            wide: wide,
+            largeText: largeText,
+          )
         else
           QuietSurface(
             key: const ValueKey('home-first-night'),
-            tint: wide ? tokens.bgCard : const Color(0xFC0D1C3A),
-            borderColor: wide ? tokens.border : Colors.transparent,
+            tint: tokens.bgCard,
+            borderColor: tokens.border,
             padding: const EdgeInsets.all(20),
-            onTap: session == null
-                ? onStartSleep
-                : () => context.push('/sleep/session'),
-            semanticLabel: session == null ? '开始入睡' : '返回正在进行的睡眠',
             child: Row(children: [
-              AppIcons.moon(
-                  size: 34, color: wide ? tokens.accent : Colors.white),
+              AppIcons.moon(size: 34, color: tokens.accent),
               const SizedBox(width: 15),
               Expanded(
                   child: Column(
@@ -174,31 +204,22 @@ class _HomeContent extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: wide ? tokens.textPrimary : Colors.white)),
+                          color: tokens.textPrimary)),
                   const SizedBox(height: 5),
                   Text('从今晚开始，了解你的睡眠',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: wide
-                              ? tokens.textMuted
-                              : const Color(0xFFA0B9D5))),
+                      style:
+                          TextStyle(fontSize: 12, color: tokens.textSecondary)),
                 ],
               )),
             ]),
           ),
-        if (wide && stages != null)
-          QuietSurface(
-            borderRadius:
-                const BorderRadius.vertical(bottom: Radius.circular(19)),
-            child: stages,
-          ),
       ],
     );
-    final insight = today == null
+    final insight = latest == null
         ? null
         : QuietSurface(
             padding: const EdgeInsets.all(14),
-            onTap: () => showSleepDetailSheet(context, today),
+            onTap: () => showSleepDetailSheet(context, latest),
             semanticLabel: '查看睡眠时长变化与详情',
             child: Row(children: [
               Container(
@@ -212,23 +233,17 @@ class _HomeContent extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                  child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                      durationInsightSentence(durationDelta(records
-                          .map((entry) => entry.durationHours)
-                          .toList())),
-                      style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.textPrimary)),
-                  const SizedBox(height: 4),
-                  Text(durationAdviceSentence(today.durationHours),
-                      style: TextStyle(
-                          fontSize: 10, height: 1.5, color: tokens.textMuted)),
-                ],
-              )),
+                child: Text(
+                  durationInsightSentence(
+                    records.map((entry) => entry.durationMinutes),
+                  ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ),
               const SizedBox(width: 6),
               AppIcons.chevronRight(size: 17, color: tokens.textMuted),
             ]),
@@ -236,47 +251,40 @@ class _HomeContent extends StatelessWidget {
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (activeSession != null)
+          _ActiveSessionCard(
+            session: activeSession,
+            now: now,
+            onTap: onSleepAction,
+          )
+        else
+          AppButton(
+            key: const ValueKey('home-start-sleep'),
+            label: _enterSleepMode,
+            semanticLabel: actionLabel,
+            onTap: onSleepAction,
+            variant: AppButtonVariant.filled,
+            minHeight: 56,
+            leading: AppIcons.bed(size: 21, color: brandActionInk),
+            textStyle:
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+        const SizedBox(height: 17),
+        if (stages != null) ...[
+          if (wide) QuietSurface(child: stages) else stages,
+          const SizedBox(height: 17),
+        ],
         if (insight != null) ...[insight, const SizedBox(height: 17)],
-        // 天气拿不到时这张卡整张不出现：没有天气就没有建议，不画占位卡。
-        // 它排在「开始入睡」之前——建议要贴着它促成的那件事。
-        if (weather.valueOrNull case final snapshot?) ...[
+        if (weather case final snapshot?) ...[
           TonightComfortCard(
             weather: snapshot,
-            actionLabel: session == null ? '开始入睡' : '返回睡眠中',
-            onAction: session == null
-                ? onStartSleep
-                : () => context.push('/sleep/session'),
+            largeText: largeText,
+            actionLabel: actionLabel,
+            onAction: onSleepAction,
           ),
           const SizedBox(height: 17),
         ],
-        if (session != null)
-          _ActiveSessionCard(session: session!, now: now)
-        else
-          Pressable(
-            key: const ValueKey('home-start-sleep'),
-            onTap: onStartSleep,
-            semanticLabel: '开始入睡',
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 56),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-              decoration: BoxDecoration(
-                  color: tokens.primaryActionFill,
-                  borderRadius: BorderRadius.circular(28)),
-              child:
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                AppIcons.bed(size: 21, color: Colors.white),
-                const SizedBox(width: 8),
-                const Flexible(
-                    child: Text('开始入睡',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white))),
-              ]),
-            ),
-          ),
-        const SizedBox(height: 17),
-        _utilities(context),
+        _utilities(context, largeText),
         if (records.any((entry) => entry.source == AppConfig.demoSource)) ...[
           const SizedBox(height: 17),
           const _DemoBadge(),
@@ -286,20 +294,43 @@ class _HomeContent extends StatelessWidget {
     final history = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader('最近记录'),
+        Row(
+          children: [
+            const Expanded(
+              child: SectionHeader('最近记录', padding: EdgeInsets.only(left: 4)),
+            ),
+            if (records.isNotEmpty)
+              Flexible(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AppButton(
+                    label: '查看更多',
+                    onTap: () => context.push('/stats/all'),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    trailing:
+                        AppIcons.chevronRight(size: 14, color: tokens.accent),
+                  ),
+                ),
+              ),
+          ],
+        ),
         QuietSurface(
           borderRadius: BorderRadius.circular(17),
           child: Column(children: [
-            for (var index = 0; index < records.take(5).length; index++) ...[
-              if (index > 0) Divider(height: 1, color: tokens.border),
-              HomeRecordRow(entry: records[index]),
+            for (final (index, entry) in records.take(7).indexed) ...[
+              if (index > 0) const InsetListDivider(),
+              HomeRecordRow(entry: entry, largeText: largeText),
             ],
           ]),
         ),
       ],
     );
     return LayoutBuilder(builder: (context, constraints) {
-      final twoColumns = wide && constraints.maxWidth >= 850;
+      final twoColumns = records.isNotEmpty &&
+          wide &&
+          !largeText &&
+          constraints.maxWidth >= 850;
       Widget buildList([ScrollController? controller]) => ListView(
             controller: controller,
             padding: EdgeInsets.only(bottom: pageBottomInset(context)),
@@ -351,42 +382,8 @@ class _HomeContent extends StatelessWidget {
                         bottom: 34,
                         // 矮屏或数据较多时，深色头部可能越过首屏；底边渐隐到页面底色，
                         // 避免滚动后出现一条生硬的蓝白分界。
-                        child: ShaderMask(
-                          shaderCallback: (rect) => const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black,
-                              Colors.black,
-                              Colors.transparent,
-                            ],
-                            stops: [0, .62, 1],
-                          ).createShader(rect),
-                          blendMode: BlendMode.dstIn,
-                          child: const DecoratedBox(
-                            key: ValueKey('home-header-background'),
-                            decoration: BoxDecoration(
-                              image: DecorationImage(
-                                  image: AssetImage(
-                                      'assets/images/night-lake.jpg'),
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment(0, -.2)),
-                            ),
-                            child: DecoratedBox(
-                                decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  homeHeaderTopColor,
-                                  Color(0x80183F76),
-                                  Color(0xFF0C2344)
-                                ],
-                                stops: [0, .45, 1],
-                              ),
-                            )),
-                          ),
-                        ),
+                        child: HomeLakeBackground(
+                            key: HomeLaunchScope.of(context)?.lake),
                       ),
                       Padding(
                         padding: EdgeInsets.fromLTRB(
@@ -406,10 +403,6 @@ class _HomeContent extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (stages != null) ...[
-                          stages,
-                          const SizedBox(height: 17)
-                        ],
                         actions,
                         if (records.isNotEmpty) ...[
                           const SizedBox(height: 27),
@@ -427,8 +420,9 @@ class _HomeContent extends StatelessWidget {
   Widget _masthead(
     BuildContext context,
     bool wide,
+    bool largeText,
     DateTime Function() clock,
-    AsyncValue<WeatherSnapshot?> weather,
+    WeatherSnapshot? weather,
   ) {
     final tokens = AppTokens.of(context);
     final foreground = wide ? tokens.textPrimary : Colors.white;
@@ -436,49 +430,45 @@ class _HomeContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '夜深',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            color: foreground,
-            letterSpacing: -.84,
-          ),
-        ),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          if (wide) ...[
+            SizedBox.square(
+              key: HomeLaunchScope.of(context)?.moon,
+              dimension: 22,
+              child: Opacity(
+                  opacity: HomeLaunchScope.of(context) == null ? 1 : 0,
+                  child: const LakeMoon()),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+              child: Opacity(
+            key: HomeLaunchScope.of(context)?.title,
+            opacity: HomeLaunchScope.of(context) == null ? 1 : 0,
+            child: HomeBrandTitle(color: foreground),
+          )),
+        ]),
         const SizedBox(height: 5),
         Text(
           '让每一次睡眠都有迹可循',
           style: TextStyle(
             fontSize: 12,
-            color: wide ? tokens.textMuted : const Color(0xFFDFECFF),
+            color: wide ? tokens.textSecondary : _onNightPhotoSecondary,
           ),
         ),
       ],
     );
-    final calendarAction = Semantics(
-      button: true,
+    final calendarAction = AppIconButton(
       label: '打开睡眠日历',
-      child: Pressable(
-        onTap: () => context.push('/calendar'),
-        child: Container(
-          width: 42,
-          height: 42,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color:
-                wide ? tokens.accentSoft : Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color:
-                  wide ? tokens.border : Colors.white.withValues(alpha: 0.20),
-            ),
-          ),
-          child: AppIcons.calendar(
-            size: 20,
-            color: wide ? tokens.accent : Colors.white,
-            strokeWidth: 1.7,
-          ),
-        ),
+      onTap: () => context.push('/calendar'),
+      backgroundColor:
+          wide ? tokens.accentSoft : Colors.white.withValues(alpha: 0.12),
+      borderColor: wide ? tokens.border : Colors.white.withValues(alpha: 0.20),
+      feedbackColor: wide ? tokens.accent : Colors.white,
+      child: AppIcons.calendar(
+        size: 20,
+        color: wide ? tokens.accent : Colors.white,
+        strokeWidth: 1.7,
       ),
     );
     final clockAndWeather = _HomeClock(
@@ -487,7 +477,7 @@ class _HomeContent extends StatelessWidget {
       wide: wide,
     );
 
-    if (wide) {
+    if (wide && !largeText) {
       // 比例从 3:6 收成 2:3：品牌段少占一点，时间与天气更早开始，横屏下的
       // 观感是「两个内容块」而不是「三段各自漂浮」。宽度必须保持弹性——
       // 768~850dp 的横屏放不下固定宽的时间+天气组合（实测会溢出 90+px）。
@@ -528,95 +518,99 @@ class _HomeContent extends StatelessWidget {
     );
   }
 
-  Widget _utilities(BuildContext context) {
+  Widget _utilities(BuildContext context, bool largeText) {
     final tokens = AppTokens.of(context);
     final recent = records.take(7).toList();
     final average = recent.isEmpty
         ? null
         : recent.fold<double>(0, (sum, entry) => sum + entry.durationHours) /
             recent.length;
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: QuietSurface(
-            key: const ValueKey('home-noise-card'),
-            padding: const EdgeInsets.all(14),
+    final averageCard = QuietSurface(
+      key: const ValueKey('home-noise-card'),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(children: [
+            AppIcons.moon(size: 18, color: tokens.accent),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(recent.isEmpty ? '平均时长' : '最近 ${recent.length} 条平均时长',
+                  style: TextStyle(fontSize: 11, color: tokens.textSecondary)),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Text(average == null ? '暂无记录' : '${average.toStringAsFixed(1)} h',
+              style: AppTheme.num(context,
+                  size: average == null ? 14 : 23,
+                  weight: FontWeight.w500,
+                  color:
+                      average == null ? tokens.textSecondary : tokens.accent)),
+        ],
+      ),
+    );
+    final noiseCard = QuietSurface(
+      padding: const EdgeInsets.all(14),
+      onTap: onOpenNoise,
+      semanticLabel: '助眠音效',
+      child: Row(
+        children: [
+          FeatureIcon.sounds.build(color: tokens.accentBlue),
+          const SizedBox(width: 10),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Row(children: [
-                  AppIcons.moon(size: 18, color: tokens.accent),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text('最近 7 条平均时长',
-                        style:
-                            TextStyle(fontSize: 10, color: tokens.textMuted)),
-                  ),
-                ]),
-                const SizedBox(height: 10),
                 Text(
-                    average == null
-                        ? '暂无记录'
-                        : '${average.toStringAsFixed(1)} h',
-                    style: AppTheme.num(context,
-                        size: average == null ? 14 : 23,
-                        weight: FontWeight.w500,
-                        color: tokens.accent)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: QuietSurface(
-            padding: const EdgeInsets.all(14),
-            onTap: onOpenNoise,
-            semanticLabel: '助眠音效',
-            child: Row(
-              children: [
-                AppIcons.music(size: 19, color: tokens.accent),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        '助眠音效',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '海浪 · 篝火 · 自然之声',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.4,
-                          color: tokens.textMuted,
-                        ),
-                      ),
-                    ],
+                  '助眠音效',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textPrimary,
                   ),
                 ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  key: const ValueKey('home-noise-chevron'),
-                  child: AppIcons.chevronRight(
-                    size: 15,
-                    color: tokens.textMuted,
+                const SizedBox(height: 4),
+                Text(
+                  '海浪 · 篝火 · 自然之声',
+                  maxLines: largeText ? null : 1,
+                  overflow: largeText ? null : TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.4,
+                    color: tokens.textSecondary,
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ]),
+          const SizedBox(width: 8),
+          SizedBox(
+            key: const ValueKey('home-noise-chevron'),
+            child: AppIcons.chevronRight(
+              size: 15,
+              color: tokens.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (largeText) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [averageCard, const SizedBox(height: 12), noiseCard],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: averageCard),
+          const SizedBox(width: 12),
+          Expanded(child: noiseCard),
+        ],
+      ),
     );
   }
 }
@@ -629,7 +623,7 @@ class _HomeClock extends StatefulWidget {
   });
 
   final DateTime Function() clock;
-  final AsyncValue<WeatherSnapshot?> weather;
+  final WeatherSnapshot? weather;
   final bool wide;
 
   @override
@@ -689,76 +683,61 @@ class _HomeClockState extends State<_HomeClock> {
     final minute = _now.minute.toString().padLeft(2, '0');
     final weekday = const ['一', '二', '三', '四', '五', '六', '日'][_now.weekday - 1];
     final date = '${_now.month} 月 ${_now.day} 日';
-    final weatherLabel = widget.weather.when(
-      loading: () => '，天气获取中',
-      error: (error, stack) => '，天气暂不可用',
-      data: (snapshot) => snapshot == null
-          ? ''
-          : '，${snapshot.city}，${snapshot.weatherText}，'
-              '${snapshot.temperature.round()} 度',
-    );
-    final hasWeather = widget.weather.when(
-      loading: () => true,
-      error: (error, stack) => true,
-      data: (snapshot) => snapshot != null,
-    );
+    final weather = widget.weather;
     final onImage = !widget.wide;
     final primary = onImage ? Colors.white : tokens.textPrimary;
-    final muted = onImage ? const Color(0xAFFFFFFF) : tokens.textMuted;
-
-    return Semantics(
-      key: const ValueKey('home-clock'),
+    final muted = onImage ? _onNightPhotoSecondary : tokens.textSecondary;
+    final timeReadout = Semantics(
       container: true,
-      label: '当前时间 $hour:$minute，$date，星期$weekday$weatherLabel',
+      label: '当前时间 $hour:$minute，$date，星期$weekday',
       excludeSemantics: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stacked = constraints.maxWidth < 350;
-          final timeReadout = _HomeTimeReadout(
-            time: '$hour:$minute',
-            date: date,
-            weekday: weekday,
-            primary: primary,
-            muted: muted,
-          );
-          final weatherReadout = _HomeWeather(
-            weather: widget.weather,
-            wide: widget.wide,
-          );
+      child: _HomeTimeReadout(
+        time: '$hour:$minute',
+        date: date,
+        weekday: weekday,
+        primary: primary,
+        muted: muted,
+      ),
+    );
 
-          if (!hasWeather) return timeReadout;
-          if (stacked) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                timeReadout,
-                const SizedBox(height: 14),
-                weatherReadout,
-              ],
-            );
-          }
+    return LayoutBuilder(
+      key: const ValueKey('home-clock'),
+      builder: (context, constraints) {
+        if (weather == null) return timeReadout;
+        final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final stacked = constraints.maxWidth < 350 * textScale;
+        final weatherReadout = _HomeWeather(
+          snapshot: weather,
+          wide: widget.wide,
+        );
 
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 46px 的「23:49」约 150 宽；宽屏稍留余量，避免 FittedBox 缩字。
-              SizedBox(
-                width: widget.wide ? 162 : 132,
-                child: timeReadout,
-              ),
-              Container(
-                width: 1,
-                height: 64,
-                margin: const EdgeInsets.symmetric(horizontal: 14),
-                color: onImage
-                    ? Colors.white.withValues(alpha: 0.20)
-                    : tokens.border,
-              ),
-              Expanded(child: weatherReadout),
+              timeReadout,
+              const SizedBox(height: 14),
+              weatherReadout,
             ],
           );
-        },
-      ),
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            IntrinsicWidth(child: timeReadout),
+            Container(
+              width: 1,
+              height: 64,
+              margin: const EdgeInsets.symmetric(horizontal: 14),
+              color: onImage
+                  ? Colors.white.withValues(alpha: 0.20)
+                  : tokens.border,
+            ),
+            Expanded(child: weatherReadout),
+          ],
+        );
+      },
     );
   }
 }
@@ -780,27 +759,18 @@ class _HomeTimeReadout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 时间块从「此刻」标签起头，删掉标签后它比右侧天气卡矮一截，靠外层
-    // Row 的 center 对齐居中——上下留白自然相等，不需要额外补 padding。
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            time,
-            maxLines: 1,
-            // 宽屏不缩字号：时间是一屏里最大的数字，缩到 40 反而比竖屏小，
-            // 与旁边的天气卡拉不开层级。
-            style: AppTheme.num(
-              context,
-              size: 46,
-              weight: FontWeight.w500,
-              color: primary,
-              letterSpacing: -1.8,
-            ),
+        Text(
+          time,
+          style: AppTheme.num(
+            context,
+            size: 46,
+            weight: FontWeight.w500,
+            color: primary,
+            letterSpacing: -1.8,
           ),
         ),
         const SizedBox(height: 6),
@@ -839,346 +809,109 @@ class _HomeTimeReadout extends StatelessWidget {
   }
 }
 
-class _HomeWeather extends ConsumerWidget {
+class _HomeWeather extends StatelessWidget {
   const _HomeWeather({
-    required this.weather,
+    required this.snapshot,
     required this.wide,
   });
 
-  final AsyncValue<WeatherSnapshot?> weather;
+  final WeatherSnapshot snapshot;
   final bool wide;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final onImage = !wide;
     final primary = onImage ? Colors.white : tokens.textPrimary;
-    final muted = onImage ? const Color(0xAFFFFFFF) : tokens.textMuted;
-    final location = ref.watch(weatherLocationProvider);
-
-    return weather.when(
-      loading: () => _WeatherSurface(
-        onImage: onImage,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                color: muted,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              '正在获取天气',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: primary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      error: (error, stack) => _WeatherUnavailable(
-        onImage: onImage,
-        location: location,
-        onLocate: () =>
-            ref.read(weatherLocationProvider.notifier).requestPermission(),
-        onOpenAppSettings: () =>
-            ref.read(weatherLocationProvider.notifier).openAppSettings(),
-        onOpenLocationSettings: () =>
-            ref.read(weatherLocationProvider.notifier).openLocationSettings(),
-      ),
-      data: (snapshot) {
-        if (snapshot == null) return const SizedBox.shrink();
-        return Semantics(
-          label:
-              '${snapshot.city}，${snapshot.weatherText}，${snapshot.temperature.round()} 度',
-          excludeSemantics: true,
-          child: _WeatherSurface(
+    final muted = onImage ? _onNightPhotoSecondary : tokens.textSecondary;
+    final city = snapshot.city;
+    final weatherLabel = [
+      if (city != null) city,
+      snapshot.weatherText,
+      '${snapshot.temperature.round()} 度',
+      '最高 ${snapshot.temperatureMax.round()} 度',
+      '最低 ${snapshot.temperatureMin.round()} 度',
+      if (snapshot.humidity case final humidity?) '湿度 ${humidity.round()}%',
+    ].join('，');
+    return Semantics(
+      key: const ValueKey('home-weather'),
+      container: true,
+      label: weatherLabel,
+      excludeSemantics: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HomeWeatherIcon(
+            key: const ValueKey('home-weather-icon'),
+            snapshot: snapshot,
             onImage: onImage,
-            child: Row(
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Text(
-                    snapshot.weatherEmoji,
-                    style: const TextStyle(fontSize: 29),
-                  ),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${snapshot.temperature.round()}°',
+                      style: AppTheme.num(
+                        context,
+                        size: 29,
+                        weight: FontWeight.w600,
+                        color: primary,
+                        letterSpacing: -1,
+                      ),
+                    ),
+                    Text(
+                      snapshot.weatherText,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: primary,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            '${snapshot.temperature.round()}°',
-                            style: AppTheme.num(
-                              context,
-                              size: 29,
-                              weight: FontWeight.w600,
-                              color: primary,
-                              letterSpacing: -1,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Text(
-                                snapshot.weatherText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        snapshot.city,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          color: muted,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 3,
-                        children: [
-                          _WeatherMetric(
-                            text: '↑ ${snapshot.temperatureMax.round()}°',
-                            color: muted,
-                          ),
-                          _WeatherMetric(
-                            text: '↓ ${snapshot.temperatureMin.round()}°',
-                            color: muted,
-                          ),
-                          if (snapshot.humidity != null)
-                            _WeatherMetric(
-                              text: '湿度 ${snapshot.humidity!.round()}%',
-                              color: muted,
-                            ),
-                        ],
-                      ),
-                    ],
+                if (city != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    city,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: muted,
+                    ),
                   ),
+                ],
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 3,
+                  children: [
+                    _WeatherMetric(
+                      text: '↑ ${snapshot.temperatureMax.round()}°',
+                      color: muted,
+                    ),
+                    _WeatherMetric(
+                      text: '↓ ${snapshot.temperatureMin.round()}°',
+                      color: muted,
+                    ),
+                    if (snapshot.humidity != null)
+                      _WeatherMetric(
+                        text: '湿度 ${snapshot.humidity!.round()}%',
+                        color: muted,
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-}
-
-/// 天气没出来时卡片显示什么。
-///
-/// 要分开的两种情况：**有位置、只是请求失败**（那是网络或服务端的锅，用户没有
-/// 任何可做的事，只能说「稍后自动重试」），和**根本没有位置**（这里必须给一条
-/// 出路，否则那张卡片就是一个永远点不动的死物）。
-///
-/// 失败原因不同，出路也不同：能再问的给「重试」，被永久拒绝或系统定位关着的
-/// 只能去设置。把三种都写成「稍后自动重试」，等于让用户一直点一个不会好的按钮。
-class _WeatherUnavailable extends StatelessWidget {
-  const _WeatherUnavailable({
-    required this.onImage,
-    required this.location,
-    required this.onLocate,
-    required this.onOpenAppSettings,
-    required this.onOpenLocationSettings,
-  });
-
-  final bool onImage;
-  final WeatherLocationState location;
-  final VoidCallback onLocate;
-  final VoidCallback onOpenAppSettings;
-  final VoidCallback onOpenLocationSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final primary = onImage ? Colors.white : tokens.textPrimary;
-    final muted = onImage ? const Color(0xAFFFFFFF) : tokens.textMuted;
-
-    if (location.status == WeatherLocationStatus.locating) {
-      return _WeatherSurface(
-        onImage: onImage,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                color: muted,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
-              '正在获取位置',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: primary,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final (String title, String? action, VoidCallback? onTap) =
-        switch (location.status) {
-      WeatherLocationStatus.idle => ('位置未知', '使用我的位置', onLocate),
-      WeatherLocationStatus.permissionDenied => ('未获得定位权限', '重试', onLocate),
-      WeatherLocationStatus.permissionDeniedForever => (
-          '定位权限已关闭',
-          '去设置',
-          onOpenAppSettings,
-        ),
-      WeatherLocationStatus.serviceDisabled => (
-          '系统定位未开启',
-          '去设置',
-          onOpenLocationSettings,
-        ),
-      WeatherLocationStatus.unavailable => ('无法获取位置', '重试', onLocate),
-      _ => ('天气暂不可用', null, null),
-    };
-
-    return _WeatherSurface(
-      onImage: onImage,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: primary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (action != null && onTap != null)
-            _LocationAction(label: action, onTap: onTap, onImage: onImage)
-          else
-            Text(
-              '稍后自动重试',
-              style: TextStyle(fontSize: 10, color: muted),
-            ),
         ],
       ),
-    );
-  }
-}
-
-/// 「使用我的位置 / 重试 / 去设置」那颗小胶囊。
-///
-/// 做成按钮而不是把整张卡变成可点区域：卡片平时是纯展示，一旦整块可点，
-/// 用户会以为点它能看到更详细的天气，结果弹出一个权限框。
-class _LocationAction extends StatelessWidget {
-  const _LocationAction({
-    required this.label,
-    required this.onTap,
-    required this.onImage,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-  final bool onImage;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    final foreground = onImage ? Colors.white : tokens.accent;
-
-    return Pressable(
-      key: const ValueKey('home-weather-locate'),
-      onTap: onTap,
-      semanticLabel: label,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 5, 8, 5),
-        decoration: BoxDecoration(
-          color: onImage
-              ? Colors.white.withValues(alpha: 0.14)
-              : tokens.accentSoft,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color:
-                onImage ? Colors.white.withValues(alpha: 0.22) : tokens.border,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: foreground,
-              ),
-            ),
-            const SizedBox(width: 2),
-            AppIcons.chevronRight(size: 13, color: foreground),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WeatherSurface extends StatelessWidget {
-  const _WeatherSurface({
-    required this.child,
-    required this.onImage,
-  });
-
-  final Widget child;
-  final bool onImage;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
-    return Container(
-      key: const ValueKey('home-weather'),
-      constraints: const BoxConstraints(minHeight: 88),
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
-      alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
-        color: onImage ? null : tokens.bgRaised,
-        gradient: onImage
-            ? const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0x26FFFFFF), Color(0x0FFFFFFF)],
-              )
-            : null,
-        borderRadius: BorderRadius.circular(AppRadii.panel),
-        border: Border.all(
-          color: onImage ? Colors.white.withValues(alpha: 0.16) : tokens.border,
-        ),
-      ),
-      child: child,
     );
   }
 }
@@ -1197,7 +930,7 @@ class _WeatherMetric extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: FontWeight.w500,
         color: color,
         fontFeatures: AppTheme.tabular,
@@ -1252,7 +985,7 @@ class _HomePullBackgroundState extends State<_HomePullBackground> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0xFF0C2344), homeHeaderTopColor],
+                          colors: [DuskColors.canvas, homeHeaderTopColor],
                         ),
                       ),
                     ),
@@ -1269,14 +1002,17 @@ class _HomePullBackgroundState extends State<_HomePullBackground> {
 
 /// 会话进行中时占住首页主按钮位的那张卡。
 ///
-/// 它替代「开始入睡」而不是并排放在一起：会话在跑时再给一个开始按钮，等于
-/// 允许同时开出两个。卡片本身没有新能力——圆环画的是「已过时长 ÷ 计划时长」，
-/// 两个数都是推导的，点它只是回到会话页。
+/// 圆环显示已过时长占计划时长的比例。
 class _ActiveSessionCard extends StatelessWidget {
-  const _ActiveSessionCard({required this.session, required this.now});
+  const _ActiveSessionCard({
+    required this.session,
+    required this.now,
+    required this.onTap,
+  });
 
   final SleepSession session;
   final DateTime now;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1286,8 +1022,8 @@ class _ActiveSessionCard extends StatelessWidget {
     return GlassSurface(
       borderRadius: BorderRadius.circular(AppRadii.panel),
       padding: const EdgeInsets.all(18),
-      onTap: () => context.push('/sleep/session'),
-      semanticLabel: '正在睡眠，已睡 $elapsed，回到会话页',
+      onTap: onTap,
+      semanticLabel: '$_resumeSleepSession，已睡 $elapsed',
       child: Row(
         children: [
           SizedBox(
@@ -1312,7 +1048,7 @@ class _ActiveSessionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '正在睡眠',
+                  _resumeSleepSession,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -1322,7 +1058,7 @@ class _ActiveSessionCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '已睡 $elapsed',
-                  style: TextStyle(fontSize: 13, color: tokens.textMuted),
+                  style: TextStyle(fontSize: 13, color: tokens.textSecondary),
                 ),
               ],
             ),
@@ -1356,7 +1092,7 @@ class _DemoBadge extends StatelessWidget {
           Expanded(
             child: Text(
               '正在显示演示数据，可在「设置 › 演示数据」中清除。',
-              style: TextStyle(fontSize: 12, color: tokens.textMuted),
+              style: TextStyle(fontSize: 12, color: tokens.textSecondary),
             ),
           ),
         ],
@@ -1365,21 +1101,123 @@ class _DemoBadge extends StatelessWidget {
   }
 }
 
-/// A night in the recent-records list: date, quality, duration, stage ribbon.
-///
-/// 外框是**列表行**，不是卡片：没有圆角、没有阴影、没有自己的描边——行与行
-/// 之间的那条 1px 线由容器画。行内的内容与文案一字未改，只是外框变了：
-/// v3.34 之前它叫 `RecordCard`，是 5 张各自独立的玻璃卡（规格 §4.1）。
+/// 最近记录中的一行。
 class HomeRecordRow extends StatelessWidget {
-  const HomeRecordRow({super.key, required this.entry});
+  const HomeRecordRow({
+    super.key,
+    required this.entry,
+    required this.largeText,
+  });
 
   final SleepEntry entry;
+  final bool largeText;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final score = entry.score;
+    // 图表使用原有档位色，白卡上的小字用更深的同色系。
+    Color bandTextColor(Color color) => tokens == AppTokens.light
+        ? colorMix(tokens.textPrimary, .4, color)
+        : color;
 
+    final timeStyle = AppTheme.num(
+      context,
+      size: 12,
+      color: tokens.textSecondary,
+    );
+    final metadata = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              entry.shortDateLabel,
+              style: AppTheme.num(
+                context,
+                size: 14,
+                weight: FontWeight.w600,
+              ),
+            ),
+            if (entry.quality != null)
+              Tag(
+                  label: entry.quality!.label,
+                  foreground: tokens.textSecondary),
+            if (entry.hasSnore)
+              AppIcons.snore(
+                  size: 12, color: tokens.accentBlue, strokeWidth: 1.6),
+            if (entry.hasTalk)
+              AppIcons.bubble(
+                  size: 12, color: tokens.accentViolet, strokeWidth: 1.6),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcons.bed(
+                    size: 11, color: tokens.textSecondary, strokeWidth: 1.8),
+                const SizedBox(width: 4),
+                Flexible(child: Text(entry.bedtimeLabel, style: timeStyle)),
+              ],
+            ),
+            Text('→', style: timeStyle),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIcons.sun(
+                    size: 11, color: tokens.textSecondary, strokeWidth: 1.8),
+                const SizedBox(width: 4),
+                Flexible(child: Text(entry.wakeLabel, style: timeStyle)),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+    final metrics = Column(
+      crossAxisAlignment:
+          largeText ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              entry.durationHours.toStringAsFixed(1),
+              style: AppTheme.num(
+                context,
+                size: 22,
+                weight: FontWeight.w700,
+                color: bandTextColor(
+                    durationBandColor(tokens, entry.durationHours)),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Text('h', style: timeStyle),
+          ],
+        ),
+        if (score != null)
+          Text(
+            '${entry.isEstimated ? '估算' : '评分'} $score',
+            style: AppTheme.num(
+              context,
+              size: 12,
+              weight: FontWeight.w600,
+              color: bandTextColor(scoreBandColor(tokens, score)),
+            ),
+          ),
+      ],
+    );
     return Pressable(
       onTap: () => showSleepDetailSheet(context, entry),
       semanticLabel: '查看 ${entry.dateLabel} 的睡眠记录',
@@ -1388,135 +1226,21 @@ class HomeRecordRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            entry.shortDateLabel,
-                            style: AppTheme.num(
-                              context,
-                              size: 14,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (entry.quality != null)
-                            Tag(label: entry.quality!.label),
-                          if (entry.hasSnore) ...[
-                            const SizedBox(width: 4),
-                            AppIcons.snore(
-                                size: 12,
-                                color: tokens.accentBlue,
-                                strokeWidth: 1.6),
-                          ],
-                          if (entry.hasTalk) ...[
-                            const SizedBox(width: 4),
-                            AppIcons.bubble(
-                              size: 12,
-                              color: tokens.accentViolet,
-                              strokeWidth: 1.6,
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          AppIcons.bed(
-                              size: 11,
-                              color: tokens.textMuted,
-                              strokeWidth: 1.8),
-                          const SizedBox(width: 4),
-                          Text(
-                            entry.bedtimeLabel,
-                            style: AppTheme.num(
-                              context,
-                              size: 12,
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Text(
-                              '→',
-                              style: TextStyle(
-                                  fontSize: 12, color: tokens.borderStrong),
-                            ),
-                          ),
-                          AppIcons.sun(
-                              size: 11,
-                              color: tokens.textMuted,
-                              strokeWidth: 1.8),
-                          const SizedBox(width: 4),
-                          Text(
-                            entry.wakeLabel,
-                            style: AppTheme.num(
-                              context,
-                              size: 12,
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(
-                          entry.durationHours.toStringAsFixed(1),
-                          style: AppTheme.num(
-                            context,
-                            size: 22,
-                            weight: FontWeight.w700,
-                            color:
-                                durationBandColor(tokens, entry.durationHours),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          'h',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: tokens.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (score != null)
-                      Text(
-                        '${entry.isEstimated ? '估算' : '评分'} $score',
-                        style: AppTheme.num(
-                          context,
-                          size: 12,
-                          weight: FontWeight.w600,
-                          color: scoreBandColor(tokens, score),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+            if (largeText) ...[
+              metadata,
+              const SizedBox(height: 6),
+              metrics,
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Expanded(child: metadata), metrics],
+              ),
             if (entry.hasStages) ...[
               const SizedBox(height: 12),
               StageRibbon(stages: entry.stages),
               const SizedBox(height: 10),
               StageLegend(
-                stages: entry.stages,
-                style: StageLegendStyle.labelled,
-              ),
+                  stages: entry.stages, style: StageLegendStyle.labelled),
             ],
           ],
         ),

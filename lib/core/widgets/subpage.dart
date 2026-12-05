@@ -1,16 +1,22 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 import 'atmosphere.dart';
-import 'app_basics.dart';
+import 'app_icons.dart';
+import 'ios_glass_view.dart';
+import 'liquid_glass.dart';
 
-/// 返回箭头本身的尺寸（原型里 `polyline points="8,1 1,7.5 8,14"`）。
-const double _chevronWidth = 9;
-const double _chevronHeight = 15;
+TextStyle _titleStyle(AppTokens tokens) => TextStyle(
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      letterSpacing: -0.3,
+      color: tokens.textPrimary,
+    );
 
 /// 二级页统一的返回按钮：44×44 点击区，箭头只有图标没有文字。
 class SubpageBackButton extends StatelessWidget {
@@ -25,25 +31,34 @@ class SubpageBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (IosGlassScope.usePlatformViews(context)) {
+      return SizedBox.square(
+        dimension: kSubpageNavigationHeight,
+        child: IosGlassView(
+          control: IosGlassControl.back,
+          properties: {'label': semanticLabel},
+          onAction: (_) => onTap(),
+        ),
+      );
+    }
     final tokens = AppTokens.of(context);
-    return Pressable(
-      semanticLabel: semanticLabel,
-      onTap: onTap,
-      child: SizedBox(
-        width: kSubpageNavigationHeight,
-        height: kSubpageNavigationHeight,
-        child: Center(
-          child: SizedBox(
-            key: const ValueKey('subpage-back-icon'),
-            width: _chevronWidth,
-            height: _chevronHeight,
-            child: CustomPaint(
-              painter: _ChevronPainter(
-                Theme.of(context).brightness == Brightness.dark
-                    ? tokens.textPrimary
-                    : Colors.black,
-              ),
-            ),
+    return SizedBox.square(
+      dimension: kSubpageNavigationHeight,
+      child: Tooltip(
+        message: semanticLabel,
+        excludeFromSemantics: true,
+        child: LiquidGlass(
+          semanticLabel: semanticLabel,
+          onTap: onTap,
+          blur: 0,
+          rimOpacity: 0.65,
+          shadow: const [],
+          borderRadius: BorderRadius.circular(AppRadii.pill),
+          tint: tokens.bgRaised,
+          child: AppIcons.chevronLeft(
+            size: 21,
+            color: tokens.textPrimary,
+            strokeWidth: 2.2,
           ),
         ),
       ),
@@ -73,6 +88,7 @@ class Subpage extends StatelessWidget {
     required this.children,
     this.maxContentWidth = 720,
     this.action,
+    this.footer,
   });
 
   final String title;
@@ -81,6 +97,9 @@ class Subpage extends StatelessWidget {
 
   /// 右上角的动作（可空）。约定是一个 44×44 的点击区，图标 20 左右。
   final Widget? action;
+
+  /// 内容较短时贴近底部安全区，内容较长时跟随页面滚动。
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -117,9 +136,18 @@ class Subpage extends StatelessWidget {
     final sideInset =
         (width - math.min(maxContentWidth, width)) / 2 + horizontal;
 
-    final textScaler = MediaQuery.textScalerOf(context);
+    final titleWidth = width - 2 * (sideInset + kSubpageNavigationHeight);
+    final titlePainter = TextPainter(
+      text: TextSpan(text: title, style: _titleStyle(tokens)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 2,
+      ellipsis: '…',
+    )..layout(maxWidth: math.max(0, titleWidth));
     final rowHeight =
-        math.max(kSubpageNavigationHeight, textScaler.scale(17) * 1.4);
+        math.max(kSubpageNavigationHeight, titlePainter.height + 8);
+    titlePainter.dispose();
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
 
     return CustomScrollView(
       slivers: [
@@ -129,18 +157,28 @@ class Subpage extends StatelessWidget {
             tokens: tokens,
             title: title,
             sideInset: sideInset,
-            statusBarInset: MediaQuery.paddingOf(context).top,
+            statusBarInset: MediaQuery.paddingOf(context).top +
+                iosWindowControlClearance(context),
             rowHeight: rowHeight,
             action: action,
           ),
         ),
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(sideInset, 20, sideInset,
-              MediaQuery.paddingOf(context).bottom + 24),
+          padding: EdgeInsets.fromLTRB(
+              sideInset, 14, sideInset, footer == null ? bottomInset : 0),
           sliver: SliverList(
             delegate: SliverChildListDelegate(children),
           ),
         ),
+        if (footer case final footer?)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding:
+                  EdgeInsets.fromLTRB(sideInset, 20, sideInset, bottomInset),
+              child: Align(alignment: Alignment.bottomCenter, child: footer),
+            ),
+          ),
       ],
     );
   }
@@ -148,7 +186,7 @@ class Subpage extends StatelessWidget {
 
 /// 吸顶的顶部导航。
 ///
-/// 高度为顶部系统安全区加导航行，默认导航行高 44，大字号时随文字增高。
+/// 顶部系统安全区下方为导航行，按钮上下各留 6px，大字号时导航行随文字增高。
 ///
 /// **状态栏那一截算在头部里**：页面铺到屏幕物理边缘（Android 也是 edge-to-edge），
 /// 底板因此能画到状态栏背后。少了这一截，吸顶条和状态栏之间会留一条底色不同的
@@ -177,7 +215,8 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
   final double rowHeight;
 
   @override
-  double get maxExtent => statusBarInset + rowHeight;
+  double get maxExtent =>
+      statusBarInset + rowHeight + 2 * kSubpageToolbarPadding;
 
   @override
   double get minExtent => maxExtent;
@@ -189,6 +228,8 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final collapse = (shrinkOffset / rowHeight).clamp(0.0, 1.0);
+    final opaqueBand = MediaQuery.highContrastOf(context) ||
+        MediaQuery.textScalerOf(context).scale(16) >= 24;
 
     return Stack(
       fit: StackFit.expand,
@@ -199,34 +240,35 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
         // 透明度为 0 时 `Opacity` 根本不会画这棵子树，没滚动就没有模糊的开销。
         Opacity(
           key: const ValueKey('subpage-header-band'),
-          opacity: collapse,
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      tokens.bgBase.withValues(alpha: 0.94),
-                      tokens.bgBase.withValues(alpha: 0.86),
-                      tokens.bgBase.withValues(alpha: 0),
-                    ],
-                    stops: const [0.0, 0.68, 1.0],
+          opacity:
+              opaqueBand ? (collapse > 0 || overlapsContent ? 1 : 0) : collapse,
+          child: opaqueBand
+              ? ColoredBox(color: tokens.bgBase)
+              : ClipRect(
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            tokens.bgBase.withValues(alpha: 0.94),
+                            tokens.bgBase.withValues(alpha: 0.86),
+                            tokens.bgBase.withValues(alpha: 0),
+                          ],
+                          stops: const [0.0, 0.83, 1.0],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
         ),
-        // **整行铺满宽度**：返回键的触控区要比标题多探出半个按钮宽，
-        // 探出的那截必须留在 Stack 的边界里才收得到点击。
         Positioned(
           left: 0,
           right: 0,
-          top: statusBarInset,
-          bottom: 0,
+          top: statusBarInset + kSubpageToolbarPadding,
+          bottom: kSubpageToolbarPadding,
           child: _headerRow(context),
         ),
       ],
@@ -234,11 +276,6 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   Widget _headerRow(BuildContext context) {
-    // **返回箭头与正文左边缘齐平**（和隐私协议页那个 AppBar 返回键同一个位置），
-    // 所以触控区整体向左探出留白：44×44 的点击范围不变，只是不再从留白处起算。
-    // 标题仍按两侧各让出一个按钮宽居中。
-    final backLeft = sideInset - (kSubpageNavigationHeight - _chevronWidth) / 2;
-
     return Stack(
       children: [
         Center(
@@ -246,23 +283,20 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
             padding: EdgeInsets.symmetric(
               horizontal: sideInset + kSubpageNavigationHeight,
             ),
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-                letterSpacing: -0.3,
-                color: tokens.textPrimary,
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _titleStyle(tokens),
               ),
             ),
           ),
         ),
         Positioned(
-          left: backLeft,
+          left: sideInset - 4,
           top: 0,
           bottom: 0,
           // 大字号把行高顶高时，按钮跟着标题一起垂直居中。
@@ -282,10 +316,9 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
             ),
           ),
         ),
-        // 右上角动作与返回键对称：44 宽的点击区向留白里探出，图标仍与正文右边缘齐平。
         if (action != null)
           Positioned(
-            right: sideInset - 12,
+            right: sideInset - 4,
             top: 0,
             bottom: 0,
             child: Align(
@@ -305,31 +338,4 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
       oldDelegate.statusBarInset != statusBarInset ||
       oldDelegate.rowHeight != rowHeight ||
       oldDelegate.action != action;
-}
-
-class _ChevronPainter extends CustomPainter {
-  const _ChevronPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // `polyline points="8,1 1,7.5 8,14"` in a 9×15 box.
-    final path = Path()
-      ..moveTo(8, 1)
-      ..lineTo(1, 7.5)
-      ..lineTo(8, 14);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ChevronPainter oldDelegate) => oldDelegate.color != color;
 }

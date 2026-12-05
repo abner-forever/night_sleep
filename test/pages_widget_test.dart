@@ -1,14 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/app.dart';
 import 'package:night_sleep/app/app_shell.dart';
 import 'package:night_sleep/core/database/app_database.dart';
@@ -17,14 +18,17 @@ import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/app_basics.dart';
 import 'package:night_sleep/core/widgets/app_icons.dart';
 import 'package:night_sleep/core/widgets/app_menu_field.dart';
+import 'package:night_sleep/core/widgets/liquid_glass.dart';
 import 'package:night_sleep/core/widgets/glass_surface.dart';
 import 'package:night_sleep/core/widgets/hero_surface.dart';
 import 'package:night_sleep/core/widgets/ios_controls.dart';
 import 'package:night_sleep/core/widgets/subpage.dart';
 import 'package:night_sleep/core/widgets/top_fade.dart';
 import 'package:night_sleep/features/home/presentation/home_page.dart';
+import 'package:night_sleep/features/home/presentation/widgets/tonight_comfort.dart';
 import 'package:night_sleep/features/home/data/device_location.dart';
 import 'package:night_sleep/features/home/data/weather_service.dart';
+import 'package:night_sleep/features/home/domain/location_fix.dart';
 import 'package:night_sleep/features/home/domain/weather_snapshot.dart';
 import 'package:night_sleep/features/compass/presentation/compass_page.dart';
 import 'package:night_sleep/features/log/presentation/log_page.dart';
@@ -43,7 +47,7 @@ import 'package:night_sleep/features/settings/presentation/insight_config_page.d
 import 'package:night_sleep/features/settings/presentation/settings_page.dart';
 import 'package:night_sleep/features/settings/presentation/sleep_import_page.dart';
 import 'package:night_sleep/features/settings/presentation/sleep_settings_page.dart';
-import 'package:night_sleep/features/settings/presentation/widgets/goal_slider.dart';
+import 'package:night_sleep/features/settings/presentation/widgets/wake_slider.dart';
 import 'package:night_sleep/features/sleep/data/demo_seed.dart';
 import 'package:night_sleep/features/sleep/data/session_repository.dart';
 import 'package:night_sleep/features/sleep/data/sleep_repository.dart';
@@ -101,19 +105,23 @@ SleepEntry _nightDaysAgo(int daysAgo) {
 
 /// 假定位，避免 widget 测试真去碰平台通道。
 ///
-/// 位置解析本身的行为在 `test/weather_location_test.dart` 里测；这里只关心
-/// **首页在拿不到位置时给出了什么出路**。
 class _FakeDeviceLocation implements DeviceLocation {
   _FakeDeviceLocation(this.result);
 
   final DeviceLocationResult result;
+  int permissionRequests = 0;
+  int appSettingsOpens = 0;
 
   @override
-  Future<DeviceLocationResult> current({bool interactive = false}) async =>
-      result;
+  Future<DeviceLocationResult> current({bool interactive = false}) async {
+    if (interactive) permissionRequests++;
+    return result;
+  }
 
   @override
-  Future<void> openAppSettings() async {}
+  Future<void> openAppSettings() async {
+    appSettingsOpens++;
+  }
 
   @override
   Future<void> openLocationSettings() async {}
@@ -186,8 +194,7 @@ void main() {
     SleepSession? activeSession,
     DateTime? clock,
     WeatherSnapshot? weather,
-    // 传了就模拟「天气请求失败」，用来验证卡片在拿不到天气时的出路。
-    Object? weatherError,
+    Future<WeatherSnapshot?> Function()? loadWeather,
     List<Override> overrides = const [],
   }) async {
     tester.view.physicalSize = surface;
@@ -205,15 +212,23 @@ void main() {
           // 会话也走 provider 覆盖：真订阅 `activeSessionWatchProvider` 会留下
           // pending timer（见文件头的说明）。默认 null = 没有会话在跑。
           activeSessionProvider.overrideWith((ref) => activeSession),
-          weatherProvider.overrideWith((ref) async {
-            if (weatherError != null) throw weatherError;
-            return weather;
-          }),
+          weatherProvider.overrideWith((ref) =>
+              loadWeather == null ? Future.value(weather) : loadWeather()),
           // 冻住「现在」，好让「已睡 3h 42m」这类读数与跑测试的日期无关。
           if (clock != null) homeNowProvider.overrideWithValue(() => clock),
           ...overrides,
         ],
-        child: MaterialApp(theme: AppTheme.light(), home: home),
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: home,
+          builder: weather == null
+              ? null
+              : (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(disableAnimations: true),
+                    child: child!,
+                  ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -230,7 +245,7 @@ void main() {
     SleepSession? activeSession,
     DateTime? clock,
     WeatherSnapshot? weather,
-    Object? weatherError,
+    Future<WeatherSnapshot?> Function()? loadWeather,
     List<Override> overrides = const [],
   }) {
     return pumpWithOverrides(
@@ -242,7 +257,7 @@ void main() {
       activeSession: activeSession,
       clock: clock,
       weather: weather,
-      weatherError: weatherError,
+      loadWeather: loadWeather,
       overrides: overrides,
     );
   }
@@ -344,7 +359,7 @@ void main() {
   }
 
   /// 首页。`onStartSleep` 默认什么都不做——它的真实接线（推入会话页）在
-  /// 「点「开始入睡」只进页面，不写会话行」那条里走真实路由验证。
+  /// 「点「进入睡眠模式」只进页面，不写会话行」那条里走真实路由验证。
   Widget home({VoidCallback onStartSleep = _noop}) => HomePage(
         animateRing: false,
         onRingConsumed: () {},
@@ -393,7 +408,8 @@ void main() {
       expect(find.text('24°'), findsOneWidget);
       expect(find.text('多云'), findsOneWidget);
       expect(find.text('上海'), findsOneWidget);
-      expect(find.text('⛅'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-weather-icon')), findsOneWidget);
+      expect(find.text('⛅'), findsNothing);
       expect(find.text('↑ 27°'), findsOneWidget);
       expect(find.text('↓ 19°'), findsOneWidget);
       expect(find.text('湿度 68%'), findsOneWidget);
@@ -428,63 +444,105 @@ void main() {
       expect(find.text('中等厚度，4–5 斤'), findsOneWidget);
       expect(find.text('睡前除湿 1 小时'), findsOneWidget);
 
+      final start = find.byKey(const ValueKey('home-start-sleep'));
+      expect(
+        tester.getTopLeft(start).dy,
+        greaterThan(tester.getBottomLeft(find.text('最近一次睡眠')).dy),
+      );
+      expect(
+        tester.getBottomLeft(start).dy,
+        lessThan(tester.getTopLeft(find.text('睡眠阶段')).dy),
+      );
       final card = find.byKey(const ValueKey('home-comfort'));
+      expect(
+          tester.getBottomLeft(start).dy, lessThan(tester.getTopLeft(card).dy));
       await tester.ensureVisible(card);
       await tester.tap(card);
       await tester.pumpAndSettle();
 
       // 详情里每条都带依据，底部那颗按钮真的接到开始入睡。
-      expect(find.text('被子 · 中等厚度，4–5 斤'), findsOneWidget);
+      final sheet = find.byType(TonightComfortSheet);
+      final topic = find.descendant(of: sheet, matching: find.text('被子'));
+      final action =
+          find.descendant(of: sheet, matching: find.text('中等厚度，4–5 斤'));
+      final reason = find.textContaining('4–5 斤的中等厚度被子刚好');
+      expect(
+          tester.getTopLeft(topic).dy, lessThan(tester.getTopLeft(action).dy));
+      expect(
+          tester.getTopLeft(action).dy, lessThan(tester.getTopLeft(reason).dy));
       expect(find.textContaining('2–3 斤的薄被'), findsNothing);
-      expect(find.textContaining('4–5 斤的中等厚度被子刚好'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('comfort-start-sleep')));
+      final comfortAction = find.byKey(const ValueKey('comfort-start-sleep'));
+      expect(
+        find.descendant(of: comfortAction, matching: find.text('进入睡眠模式')),
+        findsOneWidget,
+      );
+      await tester.tap(comfortAction);
       await tester.pumpAndSettle();
 
       expect(started, 1);
       expect(find.byKey(const ValueKey('comfort-start-sleep')), findsNothing);
     });
 
-    testWidgets('天气不可用时不出现「今晚怎么睡」，也不留占位', (tester) async {
+    testWidgets('天气请求失败时隐藏天气卡和「今晚怎么睡」', (tester) async {
       await pumpPage(
         tester,
         home(),
         entries: await demoEntries(),
         clock: DateTime(2026, 10, 25, 21, 8),
         surface: const Size(430, 2600),
-        weatherError: const WeatherServiceException(503),
+        loadWeather: () async => throw const WeatherServiceException(503),
       );
 
-      // 没有天气就没有建议：这里既不该有卡片，也不该有一句「暂无建议」。
+      expect(find.byKey(const ValueKey('home-weather')), findsNothing);
       expect(find.byKey(const ValueKey('home-comfort')), findsNothing);
-      expect(find.text('今晚怎么睡'), findsNothing);
+      expect(find.text('21:08'), findsOneWidget);
     });
 
-    testWidgets('天气失败且没有位置时，卡片给出「使用我的位置」入口', (tester) async {
-      final location = _FakeDeviceLocation(
-        const DeviceLocationMiss(DeviceLocationFailure.permissionDeniedForever),
-      );
+    testWidgets('宽屏在等待天气和定位失败时都只显示时间和日期', (tester) async {
+      final request = Completer<WeatherSnapshot?>();
       await pumpPage(
         tester,
         home(),
         entries: await demoEntries(),
         clock: DateTime(2026, 10, 25, 21, 8),
-        surface: const Size(430, 932),
-        weatherError: const WeatherServiceException(503),
-        overrides: [deviceLocationProvider.overrideWithValue(location)],
+        surface: const Size(1024, 1200),
+        loadWeather: () => request.future,
       );
 
-      // 没有位置时不能只说「天气暂不可用」——那句之后用户无事可做。
-      expect(find.byKey(const ValueKey('home-weather')), findsOneWidget);
-      expect(find.text('位置未知'), findsOneWidget);
-      expect(find.text('使用我的位置'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('home-weather-locate')));
+      expect(find.byKey(const ValueKey('home-weather')), findsNothing);
+      expect(find.text('21:08'), findsOneWidget);
+      request.completeError(const WeatherLocationRequired());
       await tester.pumpAndSettle();
 
-      // 权限被永久拒绝时只能去设置；写成「重试」等于给一个永远点不好的按钮。
-      expect(find.text('定位权限已关闭'), findsOneWidget);
-      expect(find.text('去设置'), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-weather')), findsNothing);
+      expect(find.text('位置未知'), findsNothing);
+      expect(find.text('21:08'), findsOneWidget);
+    });
+
+    testWidgets('只有天气时仍显示温度和建议，省略城市名', (tester) async {
+      await pumpPage(
+        tester,
+        Theme(data: AppTheme.dark(), child: home()),
+        weather: const WeatherSnapshot(
+          temperature: 24.4,
+          temperatureMax: 27,
+          temperatureMin: 19,
+          weatherCode: 1,
+          weatherText: '多云',
+          weatherEmoji: '⛅',
+          isDay: false,
+          windspeed: 12,
+        ),
+      );
+
+      expect(find.text('24°'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^多云，24 度')), findsOneWidget);
+      final comfort = find.byKey(const ValueKey('home-comfort'));
+      await tester.ensureVisible(comfort);
+      await tester.tap(comfort);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('多云 · '), findsOneWidget);
+      expect(find.textContaining('null'), findsNothing);
     });
 
     testWidgets('宽屏顶部同样显示时间和天气', (tester) async {
@@ -538,6 +596,118 @@ void main() {
       expect(find.byKey(const ValueKey('home-weather')), findsOneWidget);
       expect(find.text('21:08'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, width, dark) in [
+      ('窄屏浅色', 320.0, false),
+      ('宽屏深色', 1024.0, true),
+    ]) {
+      testWidgets('$name 2 倍字号下首页内容可以换行', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpPage(
+          tester,
+          Theme(data: dark ? AppTheme.dark() : AppTheme.light(), child: home()),
+          entries: await demoEntries(),
+          clock: DateTime(2026, 10, 25, 21, 8),
+          surface: Size(width, 2600),
+          weather: const WeatherSnapshot(
+            city: '上海市浦东新区',
+            temperature: 24.4,
+            temperatureMax: 27,
+            temperatureMin: 19,
+            weatherCode: 1,
+            weatherText: '多云转小雨',
+            weatherEmoji: '⛅',
+            isDay: false,
+            windspeed: 12,
+            humidity: 68,
+          ),
+        );
+
+        final time = find.text('21:08');
+        final weather = find.byKey(const ValueKey('home-weather'));
+        final timeRect = tester.getRect(time);
+        final weatherRect = tester.getRect(weather);
+        if (width == 320) {
+          expect(weatherRect.top, greaterThan(timeRect.bottom));
+        } else {
+          expect(weatherRect.overlaps(timeRect), isFalse);
+        }
+        expect(find.ancestor(of: time, matching: find.byType(FittedBox)),
+            findsNothing);
+        expect(tester.widget<Text>(find.text('上海市浦东新区')).maxLines, isNull);
+        expect(tester.widget<Text>(find.text('睡前除湿 1 小时')).maxLines, isNull);
+        expect(find.text('睡眠评分 82'), findsOneWidget);
+        expect(find.byType(HomeRecordRow), findsWidgets);
+        final more = find.ancestor(
+          of: find.text('查看更多'),
+          matching: find.byType(AppButton),
+        );
+        expect(
+            tester.getRect(more).right,
+            closeTo(
+                tester.getRect(find.byType(HomeRecordRow).first).right, .01));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('首页最近记录仅列七条，查看更多进入全部数据', (tester) async {
+      final entries = List.generate(9, _nightDaysAgo);
+      await pumpRealApp(tester, entries: entries);
+
+      final rows = tester.widgetList<HomeRecordRow>(find.byType(HomeRecordRow));
+      expect(rows.map((row) => row.entry.id), entries.take(7).map((e) => e.id));
+
+      final more = find.ancestor(
+        of: find.text('查看更多'),
+        matching: find.byType(AppButton),
+      );
+      expect(tester.getRect(more).right,
+          closeTo(tester.getRect(find.byType(HomeRecordRow).first).right, .01));
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.byType(AllSleepDataPage), findsOneWidget);
+
+      GoRouter.of(tester.element(find.byType(AllSleepDataPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomePage), findsOneWidget);
+    });
+
+    testWidgets('首页主按钮和辅助文字达到 4.5:1 的对比度', (tester) async {
+      double contrast(Color foreground, Color background) {
+        final a = foreground.computeLuminance();
+        final b = background.computeLuminance();
+        return a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+      }
+
+      final entries = await demoEntries();
+      for (final dark in [false, true]) {
+        await pumpPage(
+          tester,
+          Theme(data: dark ? AppTheme.dark() : AppTheme.light(), child: home()),
+          entries: entries,
+          surface: const Size(1024, 2600),
+        );
+        final start = find.byKey(const ValueKey('home-start-sleep'));
+        final fill = tester
+            .widget<Container>(
+              find
+                  .descendant(of: start, matching: find.byType(Container))
+                  .first,
+            )
+            .decoration! as BoxDecoration;
+        final label = tester.widget<Text>(
+          find.descendant(of: start, matching: find.text('进入睡眠模式')),
+        );
+        expect(contrast(label.style!.color!, fill.color!),
+            greaterThanOrEqualTo(4.5));
+
+        final average = find.text('最近 ${entries.take(7).length} 条平均时长');
+        final surfaceColor = AppTokens.of(tester.element(average)).quietFill;
+        final averageColor = tester.widget<Text>(average).style!.color!;
+        expect(contrast(averageColor, surfaceColor), greaterThanOrEqualTo(4.5));
+      }
     });
 
     testWidgets('手机夜景头部底边渐隐到页面底色', (tester) async {
@@ -611,21 +781,22 @@ void main() {
 
       expect(find.text('夜深'), findsOneWidget);
       expect(find.text('还没有睡眠记录'), findsOneWidget);
-      // 主按钮与空状态行动按钮都落到同一个「开始入睡」（原型首页的文案）。
-      expect(find.text('开始入睡'), findsWidgets);
+      expect(find.text('进入睡眠模式'), findsOneWidget);
       // Nothing fabricated without data.
-      expect(find.text('昨夜睡眠'), findsNothing);
+      expect(find.text('最近一次睡眠'), findsNothing);
       expect(find.text('暂无记录'), findsOneWidget);
       expect(find.textContaining('正在显示演示数据'), findsNothing);
     });
 
     testWidgets('有数据时渲染睡眠盘、时长与阶段图例', (tester) async {
-      await pumpPage(tester, home(), entries: await demoEntries());
+      final entries = await demoEntries();
+      await pumpPage(tester, home(), entries: entries);
 
-      expect(find.text('昨夜睡眠'), findsOneWidget);
+      expect(find.text('最近一次睡眠'), findsOneWidget);
       expect(
           find.byWidgetPredicate((widget) =>
-              widget is Pressable && widget.semanticLabel == '查看昨夜睡眠详情'),
+              widget is Pressable &&
+              widget.semanticLabel == '查看 ${entries.first.dateLabel} 的睡眠详情'),
           findsOneWidget);
       expect(find.text('最近记录'), findsOneWidget);
       // 8h05m on the newest demo night.
@@ -635,6 +806,23 @@ void main() {
       expect(find.text('深睡'), findsWidgets);
       expect(find.text('浅睡'), findsWidgets);
       expect(find.text('REM'), findsWidgets);
+    });
+
+    testWidgets('旧记录显示实际日期，时长比较只引用已有样本', (tester) async {
+      final latest = _nightDaysAgo(5);
+      await pumpPage(
+        tester,
+        home(),
+        clock: DateTime(2026, 10, 15, 20),
+        entries: [latest, _nightDaysAgo(12)],
+      );
+
+      expect(find.text('最近一次睡眠'), findsOneWidget);
+      expect(find.text(latest.dateLabel), findsOneWidget);
+      expect(find.text('与前 1 条记录的平均时长基本持平'), findsOneWidget);
+      expect(find.text('最近 2 条平均时长'), findsOneWidget);
+      expect(find.text('昨夜睡眠'), findsNothing);
+      expect(find.text('睡眠良好'), findsNothing);
     });
 
     testWidgets('手写记录没有阶段数据时，卡片保留结构并说明原因', (tester) async {
@@ -653,7 +841,7 @@ void main() {
       final entries = await SleepRepository(database).loadAll();
       await pumpPage(tester, home(), entries: entries);
 
-      expect(find.text('昨夜睡眠'), findsOneWidget);
+      expect(find.text('最近一次睡眠'), findsOneWidget);
       // The three stage tiles are present but explicitly empty.
       for (final stage in SleepStageType.charted) {
         expect(find.text(stage.label), findsWidgets,
@@ -674,35 +862,40 @@ void main() {
       expect(find.textContaining('正在显示演示数据'), findsOneWidget);
     });
 
-    testWidgets('没有会话时主按钮是「开始入睡」', (tester) async {
+    testWidgets('没有会话时主按钮是「进入睡眠模式」', (tester) async {
       await pumpPage(tester, home(), activeSession: null);
 
-      // 主按钮那一个是 `PrimaryAction`：钉住「是这一颗」，而不是「页面上有这两个字」。
-      expect(find.byKey(const ValueKey('home-start-sleep')), findsOneWidget);
-      expect(find.text('记录昨夜睡眠'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home-start-sleep')),
+          matching: find.text('进入睡眠模式'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('空状态的行动按钮也是「开始入睡」', (tester) async {
+    testWidgets('空摘要下方只有一个可操作的睡眠入口', (tester) async {
       await pumpPage(tester, home(), activeSession: null);
 
-      expect(find.text('记录第一晚'), findsNothing);
-      final action = find.byKey(const ValueKey('home-first-night'));
+      final emptySummary = find.byKey(const ValueKey('home-first-night'));
+      final action = find.text('进入睡眠模式');
       expect(action, findsOneWidget);
       expect(
-          tester
-              .widget<Semantics>(find
-                  .descendant(of: action, matching: find.byType(Semantics))
-                  .first)
-              .properties
-              .label,
-          '开始入睡');
+        tester.getTopLeft(action).dy,
+        greaterThan(tester.getBottomLeft(emptySummary).dy),
+      );
+      expect(
+          find.descendant(of: emptySummary, matching: find.byType(Pressable)),
+          findsNothing);
     });
 
-    testWidgets('有会话时显示「正在睡眠」卡并可回到会话页', (tester) async {
+    testWidgets('有会话时同一位置显示「返回睡眠会话」', (tester) async {
       final start = DateTime(2026, 8, 30, 23, 14);
       await pumpPage(
         tester,
         home(),
+        entries: await demoEntries(),
+        surface: const Size(1024, 2600),
         activeSession: SleepSession(
           startAtUtc: start.toUtc(),
           timeZoneId: 'UTC',
@@ -713,10 +906,14 @@ void main() {
         clock: start.add(const Duration(hours: 3, minutes: 42)),
       );
 
-      expect(find.text('正在睡眠'), findsOneWidget);
+      expect(find.text('返回睡眠会话'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text('返回睡眠会话')).dy,
+        lessThan(tester.getTopLeft(find.text('睡眠阶段')).dy),
+      );
       // 收紧过：只断言「已睡」二字的话，时长算错也照样通过；这里钉住具体读数。
       expect(find.text('已睡 3h 42m'), findsOneWidget);
-      expect(find.text('开始入睡'), findsNothing, reason: '会话在跑时不该再给开始按钮');
+      expect(find.text('进入睡眠模式'), findsNothing, reason: '会话在跑时不该再给开始按钮');
     });
 
     testWidgets('助眠音效小卡片的箭头按整张卡片垂直居中', (tester) async {
@@ -738,7 +935,7 @@ void main() {
     /// v3.3 起首页那颗按钮**只进页面**：记录起点在页内那颗「开始睡眠」上，所以
     /// 「点进来看一眼又退出」不该留下一段并不存在的睡眠。走真实路由，顺带覆盖
     /// `app.dart` 里注册的 `path: 'sleep/session'`。
-    testWidgets('点「开始入睡」只进页面，不写会话行', (tester) async {
+    testWidgets('点「进入睡眠模式」只进页面，不写会话行', (tester) async {
       // 会话页的夜景是 60 秒循环动画，开着它 `pumpAndSettle()` 会 timed out（已实测）。
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -748,7 +945,7 @@ void main() {
 
       await pumpRealApp(tester);
 
-      await tester.tap(find.text('开始入睡').first);
+      await tester.tap(find.text('进入睡眠模式'));
       await tester.pumpAndSettle();
 
       expect(find.text('准备好休息了吗？'), findsOneWidget, reason: '进的是入睡前那一屏');
@@ -808,7 +1005,7 @@ void main() {
     testWidgets('时长由起止时间派生并给出充足度提示', (tester) async {
       await pumpPage(tester, const LogPage());
       // Defaults 23:00 → 07:00.
-      expect(find.text('✓ 睡眠充足'), findsOneWidget);
+      expect(find.text('睡眠充足'), findsOneWidget);
     });
 
     testWidgets('未选质量保存时，记录没有评分', (tester) async {
@@ -895,7 +1092,7 @@ void main() {
     final entry = _nightDaysAgo(0);
 
     await pumpPage(tester, const ReviewPage(), entries: [entry]);
-    expect(find.text('睡得怎么样？'), findsOneWidget);
+    expect(find.text('睡眠回顾'), findsOneWidget);
     expect(find.text('回顾'), findsNothing);
 
     await pumpPage(tester, const StatsPage(), entries: [entry]);
@@ -955,8 +1152,8 @@ void main() {
       await pumpPage(tester, const StatsPage(), entries: await demoEntries());
 
       expect(find.text('每日睡眠时长'), findsOneWidget);
-      expect(find.textContaining('7 小时目标'), findsOneWidget);
-      expect(find.text('7h'), findsOneWidget, reason: 'y 轴目标刻度');
+      expect(find.textContaining('柱高代表时长'), findsNothing);
+      expect(find.text('目标 7h'), findsOneWidget, reason: 'y 轴目标刻度');
       expect(find.text('平均时长'), findsOneWidget);
       expect(find.text('达标天数'), findsOneWidget);
       expect(find.text('记录夜数'), findsOneWidget);
@@ -965,6 +1162,48 @@ void main() {
       expect(find.text('7天'), findsOneWidget);
       expect(find.text('14天'), findsOneWidget);
       expect(find.text('30天'), findsOneWidget);
+    });
+
+    testWidgets('手机和宽屏在深浅主题下均对齐页头并可点选摘要', (tester) async {
+      final entries = [for (var i = 0; i < 7; i++) _nightDaysAgo(i)];
+      for (final width in [390.0, 1024.0]) {
+        for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+          await pumpPage(
+              tester, Theme(data: theme, child: StatsPage(key: UniqueKey())),
+              entries: entries, surface: Size(width, 900));
+          final title = tester.getRect(find.text('统计'));
+          final action = tester.getRect(find.widgetWithText(AppButton, '全部数据'));
+          final period = tester.getRect(find.ancestor(
+            of: find.text('7天'),
+            matching:
+                find.byWidgetPredicate((widget) => widget is SegmentedControl),
+          ));
+          expect(action.right, closeTo(width - title.left, 1));
+          expect(action.center.dy, closeTo(title.center.dy, 1));
+          expect(period.left, closeTo(title.left, 1));
+          expect(period.right, lessThan(action.right));
+          expect(find.textContaining('质量良好'), findsNothing);
+          await tester.tap(find.byKey(statsDurationBarKey('r0')));
+          await tester.pumpAndSettle();
+          expect(find.text('质量良好 · 打鼾 · 梦话'), findsOneWidget);
+          final detail = find.widgetWithText(
+            AppButton,
+            '查看 ${entries.first.dateLabel.substring(5)} 详情',
+          );
+          expect(
+              tester.widget<AppButton>(detail).variant, AppButtonVariant.tonal);
+          final footer =
+              find.ancestor(of: detail, matching: find.byType(OverflowBar));
+          expect(tester.getRect(detail).right, tester.getRect(footer).right);
+          await tester.tap(detail);
+          await tester.pumpAndSettle();
+          expect(find.text('睡眠详情'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.byKey(const ValueKey('sleep-detail-back')));
+          await tester.pumpAndSettle();
+          expect(find.text('睡眠详情'), findsNothing);
+        }
+      }
     });
 
     testWidgets('演示洞察被呈现并附免责声明', (tester) async {
@@ -1075,6 +1314,61 @@ void main() {
   });
 
   group('设置页', () {
+    testWidgets('天气重试期间用加载状态替换上一次失败', (tester) async {
+      final location = _FakeDeviceLocation(const DeviceLocationFix(
+        LocationFix(latitude: 31.23, longitude: 121.47),
+      ));
+      var request = Completer<WeatherSnapshot?>();
+      await pumpPage(
+        tester,
+        const SettingsPage(),
+        loadWeather: () => request.future,
+        overrides: [deviceLocationProvider.overrideWithValue(location)],
+      );
+
+      await tester.tap(find.text('天气定位'));
+      await tester.pumpAndSettle();
+      expect(find.text('正在加载天气'), findsOneWidget);
+
+      request.completeError(const WeatherServiceException(503));
+      await tester.pumpAndSettle();
+      expect(find.text('天气不可用'), findsOneWidget);
+
+      request = Completer<WeatherSnapshot?>();
+      await tester.tap(find.text('天气不可用'));
+      await tester.pumpAndSettle();
+      expect(find.text('正在加载天气'), findsOneWidget);
+      expect(find.text('天气不可用'), findsNothing);
+
+      request.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('服务未配置'), findsOneWidget);
+    });
+
+    testWidgets('天气定位由用户主动授权，永久拒绝后可以打开系统设置', (tester) async {
+      final location = _FakeDeviceLocation(
+        const DeviceLocationMiss(DeviceLocationFailure.permissionDeniedForever),
+      );
+      await pumpPage(
+        tester,
+        const SettingsPage(),
+        overrides: [deviceLocationProvider.overrideWithValue(location)],
+      );
+
+      final row = find.text('天气定位');
+      expect(row, findsOneWidget);
+      expect(location.permissionRequests, 0);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+
+      expect(location.permissionRequests, 1);
+      expect(find.text('权限已关闭'), findsOneWidget);
+      expect(location.appSettingsOpens, 0);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(location.appSettingsOpens, 1);
+    });
+
     testWidgets('关于入口打开应用信息页，返回后仍在设置页', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1097,11 +1391,11 @@ void main() {
           .routerConfig! as GoRouter;
       router.go('/');
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('睡眠记录与分析'), 200,
+      await tester.scrollUntilVisible(find.text('夜深'), 200,
           scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('睡眠记录与分析'));
+      await tester.ensureVisible(find.text('夜深'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('睡眠记录与分析'));
+      await tester.tap(find.text('夜深'));
       await tester.pumpAndSettle();
       expect(find.byType(AboutPage), findsOneWidget);
       expect(find.byType(AppShell), findsNothing);
@@ -1181,6 +1475,54 @@ void main() {
       expect(find.text('从备份恢复'), findsNothing);
       expect(find.text('删除全部本地数据'), findsNothing);
       expect(find.text('演示数据'), findsNothing);
+      for (final label in [
+        '使用手机传感器判断当前方位',
+        '小米手环睡眠数据',
+        '备份、恢复与本地数据管理',
+        '查看与导出埋点数据',
+        '睡眠记录与分析',
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
+      for (final (label, status) in [
+        ('外观', '跟随系统'),
+        ('睡眠设置', '目标 8 小时'),
+        ('睡眠洞察', '未填 API Key'),
+      ]) {
+        final labelRect = tester.getRect(find.text(label));
+        final statusRect = tester.getRect(find.text(status));
+        expect(statusRect.left, greaterThan(labelRect.right));
+        expect(statusRect.center.dy, closeTo(labelRect.center.dy, 1));
+      }
+    });
+
+    testWidgets('窄屏深色大字与宽屏浅色均保留右侧状态', (tester) async {
+      for (final (width, theme) in [
+        (320.0, AppTheme.dark()),
+        (1024.0, AppTheme.light()),
+      ]) {
+        await pumpPage(
+          tester,
+          Theme(
+            data: theme,
+            child: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(1.5),
+                ),
+                child: const SettingsPage(),
+              ),
+            ),
+          ),
+          surface: Size(width, 844),
+        );
+        final title = tester.getRect(find.text('外观'));
+        final status = tester.getRect(find.text('跟随系统'));
+        expect(status.left, greaterThan(title.right));
+        expect(status.center.dy, closeTo(title.center.dy, 1));
+        expect(status.right, lessThan(width));
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('清除缓存显示真实占用，清完变成「暂无缓存」', (tester) async {
@@ -1258,20 +1600,13 @@ void main() {
       expect(find.text('暂无缓存'), findsNothing);
     });
 
-    testWidgets('睡眠洞察那一行不谎报「未配置」，并说清密钥在不在', (tester) async {
-      // 用户实机报回来的一条：填好 key、余额与连通性都跑通了，根页却仍写着
-      // 「未配置 · 当前使用本地规则估算」。库里那两列在全新安装时**就是 null**
-      // （DeepSeek 与其内置模型只是默认值），读裸列会把能用的配置说成没配置。
+    testWidgets('睡眠洞察在右侧显示密钥未填写', (tester) async {
       await pumpPage(tester, const SettingsPage());
 
-      expect(find.textContaining('DeepSeek · deepseek-flash'), findsOneWidget);
-      expect(find.textContaining('未填 API Key'), findsOneWidget);
-      expect(find.textContaining('未配置'), findsNothing);
+      expect(find.text('未填 API Key'), findsOneWidget);
     });
 
-    testWidgets('填好密钥后，那一行不再提「未填 API Key」', (tester) async {
-      // 密钥是会话内存里的，这一行是它唯一的可见状态：填了就该消失，
-      // 否则用户会以为没保存上。
+    testWidgets('填好密钥后更新睡眠洞察的状态', (tester) async {
       await pumpPage(
         tester,
         const SettingsPage(),
@@ -1281,8 +1616,8 @@ void main() {
         ],
       );
 
-      expect(find.textContaining('DeepSeek · deepseek-flash'), findsOneWidget);
-      expect(find.textContaining('未填 API Key'), findsNothing);
+      expect(find.text('已填 API Key'), findsOneWidget);
+      expect(find.text('未填 API Key'), findsNothing);
     });
 
     testWidgets('版本号取自构建信息而不是写死的常量', (tester) async {
@@ -1291,7 +1626,6 @@ void main() {
       // `setMockInitialValues` 直接填 `PackageInfo` 的静态缓存，测试不必
       // 走平台通道（测试环境里那条通道没有实现）。
       expect(find.text('夜深'), findsOneWidget);
-      expect(find.text('睡眠记录与分析'), findsOneWidget);
       expect(find.text('0.1.0'), findsOneWidget);
       expect(find.text('v2.0.0'), findsNothing, reason: '版本号又退回写死的常量了');
     });
@@ -1348,7 +1682,7 @@ void main() {
     for (final width in [430.0, 1024.0]) {
       for (final brightness in Brightness.values) {
         for (final topInset in [0.0, 24.0, 59.0]) {
-          testWidgets('导航保持 44 高度并保留安全区：$width / $brightness / $topInset',
+          testWidgets('导航保留安全区与按钮上下留白：$width / $brightness / $topInset',
               (tester) async {
             tester.view.padding = FakeViewPadding(top: topInset);
             addTearDown(tester.view.resetPadding);
@@ -1373,20 +1707,17 @@ void main() {
             final back = find.byKey(const ValueKey('subpage-back'));
             final band = find.byKey(const ValueKey('subpage-header-band'));
             final initialBack = tester.getRect(back);
-            expect(initialBack.top, topInset);
+            expect(initialBack.top, topInset + kSubpageToolbarPadding);
             expect(initialBack.size, const Size(44, 44));
-            // 返回箭头要和正文左边缘齐平（隐私协议页那个 AppBar 返回键的位置），
-            // 不是居中于自己的触控区——所以整块从留白里向左探出半个按钮宽。
-            final iconLeft = tester
-                .getRect(find.byKey(const ValueKey('subpage-back-icon')))
-                .left;
             final bodyLeft = tester.getTopLeft(find.text('第 0 行')).dx;
-            expect(iconLeft, moreOrLessEquals(bodyLeft),
-                reason: '返回箭头没有和正文左边缘对齐');
+            expect(initialBack.left, moreOrLessEquals(bodyLeft - 4));
+            const toolbarHeight = 44 + 2 * kSubpageToolbarPadding;
             expect(tester.getRect(band),
-                Rect.fromLTWH(0, 0, width, topInset + 44));
-            expect(
-                tester.getTopLeft(find.text('第 0 行')).dy, topInset + 44 + 20);
+                Rect.fromLTWH(0, 0, width, topInset + toolbarHeight));
+            expect(tester.getRect(band).bottom - initialBack.bottom,
+                kSubpageToolbarPadding);
+            expect(tester.getTopLeft(find.text('第 0 行')).dy,
+                topInset + toolbarHeight + 14);
             expect(tester.getCenter(find.text('测试标题')).dx, width / 2);
             expect(tester.widget<Opacity>(band).opacity, 0);
 
@@ -1395,7 +1726,7 @@ void main() {
                   find.byType(CustomScrollView), const Offset(0, -400));
               await tester.pumpAndSettle();
               expect(tester.getRect(back), initialBack);
-              expect(tester.getRect(band).height, topInset + 44);
+              expect(tester.getRect(band).height, topInset + toolbarHeight);
               expect(tester.widget<Opacity>(band).opacity, 1);
               expect(tester.takeException(), isNull);
             }
@@ -1445,7 +1776,7 @@ void main() {
         reason: '返回键里还剩文字标签',
       );
       // 但无障碍不能跟着一起消失。
-      expect(tester.getSemantics(back).label, contains('返回'));
+      expect(find.bySemanticsLabel('返回'), findsOneWidget);
     });
   });
 
@@ -1486,6 +1817,15 @@ void main() {
         moreOrLessEquals(12, epsilon: 1),
         reason: '箭头没有贴住下拉的右端',
       );
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      final menuSurface = find.ancestor(
+        of: find.text('深色'),
+        matching: find.byType(LiquidGlass),
+      );
+      expect(tester.getRect(menuSurface).right,
+          closeTo(tester.getRect(field).right, 1));
     });
 
     testWidgets('睡眠目标：快捷按钮与滑块都写回数据库', (tester) async {
@@ -1502,7 +1842,7 @@ void main() {
     testWidgets('睡眠目标滑块：按 0.5 小时吸附，两端不越界', (tester) async {
       await pumpRoute(tester, const SleepSettingsPage());
 
-      final slider = find.byType(GoalSlider);
+      final slider = find.byType(WakeSlider);
       expect(slider, findsOneWidget);
       final rect = tester.getRect(slider);
 
@@ -1518,7 +1858,7 @@ void main() {
         expect(minutes, inInclusiveRange(300, 720));
       }
 
-      // 两端夹住：按在轨道尽头之外（滑块只走到两端各让出的半个滑块处）
+      // 点击轨道两端时，取值夹在允许范围内。
       // 也停在 5 / 12 小时，不会越界。
       await tester.tapAt(Offset(rect.right - 1, rect.center.dy));
       await tester.pumpAndSettle();
@@ -1529,11 +1869,69 @@ void main() {
       expect((await database.getSettings()).sleepGoalMinutes, 300);
     });
 
+    testWidgets('整点和半点切换时分钟区域逐步展开、收起', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: false);
+      final goalMinutes = StateProvider((ref) => 480);
+      final container = ProviderContainer(overrides: [
+        databaseProvider.overrideWithValue(database),
+        settingsProvider.overrideWith(
+          (ref) => Stream.value(settings(goalMinutes: ref.watch(goalMinutes))),
+        ),
+        recordingUsageProvider.overrideWith((ref) => 0),
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const SleepSettingsPage(),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final value = find.byKey(const ValueKey('sleep-goal-value'));
+      final fullHour = tester.getSize(value).width;
+
+      Future<void> updateGoal(int minutes) async {
+        container.read(goalMinutes.notifier).state = minutes;
+        for (var frame = 0; frame < 4; frame++) {
+          await tester.pump();
+        }
+        await tester.pump(const Duration(milliseconds: 55));
+      }
+
+      await updateGoal(510);
+      final opening = tester.getSize(value).width;
+      await tester.pumpAndSettle();
+      final halfHour = tester.getSize(value).width;
+      expect(opening, greaterThan(fullHour));
+      expect(opening, lessThan(halfHour));
+
+      await updateGoal(480);
+      final closing = tester.getSize(value).width;
+      expect(closing, inExclusiveRange(fullHour, halfHour));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(value).width, fullHour);
+    });
+
+    testWidgets('睡眠目标刻度尺：横向拖动到末端并保存', (tester) async {
+      await pumpRoute(tester, const SleepSettingsPage());
+
+      final rect = tester.getRect(find.byType(WakeSlider));
+      final gesture = await tester.startGesture(rect.center);
+      await gesture.moveTo(Offset(rect.right - 1, rect.center.dy));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect((await database.getSettings()).sleepGoalMinutes, 720);
+    });
+
     testWidgets('睡眠目标滑块：读屏的增大 / 减小一步就是 0.5 小时', (tester) async {
       await pumpRoute(tester, const SleepSettingsPage());
 
       final handle = tester.ensureSemantics();
-      final node = tester.getSemantics(find.byType(GoalSlider));
+      final node = tester.getSemantics(find.byType(WakeSlider));
       // `tap` / `scrollLeft` / `scrollRight` 是 `GestureDetector` 自己并上来的动作，
       // 一并写进期望里：这一条要钉的是**滑块语义与步长**，不是「没有别的动作」。
       expect(
@@ -1564,30 +1962,44 @@ void main() {
       // 产品红线：副标题不许声称能自动检测打鼾 / 梦话（那是我们没有的能力）。
       // 旧那句「尚未接入录音」在录音接上之后成了假话，也必须消失。
       expect(find.textContaining('尚未接入录音'), findsNothing);
-      expect(find.text('录下有声响的片段，由你听过之后自己标注'), findsOneWidget);
+      expect(find.text('有声响的片段仅存本机，可在睡眠记录中试听和标注'), findsOneWidget);
       expect(find.textContaining('检测打鼾、梦话并生成洞察'), findsNothing);
     });
 
-    testWidgets('睡眠目标数值在卡片内水平居中', (tester) async {
-      await pumpRoute(tester, const SleepSettingsPage());
+    testWidgets('睡眠目标读数与刻度左侧对齐，推荐范围保持居中', (tester) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      // `HeroSurface` 把子项画在 `Stack` 里，非 position 子项拿到的是宽松约束；
-      // `Column` 会在那种约束下缩到最宽子项的宽度并被左锚定，
-      // `crossAxisAlignment: center` 只在那一段宽度内居中，整块看着就是偏左。
-      // v3.34 起这张卡从 `GlassSurface` 换成了 `HeroSurface`（偏差 #70 一族），
-      // 约束形态没变，所以这条断言要守的那个 bug 仍然成立。
-      final card = find.ancestor(
-        of: find.text('5 小时'),
-        matching: find.byType(HeroSurface),
-      );
-      expect(card, findsWidgets, reason: '找不到睡眠目标卡片');
+      for (final (width, theme, textScale) in [
+        (430.0, AppTheme.light(), 1.0),
+        (320.0, AppTheme.dark(), 2.0),
+        (1024.0, AppTheme.dark(), 1.0),
+      ]) {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        await pumpWithOverrides(
+          tester,
+          Theme(data: theme, child: const SleepSettingsPage()),
+          surface: Size(width, 900),
+          appSettings: settings(goalMinutes: 690),
+          overrides: [recordingUsageProvider.overrideWith((ref) => 0)],
+        );
 
-      final centre = tester.getCenter(card.first).dx;
-      expect(
-        tester.getCenter(find.text('在成年人推荐的睡眠范围内')).dx,
-        moreOrLessEquals(centre, epsilon: 1),
-        reason: '目标反馈没有在卡片内居中——Column 在 Stack 的宽松约束下静缩并被左锚定了',
-      );
+        final slider = find.byType(WakeSlider);
+        final card =
+            find.ancestor(of: slider, matching: find.byType(HeroSurface));
+        final moon =
+            find.descendant(of: card, matching: find.byType(SvgPicture));
+        final value =
+            tester.getRect(find.byKey(const ValueKey('sleep-goal-value')));
+        final track = tester.getRect(slider);
+        final feedback = tester.getRect(find.text('充足睡眠，也要保持规律作息'));
+
+        expect(value.left, closeTo(track.left, 1));
+        expect(feedback.left, closeTo(track.left, 1));
+        expect(value.right, lessThan(tester.getRect(moon).left));
+        expect(tester.getCenter(find.text('推荐 7–9 小时')).dx,
+            closeTo(track.center.dx, 1));
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('数据导入页有内边距并说明适配器待接入', (tester) async {
@@ -1919,18 +2331,26 @@ void main() {
   group('读取失败的兜底留白', () {
     /// 顶部安全区非零，这样「留白有没有补上」才看得见。数据库读取失败时，
     /// 首页 / 统计页会落到 `EmptyState`（`GlassSurface`）这一支。
-    Future<void> pumpError(WidgetTester tester, Widget page) async {
+    Future<void> pumpError(
+      WidgetTester tester,
+      Widget page, {
+      bool recoverOnRetry = false,
+    }) async {
       tester.view.physicalSize = const Size(430, 900);
       tester.view.devicePixelRatio = 1.0;
       tester.view.padding = const FakeViewPadding(top: 47);
       addTearDown(tester.view.reset);
 
+      var reads = 0;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(database),
             sleepEntriesProvider.overrideWith(
-              (ref) => Future<List<SleepEntry>>.error(StateError('数据库打不开')),
+              (ref) async {
+                if (recoverOnRetry && reads++ > 0) return [];
+                throw StateError('数据库打不开');
+              },
             ),
             settingsProvider.overrideWith((ref) => Stream.value(settings())),
             // 首页即使走错误分支也会 `ref.watch(activeSessionProvider)`，不覆盖
@@ -1972,6 +2392,18 @@ void main() {
     testWidgets('统计页错误分支仍给状态栏留白', (tester) async {
       await pumpError(tester, const StatsPage());
       expectInset(tester);
+    });
+
+    testWidgets('记录读取失败时可重试，成功后才进入空状态', (tester) async {
+      await pumpError(tester, const StatsPage(), recoverOnRetry: true);
+
+      expect(find.textContaining('数据库打不开'), findsNothing);
+      expect(find.text('无法读取记录'), findsOneWidget);
+      await tester.tap(find.text('重新读取'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('无法读取记录'), findsNothing);
+      expect(find.text('暂无统计数据'), findsOneWidget);
     });
   });
 }

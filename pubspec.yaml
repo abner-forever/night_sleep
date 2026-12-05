@@ -10,10 +10,12 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  cupertino_ui: ^1.1.7
+  material_ui: ^1.11.1
   drift: ^2.20.0
   flutter_riverpod: ^2.5.1
-  go_router: ^14.2.7
-  intl: ^0.19.0
+  go_router: ^18.1.4
+  intl: ^0.20.2
   path: ^1.9.0
   path_provider: ^2.1.4
   sqlite3_flutter_libs: ^0.5.24
@@ -57,8 +59,15 @@ flutter:
   config:
     enable-swift-package-manager: false
   uses-material-design: true
+  fonts:
+    - family: Night Condensed Digits
+      fonts:
+        - asset: assets/fonts/NightCondensedDigits-Bold.ttf
+          weight: 700
   assets:
+    - assets/fonts/NightCondensedDigits-OFL.txt
     - assets/branding/
+    - assets/icons/phosphor/
     - assets/images/
     # 助眠音效的五条循环素材。由 tool/generate_noise_assets.dart 生成，
     # 源素材来自爱给网（aigei.com），**可商用授权尚未落实**——发布前必须确认或更换，

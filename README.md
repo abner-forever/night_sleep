@@ -7,8 +7,8 @@
 **本地优先的睡眠记录应用。数据留在设备上，不上传。**
 
 [![Platform](https://img.shields.io/badge/platform-iOS%20%7C%20Android-lightgrey)](#平台支持)
-[![Flutter](https://img.shields.io/badge/Flutter-3.47.5-02569B?logo=flutter)](https://flutter.dev)
-[![Dart](https://img.shields.io/badge/Dart-3.13.4-0175C2?logo=dart)](https://dart.dev)
+[![Flutter](https://img.shields.io/badge/Flutter-3.50.1-02569B?logo=flutter)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.14.0-0175C2?logo=dart)](https://dart.dev)
 [![Local-first](https://img.shields.io/badge/data-local--first-3E8E7E)](#数据与隐私)
 
 界面为中文：山湖夜色、清晰的实体卡片、自绘描边图标，支持浅色 / 深色主题。
@@ -106,7 +106,7 @@
   </tr>
 </table>
 
-官网的「应用预览」可切换概览、会话、声音面板、统计和设置，同时查看手机与 iPad 界面；截图随官网深浅主题切换。
+官网的「应用预览」可切换概览、会话、助眠音效目录、统计和设置，同时查看手机与 iPad 界面；截图随官网深浅主题切换。
 
 ### 重新采集
 
@@ -132,8 +132,8 @@ python3 tool/update_website_screenshots.py screenshots/<本轮目录>
 
 ### 环境要求
 
-- **Flutter stable**，本仓基线 `3.47.5`（Dart `3.13.4`）
-- **iOS**：需要 Xcode 和 CocoaPods。`tflite_flutter` 尚不支持 Swift Package
+- **Flutter stable**，本仓基线 `3.50.1`（Dart `3.14.0`）
+- **iOS**：需要 Xcode 26 或更新版本和 CocoaPods。`tflite_flutter` 尚不支持 Swift Package
   Manager，项目通过 `pubspec.yaml` 关闭 SwiftPM，使用 CocoaPods 解析插件依赖
 - **Android**：需要 Android SDK 与 **JDK 17**（`flutter_local_notifications` 要求 Java 17）。
   Android Studio 不是必需的，有 SDK + JDK 就能 `flutter build apk`
@@ -160,10 +160,25 @@ flutter run -d <设备ID> --dart-define=DEMO_DATA=true     # 强制开启
 flutter build apk --dart-define=DEMO_DATA=false    # 发布构建强制关闭
 ```
 
-**天气服务**在 debug 中默认连接本机 NestJS 服务（源码见 [`server/`](server/README.md)）：
+**天气服务**在 debug 中先探测本机 NestJS 服务（源码见 [`server/`](server/README.md)），
+探到就用本地；没探到、也没配接口地址时就不请求天气：
 
+- 本机：`http://localhost:8080/api`（iOS 模拟器与 `adb reverse` 都走这条）
 - Android 模拟器：`http://10.0.2.2:8080/api`
-- iOS 模拟器 / 其他本地目标：`http://localhost:8080/api`
+
+**仓库里没有线上接口地址**——公开仓库没必要把自家域名写进源码，地址只在构建时注入：
+
+- 发布包：Android 工作流按分支挂到对应的 GitHub Environment（`beta` → `server-beta`，
+  `main` → `server-prod`，与 `server.yml` 同一套），从里面的 `WEATHER_API_BASE_URL`
+  变量取地址写进 `--dart-define`。没配也能出包，只是首页不显示天气卡。
+- 本地：`cp .env.local.example .env.local` 填好地址，再 `tool/run_local.sh`
+  （等价于 `flutter run --dart-define-from-file=.env.local`）。`.env.local` 不入库。
+
+地址必须带 `/api` 前缀，且是 `https://`——release 构建不允许明文 HTTP
+（Android `network_security_config.xml` 与 iOS `Info.plist` 只为本机调试留了例外）。
+
+探测是 `GET /api/health`，单次 800ms 超时；`10.0.2.2` 在真机上不存在、连过去是
+静默丢包，所以本地没起服务时每次启动会多花约 0.8 秒才决定「没有天气」。
 
 首次运行服务：
 
@@ -228,7 +243,7 @@ network，而「可用」不代表「有信号」——室内它一个 fix 都�
 `lib/features/home/presentation/widgets/tonight_comfort.dart`。天气拿不到时整张卡不出现，不画占位。
 建议按城市级预报推算，不是卧室实测；它不预测睡眠质量，也不改任何睡眠记录。
 
-真机或独立服务可覆盖接口基址：
+真机或独立服务可覆盖接口基址（改 `.env.local` 里那一行），也可以直接在命令行给：
 
 ```bash
 flutter run -d <设备ID> \
@@ -248,10 +263,8 @@ flutter run -d <设备ID> \
 本地请求的 IP 是私有地址，服务端无法据此定位城市，所以真机本地调试要么在卡片上点一次
 「使用我的位置」，要么传 `WEATHER_LOCATION`，或在 `server/.env` 中设置 `WEATHER_DEFAULT_LOCATION`。
 
-Android 发布工作流按分支注入 `APP_RELEASE_CHANNEL`，App 自动选择 Beta 或正式天气服务。
-本地 debug 仍默认连接本机服务。需要临时切换其他服务时，可用
-`--dart-define=WEATHER_API_BASE_URL=https://api.example.com/api` 覆盖分支默认值；
-不要把和风天气密钥写进 App。
+给了地址就跳过本地探测、直接用它；不发地址就依次探本机两个候选，都没有就不请求——**不存在
+「默认连线上」的兜底**，这是为了让公开仓库里不出现服务地址。不要把和风天气密钥写进 App。
 
 ### 构建
 
@@ -274,14 +287,14 @@ export FLUTTER_STORAGE_BASE_URL=https://storage.flutter-io.cn
 
 ## 官网与 Android 试用构建
 
-官网源码位于 [`website/`](website/README.md)，与 Flutter 共用本仓库；仅将该目录的静态构建产物发布到 [GitHub Pages](https://abner-forever.github.io/night_sleep/)，不构建 Flutter Web。
+官网源码位于 [`website/`](website/README.md)，与 Flutter 共用本仓库；同一份静态构建产物发布到正式 API 域名的根路径和 [GitHub Pages](https://abner-forever.github.io/night_sleep/)，不构建 Flutter Web。
 
 - 修改 `website/` 并推送到 `beta` 或 `main`，官网工作流会检查并部署，构建源码始终取自 `beta`。
-- Android 工作流使用 Flutter 3.47.5 / Java 17，生成 Drift 代码、执行检查与测试，再构建关闭演示数据的 release APK。
+- Android 工作流使用 Flutter 3.50.1 / Java 17，生成 Drift 代码、执行检查与测试，再构建关闭演示数据的 release APK。
 - 在仓库 **Actions → Android · APK 版本构建 → 成功运行 → Artifacts** 下载构建包，同时附带包信息、签名检查和 SHA-256。下载 Actions artifact 需要登录 GitHub，保留 30 天。
 - `0.49.0-beta.2+3` 起配置项目专用长期签名，`beta` 分支的应用变更检查通过后自动发布 Beta；仅在明确要求发布正式版时合并到 `main`，自动发布正式包。旧测试签名版本需先导出记录，再卸载安装新版。签名保管与恢复见 [`docs/android-signing.md`](docs/android-signing.md)。
 - 公开安装包与校验文件见 [GitHub Releases](https://github.com/abner-forever/night_sleep/releases)；Android 7.0+，当前安装包尚未完成真机验证。
-- 官网主下载入口读取最新正式版，旁边独立提供最新 Beta，自动获取版本、APK 直链、体积和 SHA-256，无需维护下载 JSON 或重新构建官网。没有正式版时显示「正式版尚未发布」，Beta 仍可单独下载；二维码中央内嵌应用图标。
+- 官网首页统一进入「应用下载」页，Android 区域读取最新正式版并独立提供最新 Beta，自动获取版本、APK 直链、体积和 SHA-256，无需维护下载 JSON 或重新构建官网。没有正式版时显示「正式版尚未发布」，Beta 仍可单独下载；二维码中央内嵌应用图标。
 - 设置 → 关于夜深：版本号显示为 `0.49.0（Beta 2）`，点击版本号检查更新；没有新版时提示「当前是最新版」，发现新版后弹出更新操作，支持下载进度、取消与系统安装。iOS 商店地址暂未配置，仅在点击时提示。
 - 关于页保留隐私协议、软件著作权与 APP 备案号入口。隐私协议在 App 内通过系统 WebView 加载官网 `https://abner-forever.github.io/night_sleep/#/privacy`；软著和备案尚未提供实际登记信息，点击仅提示。
 - Android 版本由 CI 根据发布历史和 Conventional Commits 分配，`pubspec.yaml` 提供最低版本起点。无需手改 Beta 序号、构建号或创建标签：`fix:` 升补丁版本，`feat:` 升次版本，破坏性变更在 1.0 前升次版本、1.0 起升主版本。两个渠道共用递增构建号，检查通过后自动创建对应标签和 Release；详细规则见 [`docs/release-plan.md`](docs/release-plan.md)。

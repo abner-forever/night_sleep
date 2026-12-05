@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../platform/haptics.dart';
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
+import 'ios_glass_view.dart';
 import 'quiet_surface.dart';
 
 /// How many bottom sheets are on screen.
@@ -46,6 +48,7 @@ Future<T?> showAppSheet<T>({
   bool isDismissible = true,
   bool expanded = false,
 }) {
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
   // `rootNavigator: true` 与原来的 `showGeneralDialog` 默认值一致：弹层挂在根
   // Navigator 上，不随调用点的局部 Navigator 走。
   return Navigator.of(context, rootNavigator: true).push<T>(
@@ -56,7 +59,8 @@ Future<T?> showAppSheet<T>({
       // opaque layer *over* that blur. Transparent keeps the route's own modal
       // semantics and focus handling without painting anything.
       barrierColor: Colors.transparent,
-      transitionDuration: AppDurations.sheetIn,
+      transitionDuration: reduceMotion ? Duration.zero : AppDurations.sheetIn,
+      reduceMotion: reduceMotion,
       pageBuilder: (context, animation, secondaryAnimation) => _SheetHost(
         animation: animation,
         isDismissible: isDismissible,
@@ -74,10 +78,14 @@ class _SheetRoute<T> extends RawDialogRoute<T> {
     required super.barrierColor,
     required super.barrierLabel,
     required super.transitionDuration,
+    required this.reduceMotion,
   });
 
+  final bool reduceMotion;
+
   @override
-  Duration get reverseTransitionDuration => AppDurations.sheetOut;
+  Duration get reverseTransitionDuration =>
+      reduceMotion ? Duration.zero : AppDurations.sheetOut;
 }
 
 /// Lets any [AppSheet] nested in the host wire its drag handle to the host's
@@ -87,12 +95,14 @@ class _SheetDragScope extends InheritedWidget {
     required this.onDragUpdate,
     required this.onDragEnd,
     required this.onHandleTap,
+    required this.isDismissible,
     required super.child,
   });
 
   final ValueChanged<double> onDragUpdate;
   final void Function(double velocity) onDragEnd;
   final VoidCallback onHandleTap;
+  final bool isDismissible;
 
   static _SheetDragScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_SheetDragScope>();
@@ -195,6 +205,10 @@ class _SheetHostState extends State<_SheetHost>
       return;
     }
     // 没够着阈值：弹回原位，而不是瞬移回去。
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _drag.value = 0;
+      return;
+    }
     _drag.animateTo(
       0,
       duration: AppDurations.sheetSettle,
@@ -216,13 +230,20 @@ class _SheetHostState extends State<_SheetHost>
     final media = MediaQuery.of(context);
     final isWide = media.size.width >= (widget.expanded ? 768 : 640);
 
-    // The scrim fades. Only the panel slides.
+    // iOS 平台视图由 UIKit 单独合成。整屏模糊会在原生玻璃控件上叠出一块滤镜。
+    final scrimColor = media.highContrast
+        ? tokens.overlayScrim.withValues(alpha: 0.68)
+        : tokens.overlayScrim;
+    final dim = ColoredBox(color: scrimColor);
     final scrim = FadeTransition(
       opacity: _curved,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: ColoredBox(color: tokens.overlayScrim),
-      ),
+      child: media.highContrast || IosGlassScope.of(context)
+          ? dim
+          : BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              blendMode: BlendMode.src,
+              child: dim,
+            ),
     );
 
     return Stack(
@@ -282,6 +303,7 @@ class _SheetHostState extends State<_SheetHost>
                           onDragUpdate: _onDragUpdate,
                           onDragEnd: _onDragEnd,
                           onHandleTap: _dismiss,
+                          isDismissible: widget.isDismissible,
                           child: widget.child,
                         ),
                       );
@@ -311,28 +333,37 @@ class _SheetHandle extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final scope = _SheetDragScope.maybeOf(context);
+    final canDismiss = scope?.isDismissible ?? false;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: scope?.onHandleTap,
-      onVerticalDragUpdate: scope == null
-          ? null
-          : (details) => scope.onDragUpdate(details.delta.dy),
-      onVerticalDragEnd: scope == null
-          ? null
-          : (details) => scope.onDragEnd(details.primaryVelocity ?? 0),
-      child: SizedBox(
-        height: 28,
-        child: Center(
-          child: Container(
-            width: 34,
-            height: 5,
-            decoration: BoxDecoration(
-              color: tokens.textMuted.withValues(alpha: 0.44),
-              borderRadius: BorderRadius.circular(AppRadii.pill),
+    final handle = SizedBox(
+      height: canDismiss ? 44 : 28,
+      child: Center(
+        child: Container(
+          width: 34,
+          height: 5,
+          decoration: BoxDecoration(
+            color: tokens.textMuted.withValues(
+              alpha: MediaQuery.highContrastOf(context) ? 1 : 0.64,
             ),
+            borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
         ),
+      ),
+    );
+    if (!canDismiss || scope == null) return handle;
+    return Semantics(
+      label: '收起面板',
+      button: true,
+      onTap: scope.onHandleTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: scope.onHandleTap,
+        onVerticalDragUpdate: (details) => scope.onDragUpdate(details.delta.dy),
+        onVerticalDragEnd: (details) =>
+            scope.onDragEnd(details.primaryVelocity ?? 0),
+        onVerticalDragCancel: () => scope.onDragEnd(0),
+        child: handle,
       ),
     );
   }
@@ -499,23 +530,21 @@ class SheetToolbar extends StatelessWidget {
       child: Row(
         children: [
           if (onClose != null)
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                AppHaptics.tap();
-                onClose!();
-              },
-              child: SizedBox(
-                width: 40,
-                child: Text(
-                  closeLabel,
-                  style: TextStyle(fontSize: 16, color: tokens.textMuted),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton(
+                  label: closeLabel,
+                  onTap: onClose,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  foregroundColor: tokens.textMuted,
                 ),
               ),
             )
           else
-            const SizedBox(width: 40),
+            const Spacer(),
           Expanded(
+            flex: 3,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -541,7 +570,7 @@ class SheetToolbar extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 40),
+          const Spacer(),
         ],
       ),
     );

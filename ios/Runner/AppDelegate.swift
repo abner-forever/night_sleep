@@ -7,6 +7,8 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var compassChannel: FlutterEventChannel?
   private var exportStorageChannel: FlutterMethodChannel?
+  private var iosGlassChannel: FlutterMethodChannel?
+  private var notificationPermissionChannel: FlutterMethodChannel?
   private let compassHandler = CompassStreamHandler()
   private let exportStorageHandler = ExportStorageHandler()
   override func application(
@@ -26,6 +28,32 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightSleepIosGlass") {
+      iosGlassChannel = IosGlassControls.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightSleepNotificationPermission") {
+      let channel = FlutterMethodChannel(
+        name: "night_sleep/notification_permission",
+        binaryMessenger: registrar.messenger()
+      )
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "status" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+          let status: String?
+          switch settings.authorizationStatus {
+          case .notDetermined: status = "notDetermined"
+          case .denied: status = "denied"
+          case .authorized, .provisional, .ephemeral: status = "granted"
+          @unknown default: status = nil
+          }
+          DispatchQueue.main.async { result(status) }
+        }
+      }
+      notificationPermissionChannel = channel
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NightSleepCompass") {
       let channel = FlutterEventChannel(name: "night_sleep/compass", binaryMessenger: registrar.messenger())
       channel.setStreamHandler(compassHandler)
@@ -116,16 +144,20 @@ private final class ExportStorageHandler {
     guard let rawPath = raw["path"] as? String else {
       throw ExportStorageError.invalidSource
     }
+    let files = FileManager.default
     let source = URL(fileURLWithPath: rawPath).resolvingSymlinksInPath()
-    let temporaryRoot = FileManager.default.temporaryDirectory
-      .resolvingSymlinksInPath()
-    let prefix = temporaryRoot.path.hasSuffix("/")
-      ? temporaryRoot.path
-      : temporaryRoot.path + "/"
-    guard source.path.hasPrefix(prefix) else {
-      throw ExportStorageError.invalidSource
+    // path_provider 的 getTemporaryDirectory 在 iOS 返回 Library/Caches。
+    let temporaryRoots = [files.temporaryDirectory] + files.urls(
+      for: .cachesDirectory,
+      in: .userDomainMask
+    )
+    let isTemporary = temporaryRoots.contains { root in
+      let path = root.resolvingSymlinksInPath().path
+      let prefix = path.hasSuffix("/") ? path : path + "/"
+      return source.path.hasPrefix(prefix)
     }
-    guard FileManager.default.fileExists(atPath: source.path) else {
+    guard isTemporary,
+          try source.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
       throw ExportStorageError.invalidSource
     }
 
@@ -183,7 +215,8 @@ private final class ExportStorageHandler {
     invalid.formUnion(.controlCharacters)
     let cleaned = raw.components(separatedBy: invalid).joined(separator: "_")
       .trimmingCharacters(in: .whitespacesAndNewlines)
-    return String(cleaned.prefix(200)).isEmpty ? "夜深导出文件" : String(cleaned.prefix(200))
+    let name = String(cleaned.prefix(200))
+    return name.isEmpty || name == "." || name == ".." ? "夜深导出文件" : name
   }
 }
 

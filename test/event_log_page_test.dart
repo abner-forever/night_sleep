@@ -1,8 +1,9 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:night_sleep/app/app_toast.dart';
 import 'package:night_sleep/core/telemetry/event_log.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/widgets/ios_controls.dart';
@@ -91,8 +92,10 @@ void main() {
     WidgetTester tester, {
     required _FakeEventLog log,
     required _FakeStorage storage,
+    Size size = const Size(390, 844),
+    Brightness brightness = Brightness.light,
   }) async {
-    tester.view.physicalSize = const Size(430, 2400);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -103,7 +106,10 @@ void main() {
           exportStorageProvider.overrideWithValue(storage),
         ],
         child: MaterialApp(
-          theme: AppTheme.light(),
+          theme: brightness == Brightness.dark
+              ? AppTheme.dark()
+              : AppTheme.light(),
+          builder: (_, child) => ToastOverlay(child: child!),
           home: const EventLogPage(),
         ),
       ),
@@ -111,43 +117,79 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('有记录时显示条数与每条事件', (tester) async {
-    await pumpRoute(
-      tester,
-      log: _FakeEventLog([
-        entry('app_start'),
-        entry('tab_select', {'to': 'stats'}),
-      ]),
-      storage: _FakeStorage(),
-    );
+  for (final (name, size, brightness) in [
+    ('手机浅色', const Size(390, 844), Brightness.light),
+    ('宽屏深色', const Size(1024, 768), Brightness.dark),
+  ]) {
+    testWidgets('$name：有记录时显示条数与操作入口', (tester) async {
+      await pumpRoute(
+        tester,
+        log: _FakeEventLog([
+          entry('app_start'),
+          entry('tab_select', {'to': 'stats'}),
+        ]),
+        storage: _FakeStorage(),
+        size: size,
+        brightness: brightness,
+      );
 
-    expect(find.text('当前有 2 条记录'), findsOneWidget);
-    expect(find.text('app_start'), findsOneWidget);
-    expect(find.text('tab_select'), findsOneWidget);
-    // 结构化字段拼出来给人看：k=v 的形式。
-    expect(find.text('to=stats'), findsOneWidget);
-  });
+      expect(find.text('当前有 2 条记录'), findsOneWidget);
+      expect(find.text('导出日志数据').hitTestable(), findsOneWidget);
+      expect(find.text('清空日志').hitTestable(), findsOneWidget);
+      expect(find.text('app_start'), findsNothing);
+      expect(find.text('tab_select'), findsNothing);
+      expect(find.text('to=stats'), findsNothing);
+    });
+  }
 
-  testWidgets('导出把记录交给保存通道，文件名带时间戳', (tester) async {
+  testWidgets('导出完整记录后显示自动消失的 Toast', (tester) async {
     final storage = _FakeStorage();
+    final record = entry('tab_select', {'to': 'stats'});
     await pumpRoute(
       tester,
-      log: _FakeEventLog([entry('app_start')]),
+      log: _FakeEventLog([record]),
       storage: storage,
     );
 
-    await tester.tap(find.text('导出日志数据'));
+    final exportAction = find.text('导出日志数据');
+    final actionPosition = tester.getTopLeft(exportAction);
+    await tester.tap(exportAction);
     await tester.pumpAndSettle();
 
     final files = storage.received;
     expect(files, hasLength(1));
     expect(files!.single.fileName, startsWith('night_sleep_events_'));
     expect(files.single.mimeType, 'application/json');
+    final content = jsonDecode(files.single.content) as Map<String, Object?>;
+    expect(content['count'], 1);
+    expect(content['entries'], [record.toJson()]);
+    final toast = find.text('已导出 1 条记录。');
     expect(
-      (jsonDecode(files.single.content) as Map<String, Object?>)['count'],
-      1,
+      find.descendant(of: find.byType(ToastOverlay), matching: toast),
+      findsOneWidget,
     );
-    expect(find.text('已导出 1 条记录。'), findsOneWidget);
+    expect(tester.getTopLeft(exportAction), actionPosition);
+
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(toast, findsNothing);
+  });
+
+  testWidgets('确认清空后刷新记录条数并显示成功提示', (tester) async {
+    final log = _FakeEventLog([entry('app_start')]);
+    await pumpRoute(tester, log: log, storage: _FakeStorage());
+
+    await tester.tap(find.text('清空日志'));
+    await tester.pumpAndSettle();
+    expect(log.clears, 0);
+    await tester.tap(find.text('清空'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(log.clears, 1);
+    expect(log.tracked, ['event_log_clear']);
+    expect(find.text('运行日志已清空。'), findsOneWidget);
+    expect(find.text('当前没有记录'), findsOneWidget);
   });
 
   testWidgets('没有记录时导出不出空文件、清空禁用', (tester) async {

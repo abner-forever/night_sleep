@@ -1,15 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/night_recording.dart';
 import '../../../../app/noise_session.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/platform/reminders.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/feature_icon.dart';
 import '../../../../core/widgets/ios_controls.dart';
 import '../../../../core/widgets/wheel_picker.dart';
 import '../../../sleep/data/night_recorder.dart' show NightRecordingState;
@@ -168,8 +169,8 @@ class _SessionEventsCardState extends ConsumerState<SessionEventsCard> {
         // ── 开始睡眠 ──────────────────────────────────────────────────
         _EventRow(
           compact: widget.compact,
-          icon: AppIcons.moon(
-              size: 18, color: NightStyle.iconInk, strokeWidth: 1.5),
+          icon: FeatureIcon.sleep
+              .build(size: 20, color: AppTokens.dark.accentViolet),
           title: '开始睡眠',
           subtitle: '睡眠时长正在记录',
           trailing: const _StateText('记录中'),
@@ -185,8 +186,8 @@ class _SessionEventsCardState extends ConsumerState<SessionEventsCard> {
         if (noise.activeId != null)
           _EventRow(
             compact: widget.compact,
-            icon: AppIcons.music(
-                size: 18, color: NightStyle.iconInk, strokeWidth: 1.5),
+            icon: FeatureIcon.sounds
+                .build(size: 20, color: AppTokens.dark.accentBlue),
             title: noise.activeOption?.label ?? '白噪音',
             subtitle: _noiseSubtitle(noise),
             trailing: const _SoundWave(),
@@ -206,8 +207,7 @@ class _SessionEventsCardState extends ConsumerState<SessionEventsCard> {
         if (session.alarmEnabled || session.overdueAt(widget.now))
           _EventRow(
             compact: widget.compact,
-            icon: AppIcons.clock(
-                size: 18, color: NightStyle.iconInk, strokeWidth: 1.5),
+            icon: FeatureIcon.alarm.build(size: 20, color: AppTokens.dark.warn),
             title: '$wake 起床闹钟',
             subtitle: _alarmStatus,
             trailing: session.alarmEnabled
@@ -232,8 +232,8 @@ class _SessionEventsCardState extends ConsumerState<SessionEventsCard> {
         // ── 鼾声检测 ──────────────────────────────────────────────────
         _EventRow(
           compact: widget.compact,
-          icon: AppIcons.snore(
-              size: 18, color: NightStyle.iconInk, strokeWidth: 1.5),
+          icon:
+              FeatureIcon.recording.build(size: 20, color: AppTokens.dark.good),
           title: '鼾声/梦话记录',
           // 副标题写**录音服务的实际状态**，不是那个偏好值。从前那句
           // 「尚未接入录音，开关只保存偏好」在 plan B 落地后已经成了假话（偏差 #7
@@ -320,7 +320,7 @@ class _EventRow extends StatelessWidget {
   final bool compact;
 
   /// 直接给一个 `Widget` 而不是构造器：「开始睡眠」「记录中」那几行本来能写成
-  /// `const`，但 `AppIcons.*` 是普通函数、不是常量表达式，硬要留 `const` 就得给
+  /// `const`，但 `FeatureIcon.build` 是普通函数、不是常量表达式，硬要留 `const` 就得给
   /// 每个字形再包一个类。可读性不值得那点编译期收益，这个组件本身也没贵到需要缓存。
   final Widget icon;
   final String title;

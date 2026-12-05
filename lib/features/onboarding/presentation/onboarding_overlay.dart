@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -83,23 +83,14 @@ class _OnboardingOverlayState extends State<OnboardingOverlay> {
             children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: Pressable(
+                child: AppButton(
+                  label: '跳过',
                   haptic: false,
+                  foregroundColor: tokens.textMuted,
                   onTap: () {
                     AppHaptics.select();
                     widget.onDone();
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      '跳过',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                  ),
                 ),
               ),
               Expanded(

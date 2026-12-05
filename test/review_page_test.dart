@@ -1,13 +1,15 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/config/app_config.dart';
 import 'package:night_sleep/core/database/app_database.dart'
     hide SleepStageSegment;
 import 'package:night_sleep/core/theme/app_theme.dart';
-import 'package:night_sleep/core/theme/app_tokens.dart';
+import 'package:night_sleep/core/widgets/app_button.dart';
 import 'package:night_sleep/core/widgets/wheel_picker.dart';
 import 'package:night_sleep/features/log/presentation/review_page.dart';
 import 'package:night_sleep/features/sleep/data/sleep_repository.dart';
@@ -81,6 +83,9 @@ void main() {
   Future<void> pumpReview(
     WidgetTester tester, {
     required List<SleepEntry> entries,
+    Size surface = const Size(430, 2600),
+    double textScale = 1,
+    bool dark = false,
   }) async {
     for (final entry in entries) {
       await repository.save(
@@ -97,7 +102,7 @@ void main() {
     }
     final stored = await repository.loadAll();
 
-    tester.view.physicalSize = const Size(430, 2600);
+    tester.view.physicalSize = surface;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -108,7 +113,12 @@ void main() {
           sleepEntriesProvider.overrideWith((ref) => stored),
         ],
         child: MaterialApp(
-          theme: AppTheme.light(),
+          theme: dark ? AppTheme.dark() : AppTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           home: const Scaffold(body: ReviewPage()),
         ),
       ),
@@ -119,8 +129,24 @@ void main() {
   testWidgets('默认补充最近一条真实记录', (tester) async {
     await pumpReview(tester, entries: [realEntry(date: '2026-08-30')]);
 
+    final date = find.byKey(const ValueKey('review-night-selector'));
+    final duration = find.text('睡眠时长');
+    final source = find.text('来自：睡眠会话');
     expect(find.textContaining('8月30日'), findsOneWidget);
-    expect(find.text('来自：睡眠会话'), findsOneWidget);
+    for (final width in [390.0, 1024.0]) {
+      tester.view.physicalSize = Size(width, 844);
+      await tester.pumpAndSettle();
+      final dateRect = tester.getRect(date);
+      final durationRect = tester.getRect(duration);
+      final sourceRect = tester.getRect(source);
+      expect(sourceRect.left, greaterThan(durationRect.right));
+      expect(sourceRect.center.dy, closeTo(durationRect.center.dy, 1));
+      expect(dateRect.left, greaterThan(sourceRect.right));
+      final arrow = tester.widget<AppButton>(date).trailing!;
+      expect(tester.getSize(find.byWidget(arrow)), const Size.square(20));
+      expect(date.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('只有演示数据时说明不可补充', (tester) async {
@@ -131,9 +157,11 @@ void main() {
   });
 
   testWidgets('没有任何记录时走空状态', (tester) async {
-    await pumpReview(tester, entries: const []);
+    await pumpReview(tester, entries: const [], surface: const Size(390, 844));
 
-    expect(find.text('还没有可回顾的记录'), findsOneWidget);
+    final emptyTitle = find.text('还没有可回顾的记录');
+    expect(tester.getCenter(emptyTitle).dy, inInclusiveRange(280, 500));
+    expect(find.text('手动补录某一晚').hitTestable(), findsOneWidget);
   });
 
   testWidgets('可以换到别的晚上', (tester) async {
@@ -190,73 +218,121 @@ void main() {
     }
   });
 
-  testWidgets('质量选中态不给整项或星标圆铺底色', (tester) async {
+  testWidgets('评分是单选，可以清除已有评分并保存', (tester) async {
     final semantics = tester.ensureSemantics();
     try {
       await pumpReview(tester, entries: [realEntry(date: '2026-08-30')]);
 
-      final item = find.bySemanticsLabel('睡眠质量 良好');
-      final containers = find.descendant(
-        of: item,
-        matching: find.byType(AnimatedContainer),
-      );
-      final outer = tester
-          .widget<AnimatedContainer>(containers.first)
-          .decoration! as BoxDecoration;
-      final orb = tester.widget<AnimatedContainer>(containers.at(1)).decoration!
-          as BoxDecoration;
-      expect(outer.color, Colors.transparent);
-      expect(
-        orb.color,
-        Colors.transparent,
-        reason: '选中态不能再用色块填充背景',
-      );
+      final good = find.bySemanticsLabel('睡眠质量 良好');
+      final excellent = find.bySemanticsLabel('睡眠质量 极好');
+      CheckedState checked(Finder finder) => tester
+          .getSemantics(finder)
+          .getSemanticsData()
+          .flagsCollection
+          .isChecked;
+
+      expect(checked(good), CheckedState.isTrue);
+      expect(checked(excellent), CheckedState.isFalse);
+
+      await tester.tap(excellent);
+      await tester.pumpAndSettle();
+      expect(checked(good), CheckedState.isFalse);
+      expect(checked(excellent), CheckedState.isTrue);
+
+      await tester.tap(find.text('清除评分'));
+      await tester.pumpAndSettle();
+      expect(checked(excellent), CheckedState.isFalse);
+      expect(find.text('清除评分'), findsNothing);
+
+      await tester.tap(find.text('保存补充'));
+      await tester.pumpAndSettle();
+      expect((await database.allRecords()).single.quality, isNull);
     } finally {
       semantics.dispose();
     }
   });
 
-  testWidgets('睡眠事件按设计稿使用胶囊选中色，安稳项不显示勾选', (tester) async {
+  for (final width in [320.0, 390.0]) {
+    testWidgets('手机宽度 $width 的睡眠事件按三加二排列', (tester) async {
+      await pumpReview(tester,
+          entries: [realEntry(date: '2026-08-30')], surface: Size(width, 1600));
+      double top(String key) =>
+          tester.getTopLeft(find.byKey(ValueKey('review-event-$key'))).dy;
+      expect(top('打鼾'), top('calm'));
+      expect(top('说梦话'), top('calm'));
+      expect(top('辗转难眠'), greaterThan(top('calm')));
+      expect(top('噩梦'), top('辗转难眠'));
+      final talk = find.byKey(const ValueKey('review-event-说梦话'));
+      final snore = find.byKey(const ValueKey('review-event-打鼾'));
+      expect(tester.getSize(snore).width, lessThan(tester.getSize(talk).width));
+      final bounds = tester.getRect(talk);
+      expect(bounds.left - tester.getRect(snore).right, closeTo(6, 0.1));
+      expect(top('辗转难眠') - bounds.bottom, closeTo(7, 0.1));
+      expect(tester.widget<Text>(find.text('说梦话')).style?.fontSize, 14);
+      final icon = find.descendant(of: talk, matching: find.byType(SvgPicture));
+      expect(tester.getRect(icon).left - bounds.left,
+          closeTo(bounds.right - tester.getRect(find.text('说梦话')).right, 0.1));
+    });
+  }
+
+  testWidgets('事件勾选时位置稳定，安稳项清空多选', (tester) async {
     await pumpReview(tester, entries: [realEntry(date: '2026-08-30')]);
 
-    final calmChip = find.byKey(const ValueKey('review-event-calm'));
-    final calm = find
-        .descendant(of: calmChip, matching: find.byType(AnimatedContainer))
-        .first;
-    final tokens = AppTokens.of(tester.element(calmChip));
-    var calmDecoration =
-        tester.widget<AnimatedContainer>(calm).decoration! as BoxDecoration;
-    expect(
-      calmDecoration.color,
-      colorMix(tokens.good, 0.18, tokens.bgCard),
-    );
-    expect(
-      find.descendant(of: calmChip, matching: find.byType(SvgPicture)),
-      findsOneWidget,
-      reason: '「一切安稳」的设计稿只有月亮图标，没有额外勾选',
-    );
+    final calm = find.byKey(const ValueKey('review-event-calm'));
+    final snore = find.byKey(const ValueKey('review-event-打鼾'));
+    final talk = find.byKey(const ValueKey('review-event-说梦话'));
+    void expectSelection(Finder chip, {required bool selected}) {
+      expect(find.descendant(of: chip, matching: find.byType(SvgPicture)),
+          findsOneWidget);
+      final container = tester.widget<AnimatedContainer>(
+          find.descendant(of: chip, matching: find.byType(AnimatedContainer)));
+      final fill = (container.decoration! as BoxDecoration).color!;
+      expect(fill.a, selected ? greaterThan(0) : equals(0));
+    }
 
-    await tester.tap(find.text('打鼾'));
+    final snoreRect = tester.getRect(snore);
+    final talkRect = tester.getRect(talk);
+    expectSelection(calm, selected: true);
+    expectSelection(snore, selected: false);
+
+    await tester.tap(snore);
+    await tester.pumpAndSettle();
+    await tester.tap(talk);
     await tester.pumpAndSettle();
 
-    final snoreChip = find.byKey(const ValueKey('review-event-打鼾'));
-    final snore = find
-        .descendant(of: snoreChip, matching: find.byType(AnimatedContainer))
-        .first;
-    calmDecoration =
-        tester.widget<AnimatedContainer>(calm).decoration! as BoxDecoration;
-    final snoreDecoration =
-        tester.widget<AnimatedContainer>(snore).decoration! as BoxDecoration;
-    expect(calmDecoration.color, tokens.bgCard);
-    expect(
-      snoreDecoration.color,
-      colorMix(tokens.warn, 0.14, tokens.bgCard),
+    expect(tester.getRect(snore), snoreRect);
+    expect(tester.getRect(talk), talkRect);
+    expectSelection(calm, selected: false);
+    expectSelection(snore, selected: true);
+    expectSelection(talk, selected: true);
+
+    await tester.tap(calm);
+    await tester.pumpAndSettle();
+    expectSelection(calm, selected: true);
+    expectSelection(snore, selected: false);
+    expectSelection(talk, selected: false);
+  });
+
+  testWidgets('窄屏大字号深色表单的评分按需换行', (tester) async {
+    await pumpReview(
+      tester,
+      entries: [realEntry(date: '2026-08-30')],
+      surface: const Size(320, 2600),
+      textScale: 2,
+      dark: true,
     );
-    expect(
-      find.descendant(of: snoreChip, matching: find.byType(SvgPicture)),
-      findsNWidgets(2),
-      reason: '普通事件选中后应保留事件图标并追加勾选',
-    );
+
+    final first = tester.getRect(find.text('极差'));
+    final last = tester.getRect(find.text('极好'));
+    expect(find.byKey(const ValueKey('review-night-selector')).hitTestable(),
+        findsOneWidget);
+    expect(last.top, greaterThan(first.top));
+    for (final label in ['一切安稳', '打鼾', '说梦话', '辗转难眠', '噩梦']) {
+      final bounds = tester.getRect(find.text(label));
+      expect(bounds.left, greaterThanOrEqualTo(0));
+      expect(bounds.right, lessThanOrEqualTo(320));
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('保存写回同一条 id，不新增副本', (tester) async {
@@ -380,7 +456,7 @@ void main() {
       labelRect.center.dx,
       moreOrLessEquals(buttonRect.center.dx, epsilon: 1),
     );
-    expect(decoration.borderRadius, BorderRadius.circular(27));
+    expect(decoration.borderRadius, appButtonRadius);
   });
 
   testWidgets('睡眠时间三行的标签列与值列等宽', (tester) async {

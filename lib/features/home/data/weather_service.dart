@@ -17,34 +17,51 @@ final weatherHttpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-final weatherProvider = FutureProvider<WeatherSnapshot?>((ref) async {
-  final baseUrl = AppConfig.weatherApiBaseUrl;
-  if (baseUrl.isEmpty) return null;
+/// 编译期注入的接口基址（见 `AppConfig.weatherApiBaseUrl`）。
+///
+/// 抽成 provider 只为一件事：常量在测试进程里永远是空串，替换不了就一条请求都发不出去。
+final weatherBaseUrlProvider = Provider<String>(
+  (ref) => AppConfig.weatherApiBaseUrl,
+);
 
-  final timer = Timer(const Duration(minutes: 30), ref.invalidateSelf);
-  ref.onDispose(timer.cancel);
+final weatherProvider = FutureProvider<WeatherSnapshot?>((ref) async {
+  final client = ref.watch(weatherHttpClientProvider);
+  final configuredUrl = ref.watch(weatherBaseUrlProvider);
+
+  // 发布包里没有注入接口地址（自己构建的包、或仓库 Secret 没配）：直接当作「没有
+  // 天气能力」，连定位都不问。反问用户去开定位、再显示一片空白，比不显示更糟。
+  if (!kDebugMode && configuredUrl.trim().isEmpty) return null;
 
   final location = await _resolveLocationQuery(ref);
 
   // 移动端有自己的定位能力，**拿不到位置就不该让服务端按请求 IP 猜城市**：
   // 国内宽带与移动网络的 IP 归属地登记经常不在所在城市（深圳的出口写成广州
-  // 是典型），用户会把那个错误城市当成真的。宁可让卡片走「使用我的位置」，
-  // 也不显示一个可能错到隔壁市的天气。桌面端没有定位能力，IP 兜底是唯一
-  // 来源，保持不变。
+  // 是典型）。这时等用户在设置页开启定位。桌面端仍使用 IP 兜底。
+  //
+  // 这一跳排在解析基址**之前**：既然注定不请求，就不该先花时间探本机服务。
   if (location == null && _deviceCanLocate) {
     ref.read(eventLogProvider).track('weather_location_required');
     throw const WeatherLocationRequired();
   }
 
+  final baseUrl = await resolveWeatherApiBaseUrl(
+    configuredUrl: configuredUrl,
+    debug: kDebugMode,
+    probe: (candidate) => _isLocalServerUp(client, candidate),
+  );
+  if (baseUrl.isEmpty) return null;
+
+  final timer = Timer(const Duration(minutes: 30), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+
   try {
     return await WeatherService(
       baseUrl: baseUrl,
-      client: ref.watch(weatherHttpClientProvider),
+      client: client,
       location: location ?? '',
     ).fetchCurrent();
   } on Object catch (error) {
-    // 埋点上报失败。异常继续往上抛：界面该显示什么错误仍显示什么，
-    // 埋点只是旁路，不改变任何一条既有路径。
+    // 埋点只记失败类别，原异常继续交给 provider。
     ref
         .read(eventLogProvider)
         .track('weather_fetch_failed', weatherFailureFields(error));
@@ -52,14 +69,59 @@ final weatherProvider = FutureProvider<WeatherSnapshot?>((ref) async {
   }
 });
 
+/// 这次请求要连的基址；返回空串表示**这次不发请求**。
+///
+/// 优先级：**构建时注入的地址 > debug 下探测到的本地服务 > 空**。
+///
+/// 仓库里没有兜底的线上地址（见 `AppConfig.weatherApiBaseUrl`），所以「什么都没配」
+/// 是一个正常结果：release 直接用注入值，debug 先探本机、探不到就不请求。
+///
+/// 探测只在 debug 发生：发布包不该去连本机，也连不上——release 的网络安全配置
+/// 不放行任何明文地址。
+Future<String> resolveWeatherApiBaseUrl({
+  required String configuredUrl,
+  required bool debug,
+  required Future<bool> Function(String baseUrl) probe,
+}) async {
+  final configured = configuredUrl.trim();
+  if (configured.isNotEmpty) return configured;
+  if (!debug) return '';
+
+  for (final candidate in AppConfig.debugLocalWeatherApiBaseUrls) {
+    if (await probe(candidate)) return candidate;
+  }
+  return '';
+}
+
+/// 本地 NestJS 服务是否在跑：`GET {base}/health` 回 200 就算在。
+///
+/// 超时必须短。回环上有服务时几毫秒就答应、没有时是**立刻拒绝**，800ms 只是给
+/// `adb reverse` 留余量；而 `10.0.2.2` 在真机上根本不存在，连过去是**静默丢包**
+/// 而不是拒绝连接，没有这个超时会把开屏一直拖到请求本身超时。
+Future<bool> _isLocalServerUp(http.Client client, String baseUrl) async {
+  try {
+    final response = await client
+        .get(_endpointOf(baseUrl, 'health'))
+        .timeout(const Duration(milliseconds: 800));
+    return response.statusCode == 200;
+  } on Object {
+    return false;
+  }
+}
+
+/// 拼接口地址：`{base}/{path}`，base 末尾带不带 `/` 都行。
+Uri _endpointOf(String baseUrl, String path) {
+  final normalizedBase = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
+  return Uri.parse(normalizedBase).resolve(path);
+}
+
 /// 移动端有真定位能力（Android / iOS），桌面端没有。
 bool get _deviceCanLocate {
   final platform = defaultTargetPlatform;
   return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
 }
 
-/// 移动端这次没有可靠位置。界面不看异常类型，而是按 [weatherLocationProvider]
-/// 的状态给出对应出路（「使用我的位置 / 重试 / 去设置」）。
+/// 移动端这次没有可靠位置。
 class WeatherLocationRequired implements Exception {
   const WeatherLocationRequired();
 }
@@ -82,7 +144,7 @@ Future<String?> _resolveLocationQuery(Ref ref) async {
 
   // 定位是**旁路**，不能拖死天气：插件缺失、平台不支持、权限接口本身卡住时，
   // 这里一律退成「不带位置」，让服务端按 IP 兜底。没有这层兜底，一个卡住的
-  // 平台调用会让卡片永远停在「正在获取天气」。
+  // 平台调用会让天气请求一直等待。
   try {
     final result = await ref
         .read(deviceLocationProvider)
@@ -122,8 +184,7 @@ class WeatherService {
   static const _timeout = Duration(seconds: 6);
 
   Future<WeatherSnapshot> fetchCurrent() async {
-    final normalizedBase = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
-    final endpoint = Uri.parse(normalizedBase).resolve('weather');
+    final endpoint = _endpointOf(baseUrl, 'weather');
     final uri = location.trim().isEmpty
         ? endpoint
         : endpoint.replace(queryParameters: {'location': location.trim()});
