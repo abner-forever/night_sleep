@@ -16,6 +16,23 @@ import 'package:night_sleep/core/widgets/wheel_picker.dart';
 /// 回写，而不是把 picker 包在会重建的父组件里。包进 `StatefulBuilder` 之类会重建的
 /// 宿主，病灶就被遮掉了，用例会空跑通过。
 void main() {
+  testWidgets('读屏可分别调整小时和分钟，并在上限回绕', (tester) async {
+    var value = '23:59';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: Center(
+          child:
+              AppTimePicker(value: value, onChanged: (next) => value = next)),
+    ));
+
+    tester.semantics.increase(find.semantics.byLabel('小时'));
+    await tester.pumpAndSettle();
+    expect(value, '00:59');
+    tester.semantics.increase(find.semantics.byLabel('分钟'));
+    await tester.pumpAndSettle();
+    expect(value, '00:00');
+  });
+
   Future<void> pumpHost(
     WidgetTester tester, {
     required Future<bool?> Function(BuildContext context) open,

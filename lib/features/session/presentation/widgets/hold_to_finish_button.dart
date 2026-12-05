@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/haptics.dart';
 import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/widgets/confirm_dialog.dart';
 import '../night_style.dart';
 
 /// 「长按结束睡眠」：全宽横向胶囊，按住时填充条从左扫到右。
@@ -68,7 +69,9 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
   /// 指针已经滑开，这次按住作废。
   bool _abandoned = false;
 
+  int? _pointer;
   Offset? _downAt;
+  bool _confirming = false;
 
   @override
   void initState() {
@@ -94,12 +97,15 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
   }
 
   void _onDown(PointerDownEvent event) {
+    if (_pointer != null || _confirming) return;
+    _pointer = event.pointer;
     _abandoned = false;
     _downAt = event.position;
-    _progress.forward();
+    _progress.forward(from: 0);
   }
 
   void _onMove(PointerMoveEvent event) {
+    if (_pointer != event.pointer) return;
     final downAt = _downAt;
     if (_abandoned || downAt == null) return;
     if ((event.position - downAt).distance <= _slop) return;
@@ -107,7 +113,9 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
     _progress.reverse();
   }
 
-  void _onUp() {
+  void _onUp(PointerUpEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
     _downAt = null;
     if (_fired) {
       _fired = false;
@@ -116,6 +124,30 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
     if (_abandoned) return;
     if (_progress.value < _tapThreshold) _hint();
     _progress.reverse();
+  }
+
+  void _onCancel(PointerCancelEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
+    _fired = false;
+    _downAt = null;
+    _progress.reverse();
+  }
+
+  Future<void> _confirmFinish() async {
+    if (_confirming || _pointer != null) return;
+    _confirming = true;
+    try {
+      final confirmed = await showConfirmDialog(
+        context,
+        title: '结束睡眠？',
+        message: '结束后将停止本次计时，接着可以评估睡眠质量。',
+        confirmLabel: '结束睡眠',
+      );
+      if (mounted && confirmed) widget.onFinish();
+    } finally {
+      _confirming = false;
+    }
   }
 
   void _hint() {
@@ -127,22 +159,15 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
   Widget build(BuildContext context) {
     return Semantics(
       label: '结束睡眠',
-      hint: '按住不放，填充条扫满即结束',
+      hint: '激活后可确认结束睡眠',
       button: true,
-      onTap: _hint,
-      onLongPress: widget.onFinish,
+      onTap: _confirmFinish,
+      excludeSemantics: true,
       child: Listener(
         onPointerDown: _onDown,
         onPointerMove: _onMove,
-        onPointerUp: (_) => _onUp(),
-        onPointerCancel: (_) {
-          // 与 `_onUp` 同款收尾：指针被系统取消（来电、手势被夺走）同样可能发生在
-          // 「已按满触发」之后。这里不复位 `_fired` 的话，下一次短按会被当成那次
-          // 触发的收尾而吞掉——既不给「按住不放」的提示，填充条也可能停在非零。
-          _fired = false;
-          _downAt = null;
-          _progress.reverse();
-        },
+        onPointerUp: _onUp,
+        onPointerCancel: _onCancel,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -171,7 +196,10 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 17),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 17,
+                      ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -181,12 +209,15 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
                             strokeWidth: 1.65,
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            '长按结束睡眠',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: NightStyle.holdInk,
+                          const Flexible(
+                            child: Text(
+                              '长按结束睡眠',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: NightStyle.holdInk,
+                              ),
                             ),
                           ),
                         ],
@@ -199,7 +230,8 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
             const SizedBox(height: 9),
             const Text(
               '持续按住，避免误触',
-              style: TextStyle(fontSize: 10, color: NightStyle.textFaint),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: NightStyle.textFaint),
             ),
           ],
         ),

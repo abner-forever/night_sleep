@@ -10,6 +10,7 @@ import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/presentation/sheets/detail_sheet.dart';
 
@@ -29,21 +30,22 @@ class SleepCalendarPage extends ConsumerWidget {
             children: [
               SizedBox(
                 height: 280,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                    child:
+                        CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
               ),
             ],
           ),
-          error: (error, stack) => Subpage(
+          error: (_, __) => Subpage(
             title: '睡眠日历',
             children: [
-              EmptyState(
+              SleepRecordsError(
                 icon: AppIcons.calendar(
                   size: 30,
                   color: tokens.danger,
                   strokeWidth: 1.6,
                 ),
                 title: '无法读取睡眠记录',
-                body: '本地数据库打开失败：$error',
               ),
             ],
           ),
@@ -512,6 +514,7 @@ class _CalendarHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showMoon = MediaQuery.textScalerOf(context).scale(13) <= 20;
     return Container(
       constraints: const BoxConstraints(minHeight: 154),
       padding: const EdgeInsets.fromLTRB(24, 22, 18, 22),
@@ -556,7 +559,7 @@ class _CalendarHero extends StatelessWidget {
                     Text(
                       '$month 月睡眠足迹',
                       style: const TextStyle(
-                        color: Color(0xB3FFFFFF),
+                        color: Color(0xFFF0F3FF),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.44,
@@ -591,15 +594,17 @@ class _CalendarHero extends StatelessWidget {
                     Text(
                       streak > 1 ? '已连续记录 $streak 天，继续保持' : '每一次记录，都让睡眠更清晰',
                       style: const TextStyle(
-                        color: Color(0xB8FFFFFF),
-                        fontSize: 10,
+                        color: Color(0xFFF0F3FF),
+                        fontSize: 11,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              const _CalendarMoon(),
+              if (showMoon) ...[
+                const SizedBox(width: 12),
+                const _CalendarMoon(),
+              ],
             ],
           ),
         ],
@@ -766,21 +771,23 @@ class _MonthButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Pressable(
-        haptic: false,
-        onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: tokens.bgMuted,
-            shape: BoxShape.circle,
+    return Pressable(
+      semanticLabel: semanticLabel,
+      haptic: false,
+      onTap: onTap,
+      child: SizedBox.square(
+        dimension: 44,
+        child: Center(
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tokens.bgMuted,
+              shape: BoxShape.circle,
+            ),
+            child: icon,
           ),
-          child: icon,
         ),
       ),
     );
@@ -807,11 +814,15 @@ class _DayCell extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final color = _qualityColor(tokens, entry?.quality?.value);
     final hasRecord = entry != null;
+    final selectedInk = Theme.of(context).brightness == Brightness.dark
+        ? tokens.bgBase
+        : Colors.white;
 
     return Semantics(
       button: true,
       selected: selected,
       label: '$day 日，${hasRecord ? '有睡眠记录' : '无睡眠记录'}',
+      onTap: onTap,
       excludeSemantics: true,
       child: Pressable(
         haptic: false,
@@ -848,7 +859,7 @@ class _DayCell extends StatelessWidget {
                     size: 12,
                     weight: hasRecord ? FontWeight.w700 : FontWeight.w500,
                     color: selected
-                        ? Colors.white
+                        ? selectedInk
                         : hasRecord
                             ? color
                             : tokens.textSecondary,
@@ -870,7 +881,7 @@ class _DayCell extends StatelessWidget {
                     ),
                     child: AppIcons.check(
                       size: 7,
-                      color: Colors.white,
+                      color: selectedInk,
                       strokeWidth: 3,
                     ),
                   ),

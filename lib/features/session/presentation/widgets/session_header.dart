@@ -52,10 +52,12 @@ class SessionHeader extends StatelessWidget {
   /// 位置，而手指早就松开了。
   final VoidCallback onDragCancel;
 
+  static const minHeight = 44.0;
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: minHeight),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: (details) => onDragUpdate(details.delta.dy),
@@ -106,13 +108,16 @@ class _LiveKicker extends StatelessWidget {
       children: [
         _PulseDot(),
         SizedBox(width: 8),
-        Text(
-          '睡眠进行中',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.3,
-            color: NightStyle.statusText,
+        Flexible(
+          child: Text(
+            '睡眠进行中',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.3,
+              color: NightStyle.statusText,
+            ),
           ),
         ),
       ],

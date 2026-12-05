@@ -15,6 +15,16 @@ import 'package:material_ui/material_ui.dart';
 class AppIcons {
   const AppIcons._();
 
+  static Widget compass(
+          {double size = 24, required Color color, double strokeWidth = 1.8}) =>
+      glyph(
+        '<circle cx="12" cy="12" r="9"/>'
+        '<path d="m16 8-2 6-6 2 2-6z"/>',
+        size: size,
+        color: color,
+        strokeWidth: strokeWidth,
+      );
+
   static Widget home(
           {double size = 24, required Color color, double strokeWidth = 1.8}) =>
       glyph(

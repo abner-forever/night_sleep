@@ -11,6 +11,7 @@ import '../../../core/widgets/app_icons.dart';
 import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_statistics.dart';
 import '../../sleep/domain/sound_event.dart';
@@ -57,15 +58,16 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     return entries.when(
       loading: () => Padding(
         padding: inset,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+            child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
-      error: (error, stack) => Padding(
+      error: (_, __) => ListView(
         padding: inset,
-        child: EmptyState(
-          icon: AppIcons.chart(size: 30, color: tokens.danger),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
-        ),
+        children: [
+          SleepRecordsError(
+            icon: AppIcons.chart(size: 30, color: tokens.danger),
+          ),
+        ],
       ),
       data: (records) {
         final stats = SleepStatistics.from(

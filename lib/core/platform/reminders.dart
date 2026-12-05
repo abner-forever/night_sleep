@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -9,7 +10,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 /// 系统是否真的会投递通知。
-enum ReminderPermission { granted, denied, unsupported }
+enum ReminderPermission { notDetermined, granted, denied, unsupported }
 
 /// 用户当前想要的提醒。`null` 表示该项关闭。
 class ReminderPlan {
@@ -191,6 +192,8 @@ class LocalReminderScheduler extends ReminderScheduler {
   static const _channelId = 'night_sleep_reminders';
   static const _channelName = '睡眠提醒';
   static const _channelDescription = '就寝与起床提醒';
+  static const _iosPermissionChannel =
+      MethodChannel('night_sleep/notification_permission');
 
   final FlutterLocalNotificationsPlugin _plugin;
   final TimezoneResolver _timezone;
@@ -237,12 +240,7 @@ class LocalReminderScheduler extends ReminderScheduler {
 
     switch (defaultTargetPlatform) {
       case TargetPlatform.iOS:
-        return _fromDarwin(
-          await _plugin
-              .resolvePlatformSpecificImplementation<
-                  IOSFlutterLocalNotificationsPlugin>()
-              ?.checkPermissions(),
-        );
+        return _iosPermission();
       case TargetPlatform.android:
         return _fromBool(
           await _plugin
@@ -252,6 +250,31 @@ class LocalReminderScheduler extends ReminderScheduler {
         );
       default:
         return ReminderPermission.unsupported;
+    }
+  }
+
+  Future<ReminderPermission> _iosPermission() async {
+    // 插件的启用标志无法区分首次询问前与明确拒绝。
+    String? status;
+    try {
+      status = await _iosPermissionChannel.invokeMethod<String>('status');
+    } on MissingPluginException {
+      // 旧宿主没有此通道时使用插件的原有状态。
+    } on PlatformException {
+      // 通道暂时不可用时仍可通过插件读取通知设置。
+    }
+    switch (status) {
+      case 'notDetermined':
+        return ReminderPermission.notDetermined;
+      case 'granted':
+        return ReminderPermission.granted;
+      case 'denied':
+        return ReminderPermission.denied;
+      default:
+        return _fromDarwin(await _plugin
+            .resolvePlatformSpecificImplementation<
+                IOSFlutterLocalNotificationsPlugin>()
+            ?.checkPermissions());
     }
   }
 

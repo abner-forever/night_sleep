@@ -13,6 +13,7 @@ import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../../core/widgets/subpage.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_history.dart';
 import '../../sleep/domain/sleep_math.dart';
@@ -71,14 +72,13 @@ class _AllSleepDataPageState extends ConsumerState<AllSleepDataPage> {
       loading: () => _shell(const [
         Padding(
           padding: EdgeInsets.symmetric(vertical: 40),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(
+              child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
         ),
       ]),
-      error: (error, stack) => _shell([
-        EmptyState(
+      error: (_, __) => _shell([
+        SleepRecordsError(
           icon: AppIcons.chart(size: 30, color: tokens.danger),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
         ),
       ]),
       data: _content,

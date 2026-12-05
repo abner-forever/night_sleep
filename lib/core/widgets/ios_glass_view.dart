@@ -48,6 +48,18 @@ class IosGlassScope extends InheritedWidget {
       enabled != oldWidget.enabled;
 }
 
+/// 为重排后窗口顶部的系统控制按钮预留一行。
+double iosWindowControlClearance(BuildContext context) {
+  if (!IosGlassScope.of(context)) return 0;
+
+  final display = View.of(context).display;
+  final screen = display.size / display.devicePixelRatio;
+  final window = MediaQuery.sizeOf(context);
+  final isWindowed = window.shortestSide + 1 < screen.shortestSide ||
+      window.longestSide + 1 < screen.longestSide;
+  return isWindowed ? 44 : 0;
+}
+
 enum IosGlassControl { tabs, toggle, back }
 
 /// UIKit 持有交互和动画，Flutter 持有业务状态及当前路由。

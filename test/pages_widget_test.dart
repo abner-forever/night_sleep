@@ -26,6 +26,7 @@ import 'package:night_sleep/core/widgets/top_fade.dart';
 import 'package:night_sleep/features/home/presentation/home_page.dart';
 import 'package:night_sleep/features/home/data/device_location.dart';
 import 'package:night_sleep/features/home/data/weather_service.dart';
+import 'package:night_sleep/features/home/domain/location_fix.dart';
 import 'package:night_sleep/features/home/domain/weather_snapshot.dart';
 import 'package:night_sleep/features/compass/presentation/compass_page.dart';
 import 'package:night_sleep/features/log/presentation/log_page.dart';
@@ -1221,6 +1222,37 @@ void main() {
   });
 
   group('设置页', () {
+    testWidgets('天气重试期间用加载状态替换上一次失败', (tester) async {
+      final location = _FakeDeviceLocation(const DeviceLocationFix(
+        LocationFix(latitude: 31.23, longitude: 121.47),
+      ));
+      var request = Completer<WeatherSnapshot?>();
+      await pumpPage(
+        tester,
+        const SettingsPage(),
+        loadWeather: () => request.future,
+        overrides: [deviceLocationProvider.overrideWithValue(location)],
+      );
+
+      await tester.tap(find.text('天气定位'));
+      await tester.pumpAndSettle();
+      expect(find.text('正在加载天气'), findsOneWidget);
+
+      request.completeError(const WeatherServiceException(503));
+      await tester.pumpAndSettle();
+      expect(find.text('天气暂不可用，点击重试'), findsOneWidget);
+
+      request = Completer<WeatherSnapshot?>();
+      await tester.tap(find.text('天气暂不可用，点击重试'));
+      await tester.pumpAndSettle();
+      expect(find.text('正在加载天气'), findsOneWidget);
+      expect(find.text('天气暂不可用，点击重试'), findsNothing);
+
+      request.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('天气服务尚未配置'), findsOneWidget);
+    });
+
     testWidgets('天气定位由用户主动授权，永久拒绝后可以打开系统设置', (tester) async {
       final location = _FakeDeviceLocation(
         const DeviceLocationMiss(DeviceLocationFailure.permissionDeniedForever),
@@ -1747,7 +1779,7 @@ void main() {
       // 产品红线：副标题不许声称能自动检测打鼾 / 梦话（那是我们没有的能力）。
       // 旧那句「尚未接入录音」在录音接上之后成了假话，也必须消失。
       expect(find.textContaining('尚未接入录音'), findsNothing);
-      expect(find.text('录下有声响的片段，由你听过之后自己标注'), findsOneWidget);
+      expect(find.text('有声响的片段仅存本机，可在睡眠记录中试听和标注'), findsOneWidget);
       expect(find.textContaining('检测打鼾、梦话并生成洞察'), findsNothing);
     });
 
@@ -2102,18 +2134,26 @@ void main() {
   group('读取失败的兜底留白', () {
     /// 顶部安全区非零，这样「留白有没有补上」才看得见。数据库读取失败时，
     /// 首页 / 统计页会落到 `EmptyState`（`GlassSurface`）这一支。
-    Future<void> pumpError(WidgetTester tester, Widget page) async {
+    Future<void> pumpError(
+      WidgetTester tester,
+      Widget page, {
+      bool recoverOnRetry = false,
+    }) async {
       tester.view.physicalSize = const Size(430, 900);
       tester.view.devicePixelRatio = 1.0;
       tester.view.padding = const FakeViewPadding(top: 47);
       addTearDown(tester.view.reset);
 
+      var reads = 0;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(database),
             sleepEntriesProvider.overrideWith(
-              (ref) => Future<List<SleepEntry>>.error(StateError('数据库打不开')),
+              (ref) async {
+                if (recoverOnRetry && reads++ > 0) return [];
+                throw StateError('数据库打不开');
+              },
             ),
             settingsProvider.overrideWith((ref) => Stream.value(settings())),
             // 首页即使走错误分支也会 `ref.watch(activeSessionProvider)`，不覆盖
@@ -2155,6 +2195,18 @@ void main() {
     testWidgets('统计页错误分支仍给状态栏留白', (tester) async {
       await pumpError(tester, const StatsPage());
       expectInset(tester);
+    });
+
+    testWidgets('记录读取失败时可重试，成功后才进入空状态', (tester) async {
+      await pumpError(tester, const StatsPage(), recoverOnRetry: true);
+
+      expect(find.textContaining('数据库打不开'), findsNothing);
+      expect(find.text('无法读取记录'), findsOneWidget);
+      await tester.tap(find.text('重新读取'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('无法读取记录'), findsNothing);
+      expect(find.text('暂无统计数据'), findsOneWidget);
     });
   });
 }

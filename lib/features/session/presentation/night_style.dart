@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
 abstract final class NightStyle {
@@ -21,16 +19,17 @@ abstract final class NightStyle {
   /// `.sleep-events-title > span:first-child`。
   static const textHeading = Color(0xC2E1E5F4); // rgba(225,229,244,.76)
   /// `.sleep-event-row small`。
-  static const textMuted = Color(0x7AE1E5F4); // rgba(225,229,244,.48)
+  static const textMuted = Color(0xFFB3C3DE);
+
   /// `.sleep-hold-wrap > p` / `.sleep-elapsed-label`。
-  static const textFaint = Color(0x57E1E5F4); // rgba(225,229,244,.34)
+  static const textFaint = Color(0xFFA6B8D4);
 
   /// `.sleep-live-status`。
-  static const statusText = Color(0x9ED6DEFF); // rgba(214,222,255,.62)
+  static const statusText = textMuted;
   static const statusDot = Color(0xFF8299FF);
 
   /// `.sleep-time-now`。
-  static const clockText = Color(0x94E1E5F4); // rgba(225,229,244,.58)
+  static const clockText = textMuted;
 
   // ── 强调 ────────────────────────────────────────────────────────────────
   /// `.sleep-event-icon` 的图标色与底色。
@@ -99,7 +98,7 @@ abstract final class NightStyle {
   static const noiseTileIdleStroke = Color(0x12FFFFFF);
 
   /// 音效选中态沿用新版蓝色强调底。
-  static const noiseTileFill = Color(0xC73478F6);
+  static const noiseTileFill = Color(0xFF245CCB);
 
   /// 同上选中态格的 `border-color: rgba(172,188,255,.34)`（文字色即 [selectedInk]）。
   static const noiseTileStroke = Color(0x57ACBCFF);
@@ -116,13 +115,12 @@ abstract final class NightStyle {
   // ── 入睡前（setup）态 ───────────────────────────────────────────────────
   //
   // 取自 Version 19 最终生效的照片场景与实体面板规则。
-  static const deckFillTop = Color(0xBF102640);
-  static const deckFillBottom = Color(0xBF102640);
+  static const deckFill = Color(0xFF102640);
   static const deckStroke = Color(0x0AB8D6FF);
-  static const deckShadow = Color(0x00000000);
 
   /// `.sleep-mode-kicker`（「睡眠模式」）。
-  static const kickerInk = Color(0x80E1E5F4); // rgba(225,229,244,.50)
+  static const kickerInk = textMuted;
+
   /// `.sleep-greeting`（「晚安」）。
   static const greetingInk = Color(0xFFDCEAFF);
 
@@ -130,32 +128,33 @@ abstract final class NightStyle {
   static const heroBodyInk = Color(0xFFC4D4EE);
 
   /// `.sleep-start-note`（「屏幕将保持暗色…」）。
-  static const startNoteInk = Color(0x5CE1E5F4); // rgba(225,229,244,.36)
+  static const startNoteInk = textMuted;
 
   /// `.sleep-scene-picker-title > span` / `small`。
   static const pickerTitleInk = Color(0xB8E1E5F4); // rgba(225,229,244,.72)
-  static const pickerHintInk = Color(0x52E1E5F4); // rgba(225,229,244,.32)
+  static const pickerHintInk = textFaint;
 
   /// `.sleep-control-label > span`（「常用白噪音」）与右侧「完整设置」。
-  static const controlLabelInk = Color(0x7AE1E5F4); // rgba(225,229,244,.48)
+  static const controlLabelInk = textMuted;
   static const controlActionInk = Color(0xFFA9CBFF);
 
   /// `.sleep-control-copy small`（控制行副标题）。
-  static const controlMutedInk = Color(0x6BE1E5F4); // rgba(225,229,244,.42)
+  static const controlMutedInk = textFaint;
+
   /// `.sleep-control-row` 的分隔线。
   static const controlRowDivider = Color(0x12FFFFFF); // rgba(255,255,255,.07)
 
   /// `.sleep-quick-sound-list button` 的三态。
-  static const quickSoundInk = Color(0x7AE1E5F4); // rgba(225,229,244,.48)
+  static const quickSoundInk = textMuted;
   static const quickSoundFill = Color(0x14183458);
   static const quickSoundStroke = Color(0x0FFFFFFF); // rgba(255,255,255,.06)
   static const quickSoundSelectedInk = Color(0xFFE9F3FF);
-  static const quickSoundSelectedFill = Color(0xC73478F6);
+  static const quickSoundSelectedFill = noiseTileFill;
   static const quickSoundSelectedStroke =
       Color(0x47ACBCFF); // rgba(172,188,255,.28)
 
   /// 新版开始按钮采用纯蓝色、无阴影的胶囊。
-  static const startGradient = [Color(0xFF4B7DF8), Color(0xFF4B7DF8)];
+  static const startGradient = [noiseTileFill, noiseTileFill];
   static const startInk = Color(0xFFFFFFFF); // color: #fff
   static const startShadow = Color(0x00000000);
   static const startInnerHighlight = Color(0x00000000);
@@ -194,10 +193,6 @@ abstract final class NightStyle {
   /// （`flex-direction: column`，图标在上、标签在下，间距 3）。
   static bool narrowDeck(BuildContext context) =>
       MediaQuery.sizeOf(context).width <= 390;
-
-  /// 两种会话状态共用的滤镜入口；新版面板使用实底，不再叠加毛玻璃。
-  static ui.ImageFilter deckFilter() =>
-      ui.ImageFilter.blur(sigmaX: 0, sigmaY: 0);
 
   /// `@media (min-height: 860px)`：入睡前态 hero 从 230 撑到 **285**。
   ///

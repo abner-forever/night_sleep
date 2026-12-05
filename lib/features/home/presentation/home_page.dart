@@ -16,6 +16,7 @@ import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../sleep/data/session_repository.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_session.dart';
 import '../../sleep/presentation/sheets/detail_sheet.dart';
@@ -72,26 +73,28 @@ class HomePage extends ConsumerWidget {
 
     // 外壳不再兜底留白，状态栏留白由页面自己补（见 [pageTopInset]），
     // 所以加载与错误分支也要和数据分支的 ListView 用同一套顶部与横向留白。
+    final padding = MediaQuery.paddingOf(context);
     final inset = EdgeInsets.only(
       top: pageTopInset(context),
       bottom: pageBottomInset(context),
-      left: pageGutter(context),
-      right: pageGutter(context),
+      left: pageGutter(context) + padding.left,
+      right: pageGutter(context) + padding.right,
     );
 
     return entries.when(
       loading: () => Padding(
         padding: inset,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+            child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
-      error: (error, stack) => Padding(
+      error: (_, __) => ListView(
         padding: inset,
-        child: EmptyState(
-          icon: AppIcons.moon(
-              size: 30, color: Theme.of(context).colorScheme.error),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
-        ),
+        children: [
+          SleepRecordsError(
+            icon: AppIcons.moon(
+                size: 30, color: Theme.of(context).colorScheme.error),
+          ),
+        ],
       ),
       data: (records) => _HomeContent(
         records: records,

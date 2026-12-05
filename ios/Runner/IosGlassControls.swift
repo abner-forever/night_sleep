@@ -72,12 +72,15 @@ private final class GlassConfirmation: NSObject, UIGestureRecognizerDelegate {
     alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { [weak self] _ in
       self?.finish(false)
     })
-    let style: UIAlertAction.Style = arguments["destructive"] as? Bool == true ? .destructive : .default
+    let destructive = arguments["destructive"] as? Bool == true
+    let style: UIAlertAction.Style = destructive ? .destructive : .default
     let confirm = UIAlertAction(title: confirmLabel, style: style) { [weak self] _ in
       self?.finish(true)
     }
     alert.addAction(confirm)
-    alert.preferredAction = confirm
+    if !destructive {
+      alert.preferredAction = confirm
+    }
     self.alert = alert
     pendingResult = result
     presenter.present(alert, animated: true) { [weak self, weak alert] in

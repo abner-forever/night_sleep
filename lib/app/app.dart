@@ -360,6 +360,11 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
             SafeArea(
               top: false,
               bottom: false,
+              // 紧凑首页的夜景铺到屏幕边缘，内容和标签栏各自避开横向安全区。
+              left: tab != AppTab.home ||
+                  MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint,
+              right: tab != AppTab.home ||
+                  MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint,
               child: AppShell(
                 current: tab,
                 onSelect: _selectTab,

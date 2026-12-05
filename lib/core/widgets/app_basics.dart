@@ -53,7 +53,9 @@ class _PressableState extends State<Pressable> {
             : null,
         child: AnimatedScale(
           scale: _pressed ? widget.scale : 1,
-          duration: const Duration(milliseconds: 180),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
           curve: AppMotion.standardCurve,
           child: widget.child,
         ),
@@ -201,14 +203,17 @@ class EmptyState extends StatelessWidget {
               Pressable(
                 onTap: onAction,
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   decoration: BoxDecoration(
-                    color: tokens.accent,
+                    color: tokens.primaryActionFill,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
                     actionLabel!,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -266,80 +271,87 @@ class PrimaryAction extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final enabled = onTap != null;
 
-    return Opacity(
-      opacity: enabled ? 1 : 0.6,
-      child: Pressable(
-        // 禁用态也接住手势，好把「为什么不能用」讲给用户。
-        onTap: onTap ?? onBlockedTap,
-        // 触觉反馈只属于启用态：禁用态给提示时不该有「按下了」的手感。
-        haptic: enabled,
-        semanticLabel: semanticLabel ?? label,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: tokens.primaryActionFill,
-            borderRadius: BorderRadius.circular(17),
-          ),
-          child: Stack(
-            children: [
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 19, vertical: 16),
-                child: Row(
-                  children: [
-                    if (leading != null) ...[
-                      leading!,
-                      const SizedBox(width: 12)
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            label,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                          if (subtitle != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                subtitle!,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.8),
+    return Semantics(
+        container: true,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.6,
+          child: Pressable(
+            // 禁用态也接住手势，好把「为什么不能用」讲给用户。
+            onTap: onTap ?? onBlockedTap,
+            // 触觉反馈只属于启用态：禁用态给提示时不该有「按下了」的手感。
+            haptic: enabled,
+            semanticLabel: semanticLabel,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: tokens.primaryActionFill,
+                borderRadius: BorderRadius.circular(17),
+              ),
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 19, vertical: 16),
+                    child: Row(
+                      children: [
+                        if (leading != null) ...[
+                          leading!,
+                          const SizedBox(width: 12)
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                label,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (trailing != null)
-                      Semantics(
-                        button: onTrailingTap != null,
-                        label: trailingSemanticLabel,
-                        child: GestureDetector(
-                          behavior: onTrailingTap == null
-                              ? HitTestBehavior.deferToChild
-                              : HitTestBehavior.opaque,
-                          onTap: enabled ? onTrailingTap : null,
-                          child: trailing!,
+                              if (subtitle != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    subtitle!,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFFF2F6FF),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
+                        if (trailing != null)
+                          Semantics(
+                            container: onTrailingTap != null,
+                            button: onTrailingTap != null,
+                            enabled: onTrailingTap != null ? enabled : null,
+                            label: trailingSemanticLabel,
+                            onTap: enabled ? onTrailingTap : null,
+                            excludeSemantics: trailingSemanticLabel != null,
+                            child: GestureDetector(
+                              excludeFromSemantics: true,
+                              behavior: onTrailingTap == null
+                                  ? HitTestBehavior.deferToChild
+                                  : HitTestBehavior.opaque,
+                              onTap: enabled ? onTrailingTap : null,
+                              child: trailing!,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }
 

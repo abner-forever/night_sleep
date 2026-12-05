@@ -65,13 +65,16 @@ class _QualityRatingSheetState extends State<_QualityRatingSheet> {
                 ),
                 const SizedBox(height: 22),
                 PrimaryAction(
-                  label: '保存',
-                  onTap: () => Navigator.of(context).pop(_choice),
+                  label: '保存评分',
+                  onTap: _choice == null
+                      ? null
+                      : () => Navigator.of(context).pop(_choice),
                 ),
                 const SizedBox(height: 10),
                 Pressable(
                   onTap: () => Navigator.of(context).pop(),
                   child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(

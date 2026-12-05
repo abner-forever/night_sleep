@@ -107,9 +107,13 @@ class _LiquidGlassState extends State<LiquidGlass> {
     final radius = (widget.borderRadius ?? BorderRadius.circular(AppRadii.card))
         .resolve(Directionality.of(context));
     final interactive = widget.onTap != null;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final pressDuration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
 
     final ui.ImageFilter? backdrop;
-    if (widget.blur <= 0) {
+    if (widget.blur <= 0 || highContrast) {
       backdrop = null;
     } else {
       final blurFilter = ui.ImageFilter.blur(
@@ -128,7 +132,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
     }
 
     Widget tinted = ColoredBox(
-      color: widget.tint ?? tokens.material,
+      color: highContrast ? tokens.bgRaised : widget.tint ?? tokens.material,
       child: Stack(
         key: _surfaceKey,
         // 让「最小尺寸」多出来的空间落到内容两侧：收起胶囊靠这条在 56×34 里居中。
@@ -136,14 +140,21 @@ class _LiquidGlassState extends State<LiquidGlass> {
         children: [
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _LiquidGlassPainter(
-                  tokens: tokens,
-                  radius: radius,
-                  rimOpacity: widget.rimOpacity,
-                  bottomEdge: widget.bottomEdge,
-                ),
-              ),
+              child: highContrast
+                  ? DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: tokens.textMuted),
+                        borderRadius: radius,
+                      ),
+                    )
+                  : CustomPaint(
+                      painter: _LiquidGlassPainter(
+                        tokens: tokens,
+                        radius: radius,
+                        rimOpacity: widget.rimOpacity,
+                        bottomEdge: widget.bottomEdge,
+                      ),
+                    ),
             ),
           ),
           if (interactive)
@@ -151,7 +162,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
               child: IgnorePointer(
                 child: AnimatedOpacity(
                   opacity: _pressed ? 1 : 0,
-                  duration: const Duration(milliseconds: 180),
+                  duration: pressDuration,
                   curve: Curves.easeOut,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
@@ -212,7 +223,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
           },
           child: AnimatedScale(
             scale: _pressed ? 0.976 : 1,
-            duration: const Duration(milliseconds: 180),
+            duration: pressDuration,
             curve: AppMotion.standardCurve,
             child: surface,
           ),

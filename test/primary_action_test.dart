@@ -11,6 +11,32 @@ import 'package:night_sleep/features/settings/presentation/sleep_import_page.dar
 
 /// 主按钮保留禁用反馈、回调优先级与触觉行为。
 void main() {
+  test('主要操作与辅助状态文字保持 4.5:1 对比度', () {
+    double contrast(Color light, Color dark) =>
+        (light.computeLuminance() + 0.05) / (dark.computeLuminance() + 0.05);
+
+    for (final tokens in [AppTokens.light, AppTokens.dark]) {
+      expect(
+          contrast(Colors.white, tokens.primaryActionFill), greaterThan(4.5));
+      final lightMode = tokens == AppTokens.light;
+      final surface = lightMode ? tokens.bgMuted : tokens.bgRaised;
+      for (final color in [
+        tokens.textMuted,
+        tokens.accent,
+        tokens.danger,
+        tokens.warn,
+        tokens.caution,
+        tokens.good,
+      ]) {
+        expect(
+          lightMode ? contrast(surface, color) : contrast(color, surface),
+          greaterThan(4.5),
+          reason: '$color 对 $surface',
+        );
+      }
+    }
+  });
+
   /// 按钮的宿主。`PrimaryAction` 读设计令牌，所以要有主题；它自己不带 `Scaffold`，
   /// 这里也不需要外壳。
   Widget host(Widget child) => MaterialApp(
@@ -89,7 +115,7 @@ void main() {
 
       final decoration = buttonDecoration(tester);
       expect(decoration.boxShadow, isNull, reason: '禁用态不该有那圈蓝色投影');
-      expect(decoration.color, const Color(0xFF3478F6));
+      expect(decoration.color, const Color(0xFF245CCB));
     });
   });
 
@@ -189,7 +215,7 @@ void main() {
       await tester.pumpWidget(host(PrimaryAction(label: '导入', onTap: () {})));
       expect(litHighlight(), findsNothing);
       final decoration = buttonDecoration(tester);
-      expect(decoration.color, const Color(0xFF3478F6));
+      expect(decoration.color, const Color(0xFF245CCB));
       expect(decoration.gradient, isNull);
       expect(decoration.boxShadow, isNull);
       expect(opacityOf(tester), 1);

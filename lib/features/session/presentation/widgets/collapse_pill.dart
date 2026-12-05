@@ -10,7 +10,7 @@ import '../night_style.dart';
 /// 形态一个字不改，差的是**收起之后发生什么**——进行中态收起只是离开页面、会话继续跑
 /// （偏差 #28），入睡前态收起则要顺带把试听停掉，且什么都不写库。
 ///
-/// min 56×34、圆角 999、`1px rgba(255,255,255,.11)`、`rgba(255,255,255,.065)` 底、
+/// min 56×44、圆角 999、`1px rgba(255,255,255,.11)`、`rgba(255,255,255,.065)` 底、
 /// 文字 13/w600。底色仍是原型那一层，外面换成液态玻璃的模糊与内缘高光——它浮在
 /// 整屏夜景上，模糊能让人一眼看出这是「玻璃」而不是一块半透明填充。
 class CollapsePill extends StatelessWidget {
@@ -21,7 +21,7 @@ class CollapsePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 56, minHeight: 34),
+      constraints: const BoxConstraints(minWidth: 56, minHeight: 44),
       child: LiquidGlass(
         borderRadius: BorderRadius.circular(AppRadii.pill),
         blur: 16,

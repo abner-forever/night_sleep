@@ -56,8 +56,8 @@ Future<bool> showConfirmDialog(
             child: Text(cancelLabel),
           ),
           CupertinoDialogAction(
-            // iOS 的「默认动作」：加粗，对应原先确认按钮的 w600。
-            isDefaultAction: true,
+            isDefaultAction: !destructive,
+            isDestructiveAction: destructive,
             onPressed: () => Navigator.of(context).pop(true),
             textStyle: TextStyle(
               color: destructive ? tokens.danger : tokens.accent,

@@ -444,7 +444,6 @@ class SleepSettingsPage extends ConsumerWidget {
         // 不会有任何反应（`openSystemSettings()` 在 `!_ready` 时直接返回）。一行假话
         // 加一个无效按钮，比不给提示更糟。
         //
-        // `denied` 的文案仍然中性、不预设历史：插件分不清「从未询问」与「已被拒绝」。
         if (permission == ReminderPermission.denied) ...[
           const SizedBox(height: 10),
           IosListGroup(
@@ -462,8 +461,7 @@ class SleepSettingsPage extends ConsumerWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        '未获得通知权限。提醒开关打开后若收不到通知，'
-                        '请到这里允许「夜深」发送通知。',
+                        '要使用睡眠提醒，请在系统设置中允许「夜深」发送通知。',
                         style: TextStyle(
                           fontSize: 12,
                           height: 1.5,
@@ -519,7 +517,7 @@ class SleepSettingsPage extends ConsumerWidget {
                         // 梦话并生成洞察」是我们没有的能力，照抄就是让应用当场说谎
                         // （产品红线，规格 §三 / §九）。
                         Text(
-                          '录下有声响的片段，由你听过之后自己标注',
+                          '有声响的片段仅存本机，可在睡眠记录中试听和标注',
                           style:
                               TextStyle(fontSize: 12, color: tokens.textMuted),
                         ),

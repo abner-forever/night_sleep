@@ -149,7 +149,7 @@ void main() {
       expect(find.text('夜景氛围'), findsOneWidget);
       expect(find.text('常用白噪音'), findsOneWidget);
       expect(find.text('开始睡眠'), findsOneWidget);
-      expect(find.text('屏幕将保持暗色，轻触夜景即可切换氛围'), findsOneWidget);
+      expect(find.text('睡眠期间保持暗色'), findsOneWidget);
       // 旧空状态已被 setup 态取代。
       expect(find.text('没有正在进行的睡眠'), findsNothing);
     });
@@ -471,8 +471,7 @@ void main() {
           reason: '这一档机型上整页应当一屏放下、一点都不用滚',
         );
         expect(
-          tester.getRect(find.text('屏幕将保持暗色，轻触夜景即可切换氛围')).top -
-              buttonRect(tester).bottom,
+          tester.getRect(find.text('睡眠期间保持暗色')).top - buttonRect(tester).bottom,
           greaterThanOrEqualTo(8),
           reason: '开始睡眠按钮与下方提示文案之间要留出间距',
         );

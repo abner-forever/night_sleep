@@ -112,10 +112,7 @@ class SettingsPage extends ConsumerWidget {
             ),
             _NavRow(
               background: tokens.accentSoft,
-              icon: Text(
-                '✦',
-                style: TextStyle(fontSize: 18, color: tokens.accent),
-              ),
+              icon: AppIcons.compass(size: 18, color: tokens.accent),
               title: '罗盘',
               subtitle: '使用手机传感器判断当前方位',
               onTap: () => context.go('/settings/compass'),
@@ -252,7 +249,41 @@ class _WeatherLocationRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = AppTokens.of(context);
-    final status = ref.watch(weatherLocationProvider).status;
+    final location = ref.watch(weatherLocationProvider);
+    final status = location.status;
+    final weather = location.isResolved ? ref.watch(weatherProvider) : null;
+    final city = weather?.valueOrNull?.city;
+    final loading = weather?.isLoading ?? false;
+    final connectedStatus = switch (weather) {
+      _ when loading => '正在加载天气',
+      AsyncError() => '天气暂不可用，点击重试',
+      AsyncData(:final value) when value == null => '天气服务尚未配置',
+      _ when city != null => '$city · 天气已更新',
+      AsyncData() => '天气已更新',
+      _ => status == WeatherLocationStatus.configured ? '使用已配置的城市' : '已获取当前位置',
+    };
+    final VoidCallback? onTap;
+    if (!loading && (weather?.hasError ?? false)) {
+      onTap = () => ref.invalidate(weatherProvider);
+    } else if (location.isResolved ||
+        status == WeatherLocationStatus.locating) {
+      onTap = null;
+    } else {
+      onTap = () async {
+        final controller = ref.read(weatherLocationProvider.notifier);
+        // 从系统设置回到应用后，先按当前权限重试。
+        await controller.requestPermission();
+        if (!context.mounted ||
+            ref.read(weatherLocationProvider).status != status) {
+          return;
+        }
+        if (status == WeatherLocationStatus.permissionDeniedForever) {
+          await controller.openAppSettings();
+        } else if (status == WeatherLocationStatus.serviceDisabled) {
+          await controller.openLocationSettings();
+        }
+      };
+    }
     return _NavRow(
       background: tokens.accentSoft,
       icon: AppIcons.sun(size: 18, color: tokens.accent),
@@ -260,31 +291,15 @@ class _WeatherLocationRow extends ConsumerWidget {
       subtitle: switch (status) {
         WeatherLocationStatus.idle => '使用我的位置获取首页天气',
         WeatherLocationStatus.locating => '正在获取位置',
-        WeatherLocationStatus.configured => '使用已配置的城市',
-        WeatherLocationStatus.ready => '已获取当前位置',
+        WeatherLocationStatus.configured ||
+        WeatherLocationStatus.ready =>
+          connectedStatus,
         WeatherLocationStatus.permissionDenied => '未获得定位权限，点击重试',
         WeatherLocationStatus.permissionDeniedForever => '定位权限已关闭，点击去设置',
         WeatherLocationStatus.serviceDisabled => '系统定位未开启，点击去设置',
         WeatherLocationStatus.unavailable => '无法获取位置，点击重试',
       },
-      onTap: status == WeatherLocationStatus.locating ||
-              status == WeatherLocationStatus.ready ||
-              status == WeatherLocationStatus.configured
-          ? null
-          : () async {
-              final controller = ref.read(weatherLocationProvider.notifier);
-              // 用户可能已在系统设置中开启权限，先重试，再决定是否跳转。
-              await controller.requestPermission();
-              if (!context.mounted ||
-                  ref.read(weatherLocationProvider).status != status) {
-                return;
-              }
-              if (status == WeatherLocationStatus.permissionDeniedForever) {
-                await controller.openAppSettings();
-              } else if (status == WeatherLocationStatus.serviceDisabled) {
-                await controller.openLocationSettings();
-              }
-            },
+      onTap: onTap,
     );
   }
 }

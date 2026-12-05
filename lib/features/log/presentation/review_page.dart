@@ -13,6 +13,7 @@ import '../../../core/widgets/ios_controls.dart';
 import '../../../core/widgets/quiet_surface.dart';
 import '../../../core/widgets/wheel_picker.dart';
 import '../../sleep/data/sleep_repository.dart';
+import '../../sleep/presentation/widgets/sleep_records_error.dart';
 import '../../sleep/domain/sleep_entry.dart';
 import '../../sleep/domain/sleep_math.dart';
 import '../../sleep/domain/sleep_quality.dart';
@@ -73,18 +74,19 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
     return entries.when(
       loading: () => Padding(
         padding: inset,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(
+            child: CircularProgressIndicator(semanticsLabel: '正在读取睡眠记录')),
       ),
-      error: (error, stack) => Padding(
+      error: (_, __) => ListView(
         padding: inset,
-        child: EmptyState(
-          icon: AppIcons.moon(
-            size: 30,
-            color: Theme.of(context).colorScheme.error,
+        children: [
+          SleepRecordsError(
+            icon: AppIcons.moon(
+              size: 30,
+              color: Theme.of(context).colorScheme.error,
+            ),
           ),
-          title: '无法读取记录',
-          body: '本地数据库打开失败：$error',
-        ),
+        ],
       ),
       data: (records) => _content(context, records),
     );

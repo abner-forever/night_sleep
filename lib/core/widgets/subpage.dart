@@ -13,6 +13,14 @@ import 'ios_glass_view.dart';
 const double _chevronWidth = 9;
 const double _chevronHeight = 15;
 
+TextStyle _titleStyle(AppTokens tokens) => TextStyle(
+      fontSize: 17,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      letterSpacing: -0.3,
+      color: tokens.textPrimary,
+    );
+
 /// 二级页统一的返回按钮：44×44 点击区，箭头只有图标没有文字。
 class SubpageBackButton extends StatelessWidget {
   const SubpageBackButton({
@@ -128,9 +136,17 @@ class Subpage extends StatelessWidget {
     final sideInset =
         (width - math.min(maxContentWidth, width)) / 2 + horizontal;
 
-    final textScaler = MediaQuery.textScalerOf(context);
+    final titleWidth = width - 2 * (sideInset + kSubpageNavigationHeight);
+    final titlePainter = TextPainter(
+      text: TextSpan(text: title, style: _titleStyle(tokens)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 2,
+      ellipsis: '…',
+    )..layout(maxWidth: math.max(0, titleWidth));
     final rowHeight =
-        math.max(kSubpageNavigationHeight, textScaler.scale(17) * 1.4);
+        math.max(kSubpageNavigationHeight, titlePainter.height + 8);
+    titlePainter.dispose();
 
     return CustomScrollView(
       slivers: [
@@ -140,7 +156,8 @@ class Subpage extends StatelessWidget {
             tokens: tokens,
             title: title,
             sideInset: sideInset,
-            statusBarInset: MediaQuery.paddingOf(context).top,
+            statusBarInset: MediaQuery.paddingOf(context).top +
+                iosWindowControlClearance(context),
             rowHeight: rowHeight,
             action: action,
           ),
@@ -200,6 +217,8 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final collapse = (shrinkOffset / rowHeight).clamp(0.0, 1.0);
+    final opaqueBand = MediaQuery.highContrastOf(context) ||
+        MediaQuery.textScalerOf(context).scale(16) >= 24;
 
     return Stack(
       fit: StackFit.expand,
@@ -210,26 +229,29 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
         // 透明度为 0 时 `Opacity` 根本不会画这棵子树，没滚动就没有模糊的开销。
         Opacity(
           key: const ValueKey('subpage-header-band'),
-          opacity: collapse,
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      tokens.bgBase.withValues(alpha: 0.94),
-                      tokens.bgBase.withValues(alpha: 0.86),
-                      tokens.bgBase.withValues(alpha: 0),
-                    ],
-                    stops: const [0.0, 0.68, 1.0],
+          opacity:
+              opaqueBand ? (collapse > 0 || overlapsContent ? 1 : 0) : collapse,
+          child: opaqueBand
+              ? ColoredBox(color: tokens.bgBase)
+              : ClipRect(
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            tokens.bgBase.withValues(alpha: 0.94),
+                            tokens.bgBase.withValues(alpha: 0.86),
+                            tokens.bgBase.withValues(alpha: 0),
+                          ],
+                          stops: const [0.0, 0.68, 1.0],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-          ),
         ),
         // **整行铺满宽度**：返回键的触控区要比标题多探出半个按钮宽，
         // 探出的那截必须留在 Stack 的边界里才收得到点击。
@@ -257,17 +279,14 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
             padding: EdgeInsets.symmetric(
               horizontal: sideInset + kSubpageNavigationHeight,
             ),
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                height: 1.4,
-                letterSpacing: -0.3,
-                color: tokens.textPrimary,
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _titleStyle(tokens),
               ),
             ),
           ),

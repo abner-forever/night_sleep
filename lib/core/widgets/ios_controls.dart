@@ -566,7 +566,9 @@ class _IosListItemState extends State<IosListItem> {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final row = AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 140),
       curve: AppMotion.standardCurve,
       constraints: BoxConstraints(minHeight: widget.minHeight),
       padding: widget.padding ??
@@ -577,16 +579,23 @@ class _IosListItemState extends State<IosListItem> {
 
     if (widget.onTap == null) return row;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _setPressed(true),
-      onTapCancel: () => _setPressed(false),
-      onTapUp: (_) => _setPressed(false),
-      onTap: () {
-        if (widget.haptic) AppHaptics.tap();
-        widget.onTap!();
-      },
-      child: row,
+    void activate() {
+      if (widget.haptic) AppHaptics.tap();
+      widget.onTap!();
+    }
+
+    return Semantics(
+      button: true,
+      onTap: activate,
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => _setPressed(true),
+        onTapCancel: () => _setPressed(false),
+        onTapUp: (_) => _setPressed(false),
+        onTap: activate,
+        child: row,
+      ),
     );
   }
 }

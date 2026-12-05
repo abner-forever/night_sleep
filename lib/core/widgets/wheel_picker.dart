@@ -27,6 +27,7 @@ int clockToMinutes(String clock) {
 class WheelColumn extends StatefulWidget {
   const WheelColumn({
     super.key,
+    required this.label,
     required this.items,
     required this.selectedIndex,
     required this.onChanged,
@@ -34,6 +35,7 @@ class WheelColumn extends StatefulWidget {
     this.looping = false,
   });
 
+  final String label;
   final List<String> items;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
@@ -104,68 +106,97 @@ class _WheelColumnState extends State<WheelColumn> {
     super.dispose();
   }
 
+  void _selectIndex(int index) {
+    if (index == _active) return;
+    setState(() => _active = index);
+    AppHaptics.select();
+    widget.onChanged(widget.looping ? _wrap(index, _length) : index);
+  }
+
+  void _adjustBy(int step) {
+    final next = _active + step;
+    if (!_controller.hasClients) return;
+    _selectIndex(next);
+    _controller.jumpToItem(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final active = _wrap(_active, _length);
+    final canIncrease = widget.looping || active < _length - 1;
+    final canDecrease = widget.looping || active > 0;
 
-    return SizedBox(
-      width: widget.width,
-      height: WheelColumn.itemExtent * WheelColumn.visibleItems,
-      child: ShaderMask(
-        shaderCallback: (rect) => const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.transparent,
-            Colors.black,
-            Colors.black,
-            Colors.transparent,
-          ],
-          stops: [0.0, 0.34, 0.66, 1.0],
-        ).createShader(rect),
-        blendMode: BlendMode.dstIn,
-        child: ListWheelScrollView.useDelegate(
-          controller: _controller,
-          itemExtent: WheelColumn.itemExtent,
-          perspective: 0.004,
-          diameterRatio: 1.7,
-          physics: const FixedExtentScrollPhysics(),
-          onSelectedItemChanged: (index) {
-            setState(() => _active = index);
-            AppHaptics.select();
-            // 对外只报一圈之内的下标：调用方拿它是去 `items[...]` 取值的。
-            widget.onChanged(widget.looping ? _wrap(index, _length) : index);
-          },
-          childDelegate: ListWheelChildBuilderDelegate(
-            // 循环列不报总数（`childCount: null`）：视口据此把上下都当成无边界的，
-            // 于是两头都能继续滚（见 `_minEstimatedScrollExtent`）。
-            childCount: widget.looping ? null : _length,
-            builder: (context, index) {
-              final distance = (index - _active).abs();
-              final isActive = distance == 0;
-              final opacity = distance > 1 ? 0.45 : (distance == 1 ? 0.7 : 1.0);
-              return Center(
-                child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 150),
-                  style: TextStyle(
-                    fontSize: isActive ? 22 : 17,
-                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                    letterSpacing: isActive ? -0.66 : 0,
-                    color: (isActive ? tokens.textPrimary : tokens.textMuted)
-                        .withValues(alpha: opacity),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                  child: Text(
-                    widget.items[_wrap(index, _length)],
-                    maxLines: 1,
-                  ),
-                ),
-              );
-            },
+    return Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: widget.label,
+        value: widget.items[active],
+        increasedValue:
+            canIncrease ? widget.items[_wrap(active + 1, _length)] : null,
+        decreasedValue:
+            canDecrease ? widget.items[_wrap(active - 1, _length)] : null,
+        onIncrease: canIncrease ? () => _adjustBy(1) : null,
+        onDecrease: canDecrease ? () => _adjustBy(-1) : null,
+        child: SizedBox(
+          width: widget.width,
+          height: WheelColumn.itemExtent * WheelColumn.visibleItems,
+          child: ShaderMask(
+            shaderCallback: (rect) => const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.transparent,
+                Colors.black,
+                Colors.black,
+                Colors.transparent,
+              ],
+              stops: [0.0, 0.34, 0.66, 1.0],
+            ).createShader(rect),
+            blendMode: BlendMode.dstIn,
+            child: ListWheelScrollView.useDelegate(
+              controller: _controller,
+              itemExtent: WheelColumn.itemExtent,
+              perspective: 0.004,
+              diameterRatio: 1.7,
+              physics: const FixedExtentScrollPhysics(),
+              onSelectedItemChanged: _selectIndex,
+              childDelegate: ListWheelChildBuilderDelegate(
+                // 循环列不报总数（`childCount: null`）：视口据此把上下都当成无边界的，
+                // 于是两头都能继续滚（见 `_minEstimatedScrollExtent`）。
+                childCount: widget.looping ? null : _length,
+                builder: (context, index) {
+                  final distance = (index - _active).abs();
+                  final isActive = distance == 0;
+                  final opacity =
+                      distance > 1 ? 0.45 : (distance == 1 ? 0.7 : 1.0);
+                  return Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration:
+                          reduceMotion ? Duration.zero : AppDurations.control,
+                      style: TextStyle(
+                        fontSize: isActive ? 22 : 17,
+                        fontWeight:
+                            isActive ? FontWeight.w600 : FontWeight.w400,
+                        letterSpacing: isActive ? -0.66 : 0,
+                        color:
+                            (isActive ? tokens.textPrimary : tokens.textMuted)
+                                .withValues(alpha: opacity),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(widget.items[_wrap(index, _length)],
+                            maxLines: 1),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }
 
@@ -313,6 +344,7 @@ class _AppTimePickerState extends State<AppTimePicker> {
     return _WheelShell(
       children: [
         WheelColumn(
+          label: '小时',
           items: AppTimePicker._hours,
           selectedIndex: _hour,
           width: 72,
@@ -333,6 +365,7 @@ class _AppTimePickerState extends State<AppTimePicker> {
           ),
         ),
         WheelColumn(
+          label: '分钟',
           items: AppTimePicker._minutes,
           selectedIndex: _minute,
           width: 72,
@@ -449,18 +482,21 @@ class _AppDatePickerState extends State<AppDatePicker> {
     return _WheelShell(
       children: [
         WheelColumn(
+          label: '年',
           items: years,
           selectedIndex: yearIndex < 0 ? 2 : yearIndex,
           width: 76,
           onChanged: (i) => _select(int.parse(years[i]), _month, _day),
         ),
         WheelColumn(
+          label: '月',
           items: AppDatePicker._months,
           selectedIndex: (_month - 1).clamp(0, 11),
           width: 68,
           onChanged: (i) => _select(_year, i + 1, _day),
         ),
         WheelColumn(
+          label: '日',
           items: days,
           selectedIndex: (_day - 1).clamp(0, days.length - 1),
           width: 60,

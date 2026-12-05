@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:drift/drift.dart' show Value;
@@ -10,60 +12,131 @@ import 'package:integration_test/integration_test.dart';
 import 'package:night_sleep/app/app.dart';
 import 'package:night_sleep/app/app_shell.dart';
 import 'package:night_sleep/core/database/app_database.dart';
+import 'package:night_sleep/core/widgets/confirm_dialog.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/app_sheet.dart';
+import 'package:night_sleep/core/widgets/ios_glass_view.dart';
 import 'package:night_sleep/core/widgets/subpage.dart';
+import 'package:night_sleep/features/home/data/weather_service.dart';
 import 'package:night_sleep/features/onboarding/presentation/onboarding_overlay.dart';
 import 'package:night_sleep/features/onboarding/presentation/splash_screen.dart';
 import 'package:night_sleep/features/home/presentation/home_page.dart';
 import 'package:night_sleep/features/home/presentation/sleep_calendar_page.dart';
+import 'package:night_sleep/features/log/presentation/review_duration_hero.dart';
 import 'package:night_sleep/main.dart' as app;
 import 'package:night_sleep/features/sleep/presentation/sheets/detail_sheet.dart';
+import 'package:night_sleep/features/sleep/presentation/sheets/noise_sheet.dart';
+import 'package:night_sleep/features/sleep/presentation/sheets/sound_card.dart';
+import 'package:night_sleep/features/sleep/data/session_repository.dart';
 import 'package:night_sleep/features/sleep/data/sleep_repository.dart';
+import 'package:night_sleep/features/sleep/domain/sleep_entry.dart';
+import 'package:night_sleep/features/sleep/domain/sleep_quality.dart';
+import 'package:night_sleep/features/sleep/domain/sleep_score.dart';
+import 'package:night_sleep/features/session/presentation/widgets/hold_to_finish_button.dart';
+import 'package:night_sleep/features/session/presentation/sheets/quality_rating_sheet.dart';
 import 'package:night_sleep/features/session/presentation/sleep_session_page.dart';
+
+enum _RecordsState { records, loading, empty, error }
+
+final _recordsState = StateProvider((ref) => _RecordsState.records);
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   const holdSeconds = int.fromEnvironment('VISUAL_HOLD_SECONDS');
   const homePullOnly = bool.fromEnvironment('HOME_PULL_ONLY');
   const skipHomePull = bool.fromEnvironment('SKIP_HOME_PULL');
+  const largeText = bool.fromEnvironment('VISUAL_LARGE_TEXT');
+  const skipLightRecordMatrix =
+      bool.fromEnvironment('SKIP_LIGHT_RECORD_MATRIX');
+  const screenshotDirectory = String.fromEnvironment(
+    'VISUAL_SCREENSHOT_DIRECTORY',
+    defaultValue: 'visual-v19',
+  );
 
   Future<void> settle(WidgetTester tester) async {
-    for (var frame = 0; frame < 5; frame++) {
-      await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 480));
+    await tester.pump();
+  }
+
+  Future<void> waitForSplash(WidgetTester tester) async {
+    await tester.pump();
+    for (var frame = 0;
+        frame < 30 && find.byType(SplashScreen).evaluate().isNotEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.runAsync(() => Future<void>.delayed(
             const Duration(milliseconds: 50),
           ));
     }
+    expect(find.byType(SplashScreen), findsNothing);
   }
 
-  Future<void> checkpoint(WidgetTester tester, String name) async {
-    await settle(tester);
-    expect(tester.takeException(), isNull, reason: name);
+  Future<void> checkpoint(
+    WidgetTester tester,
+    String name, {
+    bool settleFirst = true,
+  }) async {
+    if (settleFirst) await settle(tester);
+    final exception = tester.takeException();
     debugPrint('VISUAL_CHECKPOINT $name');
     if (holdSeconds > 0) {
       await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 250));
+        // 等这一帧提交给 UIKit，避免窗口截到路由切换前的画面。
+        await Future<void>.delayed(const Duration(milliseconds: 100));
         final bytes = await binding.takeScreenshot(name);
         final directory = Directory(
-            '${(await getApplicationSupportDirectory()).path}/visual-v19');
+          '${(await getApplicationSupportDirectory()).path}/$screenshotDirectory',
+        );
         await directory.create(recursive: true);
         final file =
             await File('${directory.path}/$name.png').writeAsBytes(bytes);
+        // PNG 已保存到沙盒，测试结果无需再通过 VM Service 传一份。
+        binding.reportData?.remove('screenshots');
         debugPrint('VISUAL_SAVED ${file.path}');
       });
     }
+    expect(exception, isNull, reason: name);
+  }
+
+  Future<void> back(WidgetTester tester, Finder button) async {
+    final native = find.descendant(
+      of: button,
+      matching: find.byType(IosGlassView),
+    );
+    if (native.evaluate().isEmpty) {
+      await tester.tap(button);
+    } else {
+      tester.widget<IosGlassView>(native).onAction(null);
+    }
+    await settle(tester);
+  }
+
+  Future<void> tapVisible(WidgetTester tester, Finder target) async {
+    expect(target, findsOneWidget);
+    await tester.ensureVisible(target);
+    await settle(tester);
+    expect(target.hitTestable(), findsOneWidget);
+    await tester.tap(target);
+    await settle(tester);
+  }
+
+  void closeSheet(WidgetTester tester) {
+    Navigator.of(tester.element(find.byType(AppSheet).last)).pop();
   }
 
   Future<void> checkEdges(WidgetTester tester, String name) async {
     await checkpoint(tester, name);
     final subpage = find.byType(Subpage);
     final sheet = find.byType(AppSheet);
+    final session = find.byType(SleepSessionPage);
     final scope = sheet.evaluate().isNotEmpty
         ? sheet.last
         : subpage.evaluate().isNotEmpty
             ? subpage.last
-            : null;
+            : session.evaluate().isNotEmpty
+                ? session.last
+                : null;
     final candidates = scope == null
         ? find.byType(Scrollable)
         : find.descendant(of: scope, matching: find.byType(Scrollable));
@@ -93,19 +166,17 @@ void main() {
 
   testWidgets('基础视觉升级保留导航、主题持久化与弹层关闭行为', (tester) async {
     await tester.runAsync(app.main);
-    await tester.pump(const Duration(seconds: 1));
-    for (var frame = 0;
-        frame < 30 && find.byType(SplashScreen).evaluate().isNotEmpty;
-        frame++) {
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.runAsync(() => Future<void>.delayed(
-            const Duration(milliseconds: 50),
-          ));
+    await tester.pump();
+    if (find.byType(SplashScreen).evaluate().isNotEmpty) {
+      await checkpoint(tester, 'launch');
     }
-    expect(find.byType(SplashScreen), findsNothing);
+    await waitForSplash(tester);
     for (var step = 0; step < 3; step++) {
       final next = find.text('下一步');
       final finish = find.text('开始使用');
+      if (find.byType(OnboardingOverlay).evaluate().isNotEmpty) {
+        await checkpoint(tester, 'onboarding-${step + 1}');
+      }
       if (finish.evaluate().isNotEmpty) {
         await tester.tap(finish);
       } else if (next.evaluate().isNotEmpty) {
@@ -158,10 +229,14 @@ void main() {
           final gesture = await tester
               .startGesture(tester.getCenter(find.byType(Scrollable).last));
           try {
-            await gesture.moveBy(const Offset(0, 300));
-            await checkpoint(tester, 'home-pull-$mode');
+            // 先越过拖拽阈值，让下一次位移真正滚动列表。
+            await gesture.moveBy(const Offset(0, 24));
+            await tester.pump();
+            await gesture.moveBy(const Offset(0, 276));
+            await tester.pump();
             expect(find.byKey(const ValueKey('home-pull-background')),
                 findsOneWidget);
+            await checkpoint(tester, 'home-pull-$mode');
             await gesture.moveBy(const Offset(0, 400));
             await checkpoint(tester, 'home-pull-extended-$mode');
           } finally {
@@ -195,12 +270,26 @@ void main() {
           await settle(tester);
           expect(find.byType(DetailSheet), findsOneWidget);
           await checkEdges(tester, 'detail-$mode');
-          await tester.tap(find.byKey(const ValueKey('sleep-detail-back')));
-          await settle(tester);
+          final soundCard = find.byType(SoundCard).first;
+          if (soundCard.evaluate().isNotEmpty) {
+            await tapVisible(tester, soundCard);
+            await checkpoint(tester, 'detail-sound-expanded-$mode');
+          }
+          await back(tester, find.byKey(const ValueKey('sleep-detail-back')));
           expect(find.byType(DetailSheet), findsNothing);
         }
 
-        await tester.tap(find.text('设置').last);
+        final nativeTabs = find.byWidgetPredicate(
+          (widget) =>
+              widget is IosGlassView && widget.control == IosGlassControl.tabs,
+        );
+        if (nativeTabs.evaluate().isEmpty) {
+          await tester.tap(find.text('设置').last);
+        } else {
+          tester
+              .widget<IosGlassView>(nativeTabs)
+              .onAction(AppTab.settings.index);
+        }
         await tester.pump(const Duration(milliseconds: 600));
         expect(container.read(activeTabProvider), AppTab.settings);
         await checkEdges(tester, 'settings-$mode');
@@ -210,7 +299,7 @@ void main() {
         expect(find.byType(Subpage), findsOneWidget);
         expect(find.text('显示模式'), findsWidgets);
         await checkEdges(tester, 'appearance-$mode');
-        await tester.tap(find.byKey(const ValueKey('subpage-back')));
+        await back(tester, find.byKey(const ValueKey('subpage-back')));
         await tester.pump(const Duration(milliseconds: 600));
         expect(container.read(activeTabProvider), AppTab.settings);
 
@@ -222,14 +311,25 @@ void main() {
           ('backup-restore', '/settings/restore'),
           ('export-preview', '/settings/export/preview'),
           ('demo-settings', '/settings/demo'),
+          ('event-log', '/settings/event-log'),
           ('about', '/settings/about'),
           ('privacy', '/settings/about/privacy'),
           ('compass', '/settings/compass'),
+          ('compass-manual', '/settings/compass/manual'),
           ('history', '/stats/all'),
+          ('edit-missing', '/log/edit'),
         ]) {
           router.push(destination.$2);
           await tester.pump(const Duration(milliseconds: 800));
           await checkEdges(tester, '${destination.$1}-$mode');
+          router.pop();
+          await settle(tester);
+        }
+
+        if (entries.isNotEmpty) {
+          router.push('/log/edit', extra: entries.first);
+          await settle(tester);
+          await checkEdges(tester, 'edit-record-$mode');
           router.pop();
           await settle(tester);
         }
@@ -273,7 +373,7 @@ void main() {
         await checkEdges(tester, 'manual-entry-$mode');
         await tester.ensureVisible(find.text('保存记录'));
         await checkpoint(tester, 'manual-entry-bottom-$mode');
-        await tester.tap(find.byKey(const ValueKey('subpage-back')));
+        await back(tester, find.byKey(const ValueKey('subpage-back')));
         await settle(tester);
 
         container.read(activeTabProvider.notifier).state = AppTab.home;
@@ -288,7 +388,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(AppSheet), findsOneWidget);
         await checkEdges(tester, 'sound-sheet-$mode');
-        await tester.tap(find.bySemanticsLabel('关闭助眠音效'));
+        final nativeBack = find.descendant(
+          of: find.byType(AppSheet),
+          matching: find.byType(SubpageBackButton),
+        );
+        await back(
+          tester,
+          nativeBack.evaluate().isEmpty
+              ? find.bySemanticsLabel('关闭助眠音效')
+              : nativeBack,
+        );
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(AppSheet), findsNothing);
         expect(openSheetCount.value, 0);
@@ -304,6 +413,268 @@ void main() {
       router.go('/');
       container.read(activeTabProvider.notifier).state = AppTab.home;
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(database.close);
+    }
+  });
+
+  testWidgets('巡检记录空态与错误、表单弹层及睡眠会话', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    final end = DateTime.now().toUtc().subtract(const Duration(hours: 2));
+    await tester.runAsync(() async {
+      await database.updateSettings(const AppSettingsCompanion(
+        onboarded: Value(true),
+        soundRecordingEnabled: Value(false),
+      ));
+      final repository = SleepRepository(database);
+      for (var i = 0; i < 2; i++) {
+        final wake = end.subtract(Duration(days: i));
+        await repository.save(
+          id: 'visual-review-$i',
+          startAtUtc: wake.subtract(Duration(hours: 8 - i)),
+          endAtUtc: wake,
+          timeZoneId: 'UTC',
+          quality: i == 0 ? SleepQuality.good : null,
+          notes: i == 0 ? '截图测试用的手动记录' : '',
+          events: LoggedEvents.none,
+        );
+      }
+    });
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        weatherProvider.overrideWith((ref) async => null),
+        sleepEntriesProvider.overrideWith((ref) {
+          return switch (ref.watch(_recordsState)) {
+            _RecordsState.records =>
+              ref.watch(sleepRepositoryProvider).loadAll(),
+            _RecordsState.loading => Completer<List<SleepEntry>>().future,
+            _RecordsState.empty => Future.value(const <SleepEntry>[]),
+            _RecordsState.error => throw StateError('巡检注入的读取失败'),
+          };
+        }),
+      ],
+    );
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const NightSleepApp(),
+        ),
+      );
+      await waitForSplash(tester);
+      final router = tester
+          .widget<MaterialApp>(find.byType(MaterialApp))
+          .routerConfig! as GoRouter;
+      router.go('/');
+
+      for (final mode in ['light', 'dark']) {
+        await tester.runAsync(() => database.updateSettings(
+              AppSettingsCompanion(themeMode: Value(mode)),
+            ));
+        if (!skipLightRecordMatrix || mode == 'dark') {
+          for (final state in [
+            _RecordsState.loading,
+            _RecordsState.error,
+            _RecordsState.empty,
+          ]) {
+            container.read(_recordsState.notifier).state = state;
+            for (final tab in [AppTab.home, AppTab.log, AppTab.stats]) {
+              container.read(activeTabProvider.notifier).state = tab;
+              await checkpoint(tester, '${tab.id}-${state.name}-$mode');
+            }
+            for (final (page, route) in [
+              ('calendar', '/calendar'),
+              ('history', '/stats/all'),
+              ('data-management', '/settings/export'),
+              ('export-preview', '/settings/export/preview'),
+            ]) {
+              router.push(route);
+              await checkpoint(tester, '$page-${state.name}-$mode');
+              router.pop();
+              await settle(tester);
+            }
+          }
+        }
+
+        container.read(_recordsState.notifier).state = _RecordsState.records;
+        container.read(activeTabProvider.notifier).state = AppTab.log;
+        await checkEdges(tester, 'review-record-$mode');
+        await tapVisible(tester, find.byType(ReviewDurationHero).first);
+        await checkpoint(tester, 'review-night-picker-$mode');
+        closeSheet(tester);
+        await settle(tester);
+
+        router.push('/log/new');
+        await settle(tester);
+        for (final (label, name) in [
+          ('日期', 'date-picker'),
+          ('入睡时间', 'time-picker'),
+        ]) {
+          await tapVisible(tester, find.text(label).first);
+          await checkpoint(tester, '$name-$mode');
+          closeSheet(tester);
+          await settle(tester);
+        }
+        router.pop();
+        await settle(tester);
+
+        router.push('/settings/export/preview');
+        await checkEdges(tester, 'export-preview-records-$mode');
+        router.pop();
+        await settle(tester);
+
+        unawaited(showQualityRatingSheet(
+          tester.element(find.byType(AppScaffold)),
+        ));
+        await checkpoint(tester, 'quality-unselected-$mode');
+        await tapVisible(
+          tester,
+          find.descendant(
+            of: find.byType(AppSheet).last,
+            matching: find.bySemanticsLabel('睡眠质量 良好'),
+          ),
+        );
+        await checkpoint(tester, 'quality-selected-$mode');
+        closeSheet(tester);
+        await settle(tester);
+
+        final sessions = container.read(sessionRepositoryProvider);
+        await tester.runAsync(() => sessions.start(wakeMinutes: 420));
+        router.push('/sleep/session');
+        await settle(tester);
+        final hold = find.byType(HoldToFinishButton);
+        await tester.ensureVisible(hold);
+        await checkpoint(tester, 'session-active-$mode');
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('长按结束睡眠')),
+        );
+        try {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 650));
+          await checkpoint(tester, 'session-holding-$mode', settleFirst: false);
+          await tester.pump(const Duration(seconds: 2));
+        } finally {
+          await gesture.up();
+        }
+        await checkpoint(tester, 'session-too-short-$mode');
+        closeSheet(tester);
+        router.pop();
+        await tester.runAsync(sessions.discard);
+        await settle(tester);
+      }
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.runAsync(database.close);
+    }
+  });
+
+  testWidgets('巡检补充交互与系统字号', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(() => database.updateSettings(
+          const AppSettingsCompanion(onboarded: Value(true)),
+        ));
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(database),
+        weatherProvider.overrideWith((ref) async => null),
+        if (!largeText)
+          iosGlassSupportProvider.overrideWith((ref) async => false),
+      ],
+    );
+    final previousErrorHandler = FlutterError.onError;
+    if (largeText) {
+      FlutterError.onError = (details) {
+        debugPrint(details.toString());
+        previousErrorHandler?.call(details);
+      };
+    }
+    final layoutFailures = <String>[];
+    try {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const NightSleepApp(),
+      ));
+      await waitForSplash(tester);
+      final router = tester
+          .widget<MaterialApp>(find.byType(MaterialApp))
+          .routerConfig! as GoRouter;
+      router.go('/');
+      await settle(tester);
+      final shell = tester.element(find.byType(AppScaffold));
+      if (largeText) {
+        expect(MediaQuery.textScalerOf(shell).scale(17), greaterThan(25));
+        expect(MediaQuery.highContrastOf(shell), isTrue);
+      }
+      const prefix = largeText ? 'large-' : 'flow-';
+
+      for (final (page, route) in [
+        ('calendar', '/calendar'),
+        ('sleep-settings', '/settings/sleep'),
+        ('import', '/settings/import'),
+        ('insight', '/settings/insight'),
+        ('privacy', '/settings/about/privacy'),
+        ('log', '/log/new'),
+        ('session-setup', '/sleep/session'),
+      ]) {
+        router.push(route);
+        try {
+          await checkEdges(tester, '$prefix$page');
+        } on TestFailure catch (failure) {
+          if (!largeText) rethrow;
+          layoutFailures.add('$page: ${failure.message}');
+          router.pop();
+          await settle(tester);
+          continue;
+        }
+        if (page == 'import') {
+          await tapVisible(tester, find.text('导入睡眠记录'));
+          await checkpoint(tester, '${prefix}import-disabled');
+        }
+        if (page == 'privacy' && !largeText) {
+          await tester.pump(const Duration(seconds: 13));
+          await checkpoint(tester, '${prefix}privacy-settled');
+        }
+        router.pop();
+        await settle(tester);
+      }
+
+      if (!largeText) {
+        final confirmation = showConfirmDialog(
+          shell,
+          title: '删除这条记录？',
+          message: '这条睡眠记录及其录音将被删除。',
+          confirmLabel: '删除',
+          destructive: true,
+        );
+        await checkpoint(tester, '${prefix}destructive-confirm');
+        await tapVisible(tester, find.text('取消'));
+        expect(await confirmation, isFalse);
+      }
+
+      unawaited(showNoiseSheet(shell));
+      await checkEdges(tester, '${prefix}noise');
+      await tapVisible(tester, find.text('白噪音').last);
+      expect(find.text('暂无白噪音录音'), findsOneWidget);
+      await checkpoint(tester, '${prefix}noise-empty-category');
+
+      if (!largeText) {
+        await tapVisible(tester, find.text('自然').last);
+        await tapVisible(tester, find.bySemanticsLabel('海浪，播放'));
+        await settle(tester);
+        expect(find.bySemanticsLabel('海浪，停止播放'), findsOneWidget);
+        await tapVisible(tester, find.bySemanticsLabel('定时 15分'));
+        await checkpoint(tester, '${prefix}noise-playing-timed');
+      }
+      closeSheet(tester);
+      await settle(tester);
+      expect(layoutFailures, isEmpty);
+    } finally {
+      FlutterError.onError = previousErrorHandler;
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.runAsync(database.close);
     }
   });
 }

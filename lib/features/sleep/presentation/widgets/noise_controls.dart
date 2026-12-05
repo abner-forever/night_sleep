@@ -108,6 +108,7 @@ class NoiseTile extends StatelessWidget {
         button: true,
         selected: active,
         label: '${option.label}，${active ? '停止播放' : '播放'}',
+        onTap: onTap,
         excludeSemantics: true,
         child: GestureDetector(
           onTap: onTap,

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+const _primaryActionBlue = Color(0xFF245CCB);
+
 /// Figma Make Version 19 的颜色与材质令牌。
 @immutable
 class AppTokens extends ThemeExtension<AppTokens> {
@@ -88,7 +90,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Gradient primaryActionGradient;
   final Color overlayScrim;
 
-  Color get primaryActionFill => const Color(0xFF3478F6);
+  Color get primaryActionFill => _primaryActionBlue;
 
   static const light = AppTokens(
     bgBase: Color(0xFFF3F8FD),
@@ -100,11 +102,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
     bgNavbar: Color(0xF0F9FDFF),
     textPrimary: Color(0xFF172033),
     textSecondary: Color(0xFF53657A),
-    textMuted: Color(0xFF8290A1),
-    accent: Color(0xFF3478F6),
+    textMuted: Color(0xFF5B6C81),
+    accent: _primaryActionBlue,
     accentSoft: Color(0xFFE4EFFF),
-    accentViolet: Color(0xFF8B6CFA),
-    accentBlue: Color(0xFF43C7D9),
+    accentViolet: Color(0xFF6445BC),
+    accentBlue: Color(0xFF006D7D),
     border: Color(0xFFE5EDF4),
     borderStrong: Color(0xFFCBD9E8),
     glassBorder: Color(0xFFE5EDF4),
@@ -112,10 +114,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
     specular: Color(0xB3FFFFFF), // rgba(255,255,255,.70)
     material: Color(0xFFFFFFFF),
     materialStrong: Color(0xFFFFFFFF),
-    danger: Color(0xFFEF6376),
-    warn: Color(0xFFE29A48),
-    caution: Color(0xFFC59B36),
-    good: Color(0xFF42C99A),
+    danger: Color(0xFFB42443),
+    warn: Color(0xFF8A4C10),
+    caution: Color(0xFF795B16),
+    good: Color(0xFF176849),
     stageDeep: Color(0xFF3478F6),
     stageLight: Color(0xFF65C8F3),
     stageRem: Color(0xFF8B6CFA),
@@ -128,7 +130,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     primaryActionGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFF3478F6), Color(0xFF3478F6)],
+      colors: [_primaryActionBlue, _primaryActionBlue],
     ),
     overlayScrim: Color(0x59091729),
   );
@@ -155,7 +157,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     specular: Color(0x1FFFFFFF), // rgba(255,255,255,.12)
     material: Color(0xFF132741),
     materialStrong: Color(0xFF132741),
-    danger: Color(0xFFEF6376),
+    danger: Color(0xFFFA8290),
     warn: Color(0xFFE29A48),
     caution: Color(0xFFC59B36),
     good: Color(0xFF42C99A),
@@ -169,7 +171,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     primaryActionGradient: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFF3478F6), Color(0xFF3478F6)],
+      colors: [_primaryActionBlue, _primaryActionBlue],
     ),
     overlayScrim: Color(0x59091729),
   );

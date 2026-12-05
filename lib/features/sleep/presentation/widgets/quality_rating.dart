@@ -20,6 +20,11 @@ class QualityChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    void select(SleepQuality quality) {
+      AppHaptics.select();
+      onChanged(quality);
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -33,12 +38,10 @@ class QualityChoice extends StatelessWidget {
                 button: true,
                 selected: quality == value,
                 label: '睡眠质量 ${quality.label}',
+                onTap: () => select(quality),
                 child: Pressable(
                   haptic: false,
-                  onTap: () {
-                    AppHaptics.select();
-                    onChanged(quality);
-                  },
+                  onTap: () => select(quality),
                   child: AnimatedContainer(
                     duration: AppDurations.control,
                     curve: AppMotion.standardCurve,

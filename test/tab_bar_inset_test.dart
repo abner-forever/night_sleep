@@ -60,7 +60,7 @@ void main() {
         final label = tester.getRect(find.text('首页'));
         expect(screen.height - label.bottom,
             greaterThanOrEqualTo(bottomInset - 4));
-        expect(screen.height - label.bottom, closeTo(bottomInset + 4.5, 0.01));
+        expect(screen.height - label.bottom, closeTo(bottomInset + 4, 0.01));
         final reserve = tester
             .widget<ListView>(find.byType(ListView))
             .padding!

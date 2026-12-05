@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/platform/reminders.dart';
 import 'app_toast.dart';
 
-/// 系统通知权限的最近一次观测结果。
-///
-/// 插件分不清「从未询问」与「已被拒绝」——两者都返回 `isEnabled: false`——
-/// 所以界面也不去分。只要不是 granted，就说明提醒此刻响不了。
-final reminderPermissionProvider = FutureProvider<ReminderPermission>((ref) {
+/// 从系统设置返回时重新读取通知授权。
+final reminderPermissionProvider =
+    FutureProvider.autoDispose<ReminderPermission>((ref) {
+  final listener = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(listener.dispose);
   return ref.watch(reminderSchedulerProvider).permission();
 });
 

@@ -25,11 +25,12 @@ abstract final class AppTheme {
       colorScheme: base.colorScheme.copyWith(
         brightness: brightness,
         primary: tokens.accent,
-        onPrimary: Colors.white,
+        onPrimary: brightness == Brightness.dark ? tokens.bgBase : Colors.white,
         secondary: tokens.accentViolet,
         surface: tokens.bgCardSolid,
         onSurface: tokens.textPrimary,
         error: tokens.danger,
+        onError: brightness == Brightness.dark ? tokens.bgBase : Colors.white,
         outline: tokens.border,
       ),
       textTheme: text,

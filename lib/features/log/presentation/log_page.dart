@@ -370,21 +370,20 @@ class _FieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return IosListItem(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: tokens.textPrimary,
-              ),
-            ),
-          ),
-          Text(
+    final useStackedLayout = MediaQuery.textScalerOf(context).scale(14) > 21;
+    final fieldLabel = Text(
+      label,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: tokens.textPrimary,
+      ),
+    );
+    final valueAndDisclosure = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
             value,
             style: AppTheme.num(
               context,
@@ -393,11 +392,37 @@ class _FieldRow extends StatelessWidget {
               color: tokens.accent,
             ),
           ),
-          const SizedBox(width: 6),
-          AppIcons.chevronRight(
-              size: 16, color: tokens.borderStrong, strokeWidth: 2),
-        ],
-      ),
+        ),
+        const SizedBox(width: 6),
+        AppIcons.chevronRight(
+          size: 16,
+          color: tokens.borderStrong,
+          strokeWidth: 2,
+        ),
+      ],
+    );
+    return IosListItem(
+      onTap: onTap,
+      child: useStackedLayout
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                fieldLabel,
+                const SizedBox(height: 4),
+                valueAndDisclosure,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: fieldLabel),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: valueAndDisclosure,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

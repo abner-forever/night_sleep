@@ -594,7 +594,7 @@ class _SessionBody extends StatelessWidget {
     );
   }
 
-  static const _kHeaderHeight = 40.0;
+  static const _kHeaderHeight = SessionHeader.minHeight;
 
   /// 为 deck 预留的高度。实测手机宽度下，带白噪音的事件行约为 390；
   /// 高估只会把余量交给 hero 上下的空气，低估才会把 deck 推到按钮下面。
@@ -700,40 +700,26 @@ class _LiveDeck extends StatelessWidget {
       key: const ValueKey('sleep-live-deck'),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment(-0.7, -1),
-          end: Alignment(0.7, 1),
-          colors: [NightStyle.deckFillTop, NightStyle.deckFillBottom],
-        ),
+        color: NightStyle.deckFill,
         borderRadius: BorderRadius.circular(NightStyle.deckRadius),
         border: Border.all(color: NightStyle.deckStroke),
-        boxShadow: const [
-          BoxShadow(
-            color: NightStyle.deckShadow,
-            offset: Offset(0, 20),
-            blurRadius: 50,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NightScenePicker(
+            scene: scene,
+            onChanged: onChanged,
+            compact: false,
+          ),
+          const Divider(height: 1, color: NightStyle.controlRowDivider),
+          SessionEventsCard(
+            session: session,
+            now: now,
+            compact: compact,
+            embedded: true,
           ),
         ],
-      ),
-      child: BackdropFilter(
-        filter: NightStyle.deckFilter(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            NightScenePicker(
-              scene: scene,
-              onChanged: onChanged,
-              compact: false,
-            ),
-            const Divider(height: 1, color: NightStyle.controlRowDivider),
-            SessionEventsCard(
-              session: session,
-              now: now,
-              compact: compact,
-              embedded: true,
-            ),
-          ],
-        ),
       ),
     );
   }

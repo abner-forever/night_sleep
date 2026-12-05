@@ -121,7 +121,7 @@ void main() {
 
   tearDown(() => database.close());
 
-  Future<void> pumpPage(WidgetTester tester) async {
+  Future<void> pumpPage(WidgetTester tester, {bool largeText = false}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -132,18 +132,48 @@ void main() {
         sleepBackupServiceProvider.overrideWithValue(service),
         sleepEntriesProvider.overrideWith((ref) async => []),
       ],
-      child:
-          MaterialApp(theme: AppTheme.light(), home: const BackupRestorePage()),
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: const BackupRestorePage(),
+        builder: largeText
+            ? (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: const TextScaler.linear(2.5),
+                    highContrast: true,
+                  ),
+                  child: child!,
+                )
+            : null,
+      ),
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('辅助字号下主次动作独立纵排，吸顶标题使用实色底板', (tester) async {
+    await pumpPage(tester, largeText: true);
+    final choose = find.widgetWithText(OutlinedButton, '选择文件');
+    await tester.scrollUntilVisible(choose, 160);
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(choose).dy,
+        greaterThan(tester.getBottomRight(find.text('读取备份')).dy));
+    expect(tester.getSize(choose).height, greaterThanOrEqualTo(44));
+    final band = tester
+        .widget<Opacity>(find.byKey(const ValueKey('subpage-header-band')));
+    expect(band.opacity, 1);
+    expect(band.child, isA<ColoredBox>());
+
+    await tester.tap(choose);
+    await tester.pumpAndSettle();
+    expect(service.preparedPath, 'backup.zip');
+  });
 
   testWidgets('先预览并提示缺失音频，确认后才恢复并显示结果', (tester) async {
     await pumpPage(tester);
     expect(find.text('从备份恢复'), findsOneWidget);
     expect(find.text('小米手环'), findsNothing);
     expect(find.text('下载/夜深'), findsOneWidget);
-    await tester.tap(find.text('换一份'));
+    await tester.tap(find.text('选择文件'));
     await tester.pumpAndSettle();
     expect(find.text('备份内容'), findsOneWidget);
     expect(find.textContaining('1 个声音事件没有录音文件'), findsOneWidget);
@@ -160,7 +190,7 @@ void main() {
   testWidgets('取消选文件无报错且不导入', (tester) async {
     picker.result = null;
     await pumpPage(tester);
-    await tester.tap(find.text('换一份'));
+    await tester.tap(find.text('选择文件'));
     await tester.pumpAndSettle();
     expect(service.restores, 0);
     expect(find.text('确认恢复'), findsNothing);
@@ -170,7 +200,7 @@ void main() {
   testWidgets('坏文件页内报错且不出现确认恢复', (tester) async {
     service.error = '备份缺少录音文件';
     await pumpPage(tester);
-    await tester.tap(find.text('换一份'));
+    await tester.tap(find.text('选择文件'));
     await tester.pumpAndSettle();
     expect(find.text('备份缺少录音文件'), findsOneWidget);
     expect(find.text('确认恢复'), findsNothing);

@@ -257,39 +257,51 @@ class _NoiseSheetState extends State<NoiseSheet> {
                               onTap: () => _select(option),
                               photo: true,
                               width: width,
-                              photoAspectRatio: columns == 2 ? 1.13 : 1.06,
+                              photoAspectRatio: columns == 2 ? 1.16 : 1.06,
                             ),
                         ],
                       );
                     },
                   ),
                 const SizedBox(height: 16),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
-                    AppIcons.timer(
-                      size: 16,
-                      color: tokens.textSecondary,
-                      strokeWidth: 1.6,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIcons.timer(
+                          size: 16,
+                          color: tokens.textSecondary,
+                          strokeWidth: 1.6,
+                        ),
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            '定时关闭',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 7),
-                    Text(
-                      '定时关闭',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: tokens.textSecondary,
-                      ),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final minutes in _timerChoices)
+                          _TimerChoice(
+                            label: minutes == null ? '不限' : '$minutes分',
+                            selected: _timerMinutes == minutes,
+                            onTap: () => _selectTimer(minutes),
+                          ),
+                      ],
                     ),
-                    const Spacer(),
-                    for (final minutes in _timerChoices) ...[
-                      if (minutes != _timerChoices.first)
-                        const SizedBox(width: 4),
-                      _TimerChoice(
-                        label: minutes == null ? '不限' : '$minutes分',
-                        selected: _timerMinutes == minutes,
-                        onTap: () => _selectTimer(minutes),
-                      ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -477,19 +489,23 @@ class _TimerChoice extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: AppDurations.control,
-          constraints: const BoxConstraints(minWidth: 40),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: selected ? tokens.accentSoft : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? tokens.accent : tokens.textMuted,
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? tokens.accent : tokens.textMuted,
+              ),
             ),
           ),
         ),

@@ -34,7 +34,7 @@ final activeTabProvider = StateProvider<AppTab>((ref) => AppTab.home);
 
 double _tabBarHeight(BuildContext context) => math.max(
       50,
-      32 + MediaQuery.textScalerOf(context).scale(10) * 1.2,
+      32 + MediaQuery.textScalerOf(context).scale(11) * 1.2,
     );
 
 double tabBarFloat(BuildContext context) {
@@ -97,7 +97,10 @@ double pageBottomInset(BuildContext context) {
 /// 渐变带整整 144px 也才有东西可模糊。
 double pageTopInset(BuildContext context) =>
     MediaQuery.paddingOf(context).top +
-    (MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint ? 48 : 24);
+    math.max(
+      iosWindowControlClearance(context),
+      MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint ? 48 : 24,
+    );
 
 /// The page's horizontal gutter.
 ///
@@ -149,70 +152,67 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final useIosGlass = IosGlassScope.of(context);
-        // 系统底栏与页面滚动留白按同一个窗口宽度判断，横屏安全区只影响内容宽度。
-        final width = useIosGlass
-            ? MediaQuery.sizeOf(context).width
-            : constraints.maxWidth;
-        final isWide = width >= kWideLayoutBreakpoint;
-        final softHomeTopFade = widget.current == AppTab.home &&
-            Theme.of(context).brightness == Brightness.light;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isWide)
-              _Sidebar(
-                  current: widget.current,
-                  onSelect: widget.onSelect,
-                  onOpenNoise: widget.onOpenNoise),
-            Expanded(
-              child: Stack(
-                children: [
-                  NotificationListener<ScrollNotification>(
-                    onNotification: _onScroll,
-                    // No bottom padding here: the pages inset their own scroll
-                    // views. See [pageBottomInset].
-                    child: widget.child,
-                  ),
-                  if (!isWide)
-                    // Retired while a sheet is open, as the design does.
-                    ValueListenableBuilder<int>(
-                      valueListenable: openSheetCount,
-                      builder: (context, open, _) => TopFade(
-                        visible: _scrolled && open == 0,
-                        tint: softHomeTopFade
-                            ? homeHeaderTopColor.withValues(alpha: 0.22)
-                            : null,
-                        blurSigma: softHomeTopFade ? 8 : 14,
-                      ),
-                    ),
-                  if (!isWide && (!useIosGlass || widget.showBottomNavigation))
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: openSheetCount,
-                        builder: (context, open, child) => Visibility(
-                          visible: open == 0,
-                          maintainState: true,
-                          maintainAnimation: true,
-                          child: child!,
-                        ),
-                        child: _BottomNavigation(
-                          current: widget.current,
-                          onSelect: widget.onSelect,
-                        ),
-                      ),
-                    ),
-                ],
+    final useIosGlass = IosGlassScope.of(context);
+    // 页面留白与导航共用窗口宽度，避免横向安全区使两者跨过不同断点。
+    final isWide = MediaQuery.sizeOf(context).width >= kWideLayoutBreakpoint;
+    final softHomeTopFade = widget.current == AppTab.home &&
+        Theme.of(context).brightness == Brightness.light;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isWide)
+          _Sidebar(
+              current: widget.current,
+              onSelect: widget.onSelect,
+              onOpenNoise: widget.onOpenNoise),
+        Expanded(
+          child: Stack(
+            children: [
+              NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                // No bottom padding here: the pages inset their own scroll
+                // views. See [pageBottomInset].
+                child: widget.child,
               ),
-            ),
-          ],
-        );
-      },
+              if (!isWide)
+                // Retired while a sheet is open, as the design does.
+                ValueListenableBuilder<int>(
+                  valueListenable: openSheetCount,
+                  builder: (context, open, _) => TopFade(
+                    visible: _scrolled && open == 0,
+                    tint: softHomeTopFade
+                        ? homeHeaderTopColor.withValues(alpha: 0.22)
+                        : null,
+                    blurSigma: softHomeTopFade ? 8 : 14,
+                  ),
+                ),
+              if (!isWide && (!useIosGlass || widget.showBottomNavigation))
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: openSheetCount,
+                    builder: (context, open, child) => Visibility(
+                      visible: open == 0,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      child: child!,
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: _BottomNavigation(
+                        current: widget.current,
+                        onSelect: widget.onSelect,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -260,16 +260,18 @@ class _TabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final padding = MediaQuery.paddingOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     return ClipRect(
       key: const ValueKey('app-bottom-navigation'),
       child: BackdropFilter(
+        enabled: !highContrast,
         filter: ui.ImageFilter.compose(
           outer: ui.ColorFilter.matrix(_tabBarSaturationMatrix(1.8)),
           inner: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: tokens.bgNavbar,
+            color: highContrast ? tokens.bgBase : tokens.bgNavbar,
             border: Border(
               top: BorderSide(color: tokens.border, width: 0.5),
             ),
@@ -389,7 +391,7 @@ class _TabItemState extends State<_TabItem> {
                   duration: AppDurations.control,
                   curve: AppMotion.standardCurve,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 11,
                     height: 1.2,
                     fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     letterSpacing: -0.1,
@@ -474,24 +476,27 @@ class _Sidebar extends StatelessWidget {
                 children: [
                   const AppLogo(size: 40, cornerRadius: 12),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '夜深',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
-                          color: tokens.textPrimary,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '夜深',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                            color: tokens.textPrimary,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '睡眠记录',
-                        style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                      ),
-                    ],
+                        Text(
+                          '睡眠记录',
+                          style:
+                              TextStyle(fontSize: 12, color: tokens.textMuted),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -535,24 +540,26 @@ class _Sidebar extends StatelessWidget {
                       AppIcons.music(
                           size: 16, color: tokens.textMuted, strokeWidth: 1.6),
                       const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '助眠音效',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.textPrimary,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '助眠音效',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.textPrimary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '白噪音',
-                            style: TextStyle(
-                                fontSize: 11, color: tokens.textMuted),
-                          ),
-                        ],
+                            Text(
+                              '白噪音',
+                              style: TextStyle(
+                                  fontSize: 11, color: tokens.textMuted),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -577,38 +584,47 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final color = active ? tokens.accent : tokens.textSecondary;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    void activate() {
+      AppHaptics.select();
+      onTap();
+    }
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        AppHaptics.select();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: active ? tokens.accentSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            _strokedGlyph(
-                tab, active ? tokens.accent : tokens.textMuted, active),
-            const SizedBox(width: 12),
-            AnimatedDefaultTextStyle(
-              duration: AppDurations.control,
-              curve: AppMotion.standardCurve,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-              child: Text(tab.label),
+    return Semantics(
+      button: true,
+      selected: active,
+      onTap: activate,
+      child: GestureDetector(
+          excludeFromSemantics: true,
+          behavior: HitTestBehavior.opaque,
+          onTap: activate,
+          child: AnimatedContainer(
+            constraints: const BoxConstraints(minHeight: 44),
+            duration: reduceMotion ? Duration.zero : AppDurations.control,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: active ? tokens.accentSoft : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
             ),
-          ],
-        ),
-      ),
+            child: Row(
+              children: [
+                _strokedGlyph(
+                    tab, active ? tokens.accent : tokens.textMuted, active),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: AnimatedDefaultTextStyle(
+                  duration: reduceMotion ? Duration.zero : AppDurations.control,
+                  curve: AppMotion.standardCurve,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                  child: Text(tab.label),
+                )),
+              ],
+            ),
+          )),
     );
   }
 }

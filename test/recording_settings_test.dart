@@ -189,7 +189,7 @@ void main() {
     expect(find.textContaining('尚未接入录音'), findsNothing);
     expect(find.textContaining('开关只保存偏好'), findsNothing);
 
-    expect(find.text('录下有声响的片段，由你听过之后自己标注'), findsOneWidget);
+    expect(find.text('有声响的片段仅存本机，可在睡眠记录中试听和标注'), findsOneWidget);
     // 另一条红线：不许声称能自动检测打鼾 / 梦话。
     expect(find.textContaining('检测打鼾、梦话并生成洞察'), findsNothing);
   });

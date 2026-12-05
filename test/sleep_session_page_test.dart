@@ -952,7 +952,7 @@ void main() {
     // 「用户点的那一档」与「任意一档」。
     await tester.tap(find.bySemanticsLabel('睡眠质量 极好'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text('保存评分'));
     await tester.pumpAndSettle();
 
     expect(

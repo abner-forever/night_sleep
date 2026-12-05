@@ -300,9 +300,9 @@ void main() {
     final scheduler = _FakeScheduler(current: ReminderPermission.denied);
     await pumpSettings(tester, scheduler);
 
-    expect(find.textContaining('未获得通知权限'), findsOneWidget);
+    expect(find.textContaining('要使用睡眠提醒'), findsOneWidget);
 
-    await tester.tap(find.textContaining('未获得通知权限'));
+    await tester.tap(find.textContaining('要使用睡眠提醒'));
     await tester.pumpAndSettle();
     expect(scheduler.settingsOpened, 1);
   });
@@ -311,7 +311,20 @@ void main() {
     final scheduler = _FakeScheduler(current: ReminderPermission.granted);
     await pumpSettings(tester, scheduler);
 
-    expect(find.textContaining('未获得通知权限'), findsNothing);
+    expect(find.textContaining('要使用睡眠提醒'), findsNothing);
+  });
+
+  testWidgets('首次请求通知权限前不显示拒绝提示', (tester) async {
+    final scheduler = _FakeScheduler(
+      current: ReminderPermission.notDetermined,
+      grants: true,
+    );
+    await pumpSettings(tester, scheduler);
+
+    expect(find.textContaining('要使用睡眠提醒'), findsNothing);
+    await tester.tap(reminderToggle(0));
+    await tester.pumpAndSettle();
+    expect((await database.getSettings()).bedtimeReminderEnabled, isTrue);
   });
 
   testWidgets('平台不支持时如实说明，不假装已开启', (tester) async {
@@ -320,7 +333,7 @@ void main() {
 
     // 这一行**只在 denied 时出现**：unsupported 的成因可能是本设备取不到时区，
     // 与授权无关，说「未获得通知权限」是假话，而那个按钮点了也不会有反应。
-    expect(find.textContaining('未获得通知权限'), findsNothing);
+    expect(find.textContaining('要使用睡眠提醒'), findsNothing);
 
     await tester.tap(reminderToggle(0));
     await tester.pumpAndSettle();
