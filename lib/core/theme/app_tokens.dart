@@ -91,11 +91,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get primaryActionFill => const Color(0xFF3478F6);
 
   static const light = AppTokens(
-    bgBase: Color(0xFFF1F7FB),
+    bgBase: Color(0xFFF3F8FD),
     bgCard: Color(0xFFFFFFFF),
     bgCardSolid: Color(0xFFFFFFFF),
-    bgRaised: Color(0xFFF6FAFF),
-    bgMuted: Color(0xFFEAF1F8),
+    bgRaised: Color(0xFFF8FBFF),
+    bgMuted: Color(0xFFEBF3FB),
     bgInput: Color(0xFFEDF3F9),
     bgNavbar: Color(0xF0F9FDFF),
     textPrimary: Color(0xFF172033),
@@ -123,7 +123,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     atmosphere: LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [Color(0xFFF1F7FB), Color(0xFFF1F7FB)],
+      colors: [Color(0xFFF3F8FD), Color(0xFFF3F8FD)],
     ),
     primaryActionGradient: LinearGradient(
       begin: Alignment.topLeft,
@@ -134,12 +134,12 @@ class AppTokens extends ThemeExtension<AppTokens> {
   );
 
   static const dark = AppTokens(
-    bgBase: Color(0xFF091729),
-    bgCard: Color(0xFF11243D),
-    bgCardSolid: Color(0xFF11243D),
-    bgRaised: Color(0xFF18314E),
-    bgMuted: Color(0xFF19334F),
-    bgInput: Color(0xFF19334F),
+    bgBase: Color(0xFF0B192C),
+    bgCard: Color(0xFF132741),
+    bgCardSolid: Color(0xFF132741),
+    bgRaised: Color(0xFF1A3552),
+    bgMuted: Color(0xFF1B3550),
+    bgInput: Color(0xFF1B3550),
     bgNavbar: Color(0xF0091729),
     textPrimary: Color(0xFFF4F8FF),
     textSecondary: Color(0xFFC0D0E5),
@@ -151,10 +151,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
     border: Color(0x1FBCD5F8),
     borderStrong: Color(0x3BBCD5F8),
     glassBorder: Color(0x1FBCD5F8),
-    sheetBg: Color(0xFF11243D),
+    sheetBg: Color(0xFF132741),
     specular: Color(0x1FFFFFFF), // rgba(255,255,255,.12)
-    material: Color(0xFF11243D),
-    materialStrong: Color(0xFF11243D),
+    material: Color(0xFF132741),
+    materialStrong: Color(0xFF132741),
     danger: Color(0xFFEF6376),
     warn: Color(0xFFE29A48),
     caution: Color(0xFFC59B36),
@@ -164,7 +164,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     stageRem: Color(0xFFAB8CFF),
     stageAwake: Color(0xFF42C99A),
     atmosphere: LinearGradient(
-      colors: [Color(0xFF091729), Color(0xFF091729)],
+      colors: [Color(0xFF0B192C), Color(0xFF0B192C)],
     ),
     primaryActionGradient: LinearGradient(
       begin: Alignment.topLeft,

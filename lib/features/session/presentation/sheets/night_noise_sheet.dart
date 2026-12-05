@@ -20,30 +20,78 @@ import '../night_style.dart';
 ///
 /// 宫格 / 音量 / 时长 chip 三块**复用共享组件**：它们从 `AppTokens` 取色，
 /// 所以 `pageBuilder` 里显式再包一层 `Theme(AppTheme.dark(), …)`，不抄第二份色值。
-Future<void> showNightNoiseSheet(BuildContext context) {
-  return showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: '关闭白噪音设置',
-    barrierColor: NightStyle.scrim,
-    transitionDuration: const Duration(milliseconds: 260),
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 1),
-          end: Offset.zero,
-        ).animate(curve),
-        child: FadeTransition(opacity: curve, child: child),
-      );
-    },
-    // `showGeneralDialog` 默认 `useRootNavigator: true`，弹窗路由挂在 **root
-    // navigator** 下，**继承不到会话页那层 `Theme(AppTheme.dark())`**。浅色应用主题
-    // 下，外框仍走 `NightStyle` 是深的，但宫格 / 音量 / 时长 chip 这些共享控件会从
-    // 应用主题取到浅色令牌，深浅拼在一张面板上。所以这里显式再包一层深色 Theme。
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        Theme(data: AppTheme.dark(), child: const _NightNoiseSheetHost()),
+Future<void> showNightNoiseSheet(BuildContext context, {bool fromRow = false}) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final viewport = MediaQuery.sizeOf(context);
+  final reduceMotion = NightStyle.reduceMotion(context);
+  Rect? origin;
+  if (fromRow && !reduceMotion && viewport.height > viewport.width) {
+    final row = context.findRenderObject();
+    final overlay = navigator.overlay?.context.findRenderObject();
+    if (row is RenderBox && row.hasSize && overlay is RenderBox) {
+      final bounds =
+          row.localToGlobal(Offset.zero, ancestor: overlay) & row.size;
+      final visible = (Offset.zero & viewport).deflate(1);
+      if (visible.contains(bounds.topLeft) &&
+          visible.contains(bounds.bottomRight)) {
+        origin = bounds;
+      }
+    }
+  }
+  return navigator.push<void>(
+    _NightNoiseRoute(
+      origin: origin,
+      viewport: viewport,
+      reduceMotion: reduceMotion,
+    ),
   );
+}
+
+class _NightNoiseRoute extends RawDialogRoute<void> {
+  _NightNoiseRoute({
+    required Rect? origin,
+    required Size viewport,
+    required bool reduceMotion,
+  })  : _reduceMotion = reduceMotion,
+        super(
+          barrierDismissible: true,
+          barrierLabel: '关闭白噪音设置',
+          barrierColor: NightStyle.scrim,
+          transitionDuration:
+              reduceMotion ? Duration.zero : AppDurations.sheetIn,
+          pageBuilder: (context, animation, _) => Theme(
+            data: AppTheme.dark(),
+            child: _NightNoiseSheetHost(
+              animation: animation,
+              origin: origin,
+              viewport: viewport,
+            ),
+          ),
+        );
+
+  final bool _reduceMotion;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      _reduceMotion ? Duration.zero : AppDurations.sheetOut;
+}
+
+/// 在完整路由坐标内插值裁剪区域，让面板从入口所在的位置展开。
+class _NightNoiseReveal extends CustomClipper<RRect> {
+  const _NightNoiseReveal(this.origin, this.progress);
+
+  final Rect origin;
+  final double progress;
+
+  @override
+  RRect getClip(Size size) => RRect.fromRectAndRadius(
+        Rect.lerp(origin, Offset.zero & size, progress)!,
+        Radius.circular(16 * (1 - progress)),
+      );
+
+  @override
+  bool shouldReclip(_NightNoiseReveal oldClipper) =>
+      oldClipper.origin != origin || oldClipper.progress != progress;
 }
 
 /// 面板本体 + **下拉关闭**。
@@ -54,7 +102,15 @@ Future<void> showNightNoiseSheet(BuildContext context) {
 /// 手势挂在门把手上、不挂整面板，也不挂标题行：面板主体是一个滚动视图，整面板级的
 /// 竖直手势会和它抢（同 `app_sheet.dart` 里 `_SheetHandle` 那条注释）。
 class _NightNoiseSheetHost extends StatefulWidget {
-  const _NightNoiseSheetHost();
+  const _NightNoiseSheetHost({
+    required this.animation,
+    required this.origin,
+    required this.viewport,
+  });
+
+  final Animation<double> animation;
+  final Rect? origin;
+  final Size viewport;
 
   @override
   State<_NightNoiseSheetHost> createState() => _NightNoiseSheetHostState();
@@ -75,8 +131,15 @@ class _NightNoiseSheetHostState extends State<_NightNoiseSheetHost>
   /// 88%，所以这条线比真实面板高度略高一点——宁可多拉一点再关，也不要一碰就走。
   double _availableHeight = 0;
 
+  late final CurvedAnimation _transition = CurvedAnimation(
+    parent: widget.animation,
+    curve: AppMotion.sheetEnterCurve,
+    reverseCurve: AppMotion.sheetExitCurve,
+  );
+
   @override
   void dispose() {
+    _transition.dispose();
     _drag.dispose();
     super.dispose();
   }
@@ -103,6 +166,10 @@ class _NightNoiseSheetHostState extends State<_NightNoiseSheetHost>
   /// 回弹**带动画**：4px 的横杠被拉下去两百像素再瞬间弹回原位，看起来像掉帧。
   void _settle() {
     if (!mounted) return;
+    if (NightStyle.reduceMotion(context)) {
+      _drag.value = 0;
+      return;
+    }
     _drag.animateTo(
       0,
       duration: AppDurations.standard,
@@ -112,35 +179,63 @@ class _NightNoiseSheetHostState extends State<_NightNoiseSheetHost>
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: AnimatedBuilder(
-            animation: _drag,
-            // **必须带 `child:`**：不带的话每一帧都会重建整块面板（宫格、音量条、
-            // 圆角与投影全在里面）。
-            builder: (context, child) => Transform.translate(
-              offset: Offset(0, _drag.value),
-              child: child,
+    final media = MediaQuery.of(context);
+    final origin = widget.origin;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_transition, _drag]),
+      builder: (context, child) {
+        final progress = _transition.value;
+        final animating = progress < 1 && !NightStyle.reduceMotion(context);
+        final reveal = animating &&
+            origin != null &&
+            media.size == widget.viewport &&
+            media.viewInsets.bottom == 0 &&
+            _drag.value == 0;
+        // 裁剪区域从入口扩到整个面板，避免缩放文字和触控目标。
+        return IgnorePointer(
+          ignoring: animating,
+          child: ClipRRect(
+            clipBehavior: reveal ? Clip.antiAlias : Clip.none,
+            clipper: reveal ? _NightNoiseReveal(origin, progress) : null,
+            child: FractionalTranslation(
+              translation: Offset(
+                  0, animating ? (reveal ? .24 : 1) * (1 - progress) : 0),
+              child: child!,
             ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                _availableHeight = constraints.maxHeight;
-                return ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 620,
-                    maxHeight: constraints.maxHeight * .88,
-                  ),
-                  child: _NightNoiseSheet(
-                    onHandleDragUpdate: _onDragUpdate,
-                    onHandleDragEnd: _onDragEnd,
-                    onHandleDragCancel: _onDragCancel,
-                  ),
-                );
-              },
+          ),
+        );
+      },
+      child: Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: AnimatedBuilder(
+              animation: _drag,
+              // **必须带 `child:`**：不带的话每一帧都会重建整块面板（宫格、音量条、
+              // 圆角与投影全在里面）。
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, _drag.value),
+                child: child,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  _availableHeight = constraints.maxHeight;
+                  return ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 620,
+                      maxHeight: constraints.maxHeight * .88,
+                    ),
+                    child: _NightNoiseSheet(
+                      onHandleDragUpdate: _onDragUpdate,
+                      onHandleDragEnd: _onDragEnd,
+                      onHandleDragCancel: _onDragCancel,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

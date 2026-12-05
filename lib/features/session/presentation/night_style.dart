@@ -75,9 +75,9 @@ abstract final class NightStyle {
   static const holdFill = Color(0x57707ECA); // rgba(112,126,202,.34)
 
   // ── 白噪音弹窗 ──────────────────────────────────────────────────────────
-  static const sheetFillTop = Color(0xFF11243D);
-  static const sheetFillBottom = Color(0xFF11243D);
-  static const sheetStroke = Color(0x1FFFFFFF); // rgba(255,255,255,.12)
+  static const sheetFillTop = Color(0xFF1B3653);
+  static const sheetFillBottom = Color(0xFF132741);
+  static const sheetStroke = Color(0x3377ADFF);
   static const scrim = Color(0x9402050C); // rgba(2,5,12,.58)
   static const handle = Color(0x33E1E5F4); // rgba(225,229,244,.20)
   /// 弹窗里「音量」「播放时长」两块的内底色：`rgba(255,255,255,.035)`。

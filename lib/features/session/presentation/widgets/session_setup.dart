@@ -302,7 +302,8 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
               subtitle: _noiseSummary(noise),
               trailing: AppIcons.chevronRight(
                   size: 17, color: NightStyle.iconInk, strokeWidth: 1.8),
-              onTap: () => showNightNoiseSheet(context),
+              onTap: (rowContext) =>
+                  showNightNoiseSheet(rowContext, fromRow: true),
             ),
             _SetupRow(
               icon: AppIcons.clock(
@@ -582,7 +583,7 @@ class _SetupRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget trailing;
-  final VoidCallback? onTap;
+  final ValueChanged<BuildContext>? onTap;
   final bool isLast;
 
   @override
@@ -647,7 +648,7 @@ class _SetupRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         AppHaptics.tap();
-        onTap!();
+        onTap!(context);
       },
       child: Semantics(
         button: true,
