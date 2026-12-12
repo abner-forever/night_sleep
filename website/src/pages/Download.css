@@ -5,7 +5,7 @@
 
 .dl-hero {
   --focus-color: var(--on-dark);
-  --moonlight: #e0efb5;
+  --moonlight: var(--action-fill);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -86,7 +86,7 @@
   --android-eye: var(--moonlight);
   border-color: transparent;
   background: var(--moonlight);
-  color: #253728;
+  color: var(--on-accent);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .dl-platforms button:hover span { transform: translateY(-3px); }
@@ -109,12 +109,12 @@
 .dl-action {
   padding: 8px clamp(16px, 2vw, 28px);
   background: var(--moonlight);
-  color: #253728;
+  color: var(--on-accent);
   font-weight: 700;
 }
-.dl-action:disabled { background: #d7ded1; color: #425144; cursor: default; }
+.dl-action:disabled { background: #d7d7db; color: #424248; cursor: default; }
 @media (hover: hover) {
-  .dl-action:not(:disabled):hover { background: #edf8cf; }
+  .dl-action:not(:disabled):hover { background: var(--action-hover); }
 }
 .dl-scan {
   width: 50px;

@@ -41,12 +41,14 @@
 .navbar__links {
   display: none;
   align-items: center;
-  gap: var(--space-1);
+  gap: clamp(4px, 1vw, 16px);
   margin: 0;
 }
 
 .navbar__link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   font-size: 0.9375rem;
@@ -178,4 +180,33 @@
     padding-inline: var(--space-2);
     font-size: 0.875rem;
   }
+}
+
+/* 顶部导航与夜景共用背景，滚动或展开菜单后恢复当前主题。 */
+.navbar[data-home='true']:not(.is-scrolled) {
+  --nav-bg: transparent;
+  --text: var(--on-dark);
+  --text-2: var(--on-dark-2);
+  --text-3: var(--on-dark-2);
+  --focus-color: var(--on-dark);
+  --accent: var(--action-fill);
+  --border: rgb(255 255 255 / 22%);
+  --surface-inset: rgb(255 255 255 / 8%);
+  --surface-hover: rgb(255 255 255 / 16%);
+}
+
+.navbar[data-home='true']:not(.is-scrolled)::before {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 640px) {
+  .navbar__inner { gap: var(--space-2); }
+  .navbar__cta { padding-inline: var(--space-4); }
+}
+
+@media (max-width: 360px) {
+  .navbar .logo__sub { display: none; }
+  .navbar .logo { gap: var(--space-2); }
+  .navbar__cta { padding-inline: var(--space-3); }
 }

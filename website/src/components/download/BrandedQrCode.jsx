@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import appIcon from '../../../public/favicon.svg?raw'
+import appIcon from '../../../../assets/branding/app-icon.svg?raw'
 
 // 内嵌图标和白色留白，序列化后栅格化成 JPG 也能完整显示。
 const insetIcon = appIcon.replace(/<!--[\s\S]*?-->/g, '').replace('<svg ', '<svg x="8" y="8" width="84" height="84" ')

@@ -1,4 +1,5 @@
 import Hero from '../components/sections/Hero.jsx'
+import NoiseSample from '../components/sections/NoiseSample.jsx'
 import Features from '../components/sections/Features.jsx'
 import Report from '../components/sections/Report.jsx'
 import Privacy from '../components/sections/Privacy.jsx'
@@ -11,6 +12,7 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <NoiseSample />
       <HowItWorks />
       <Features />
       <Report />

@@ -19,7 +19,7 @@ export default function Devices() {
       <div className="container">
         <Reveal className="section-head section-head--center">
           <h2 className="section-title">{t('devices.title')}</h2>
-          <p className="devices__note">以下为应用实际界面，记录来自演示数据。</p>
+          <p className="devices__note">截图使用演示数据。目前提供 Android 下载，iPhone 和 iPad 仅供预览。</p>
         </Reveal>
 
         <Reveal className="devices__controls">

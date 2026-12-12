@@ -1,6 +1,6 @@
 /* ==========================================================================
    夜深 — Design Tokens & Base
-   视觉语言：应用同源的燕麦底色、鼠尾草绿与暖白卡片
+   视觉语言：应用同源的雾色背景、中性文字与琥珀色操作按钮
    令牌命名保持稳定，组件只引用语义令牌，改这里即可全局换肤。
    ========================================================================== */
 
@@ -12,81 +12,81 @@
 [data-theme='light'] {
   color-scheme: light;
 
-  /* 表面 —— 沿用应用的燕麦底色与暖白卡片 */
-  --bg: #f5f3ea;
-  --bg-subtle: #faf8f1;
+  /* 表面 —— 沿用应用的雾灰底色与白色卡片 */
+  --bg: #f6f6f4;
+  --bg-subtle: #fbfbfa;
   /* 半透明的区块底色，让固定光斑能透出来 */
-  --bg-tint: rgba(250, 248, 241, 0.88);
-  --surface: #fffdf8;
-  --surface-hover: #faf8f1;
-  --surface-inset: #ece9de;
+  --bg-tint: rgba(255, 255, 255, 0.88);
+  --surface: #ffffff;
+  --surface-hover: #fbfbfa;
+  --surface-inset: #ecece9;
 
   /* 文字 —— 与 APP 的中性黑灰保持一致 */
-  --text: #403f34;
-  --text-2: #585c4e;
-  --text-3: #646754;
-  --text-4: #676b5a;
+  --text: #111113;
+  --text-2: #515158;
+  --text-3: #626269;
+  --text-4: #66666b;
   /* 暗底上的文字（CTA 区块） */
   --on-dark: #ffffff;
-  --on-dark-2: #d9dcca;
-  --on-dark-3: rgba(217, 220, 202, 0.7);
+  --on-dark-2: #e3e7f0;
+  --on-dark-3: rgba(227, 231, 240, 0.7);
 
   /* 描边 */
-  --border: #dedbcc;
-  --border-mid: #cecebe;
-  --border-strong: #949981;
+  --border: #dcdcd8;
+  --border-mid: #ceced1;
+  --border-strong: #929297;
 
-  /* 品牌色阶 —— 保留令牌名，颜色与应用的鼠尾草绿、砂岩色对齐 */
-  --brand-rose: #536742;
-  --brand-berry: #726449;
-  --brand-peach: #476b60;
-  --gradient-brand: linear-gradient(135deg, #536742, #726449);
-  --gradient-brand-soft: linear-gradient(135deg, #b8c9a6, #d8c9ab);
-  --gradient-surface: linear-gradient(145deg, #faf7ef, #e8ecde);
-  --gradient-night: linear-gradient(125deg, #192a22 0%, #354e3d 100%);
+  /* 品牌色阶 —— 保留令牌名，颜色与应用的琥珀色、雾色对齐 */
+  --brand-rose: #875814;
+  --brand-berry: #b4791f;
+  --brand-peach: #dce5eb;
+  --gradient-brand: linear-gradient(135deg, #875814, #b4791f);
+  --gradient-brand-soft: linear-gradient(135deg, #f2c97a, #f3efe8);
+  --gradient-surface: linear-gradient(145deg, #dce5eb, #f3efe8);
+  --gradient-night: linear-gradient(125deg, #0b1423 0%, #20334b 100%);
 
   /* 强调色（与 APP 浅色主题一致） */
-  --accent: #536742;
-  --accent-hover: #405337;
-  --accent-soft: #e6ecd7;
-  --accent-soft-border: #c5d3b2;
-  --action-fill: #d5e1b9;
-  --action-hover: #c5d6a4;
-  --on-accent: #3d4c2c;
+  --accent: #875814;
+  --accent-hover: #68400a;
+  --accent-soft: #fff0d4;
+  --accent-soft-border: #e4c58a;
+  --action-fill: #f2c97a;
+  --action-hover: #f7b44c;
+  --on-accent: #111113;
 
   /* 睡眠分期 —— 与 APP 的分期语义色一致 */
-  --stage-awake: #c2d8bc;
-  --stage-rem: #b2bf9f;
-  --stage-light: #d8be9e;
-  --stage-deep: #8da17f;
+  --stage-awake: #6e6e73;
+  --stage-rem: #b4791f;
+  --stage-light: #b4b4b9;
+  --stage-deep: #111113;
 
   /* 状态 */
   --success: #059669;
   --warning: #b45309;
 
   /* 阴影 —— 保留柔和投影层次，投影使用暖灰色 */
-  --shadow-xs: 0 2px 6px -2px rgba(63, 64, 48, 0.05);
-  --shadow-sm: 0 4px 12px -6px rgba(63, 64, 48, 0.06);
-  --shadow-md: 0 10px 24px -12px rgba(63, 64, 48, 0.1);
-  --shadow-lg: 0 20px 40px -20px rgba(63, 64, 48, 0.14);
-  --shadow-xl: 0 30px 60px -24px rgba(63, 64, 48, 0.24);
-  --shadow-brand: 0 8px 20px -12px rgba(88, 110, 68, 0.36);
-  --shadow-brand-hover: 0 12px 24px -12px rgba(88, 110, 68, 0.42);
+  --shadow-xs: 0 2px 6px -2px rgba(17, 17, 19, 0.05);
+  --shadow-sm: 0 4px 12px -6px rgba(17, 17, 19, 0.06);
+  --shadow-md: 0 10px 24px -12px rgba(17, 17, 19, 0.1);
+  --shadow-lg: 0 20px 40px -20px rgba(17, 17, 19, 0.14);
+  --shadow-xl: 0 30px 60px -24px rgba(17, 17, 19, 0.24);
+  --shadow-brand: 0 8px 20px -12px rgba(180, 121, 31, 0.36);
+  --shadow-brand-hover: 0 12px 24px -12px rgba(180, 121, 31, 0.42);
 
   /* 光斑 */
-  --blob-rose: radial-gradient(circle, #476b60, #536742);
-  --blob-peach: radial-gradient(circle, #d8c9ab, #726449);
-  --glow-blue: rgba(88, 110, 68, 0.32);
-  --glow-violet: rgba(128, 116, 85, 0.2);
+  --blob-rose: radial-gradient(circle, #dce5eb, transparent);
+  --blob-peach: radial-gradient(circle, #f2c97a, transparent);
+  --glow-blue: rgba(220, 229, 235, 0.32);
+  --glow-violet: rgba(128, 116, 185, 0.2);
   --blob-opacity: 0.22;
-  --blob-opacity-2: 0.14;
+  --blob-opacity-2: 0.1;
 
   /* 焦点环 */
-  --ring: #536742;
+  --ring: #875814;
 
   /* 吸顶导航底色 */
-  --nav-bg: rgba(245, 243, 234, 0.78);
-  --nav-bg-scrolled: rgba(245, 243, 234, 0.92);
+  --nav-bg: rgba(246, 246, 244, 0.78);
+  --nav-bg-scrolled: rgba(246, 246, 244, 0.92);
 
   /* 间距 */
   --space-1: 4px;
@@ -115,7 +115,7 @@
   --radius-full: 999px;
 
   /* 字体 */
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI',
     'PingFang SC', 'Hiragino Sans GB', 'Microsoft JhengHei', 'Microsoft YaHei',
     sans-serif;
 
@@ -129,7 +129,7 @@
   /* 布局 */
   --container: 1280px;
   --container-narrow: 820px;
-  --nav-height: 72px;
+  --nav-height: 80px;
 }
 
 /* --------------------------------------------------------------------------
@@ -139,42 +139,44 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #192a22;
-  --bg-subtle: #293f32;
-  --bg-tint: rgba(41, 63, 50, 0.88);
-  --surface: #293f32;
-  --surface-hover: #354e3d;
-  --surface-inset: #2b4135;
+  --bg: #0b0b0d;
+  --bg-subtle: #2c2c30;
+  --bg-tint: rgba(25, 25, 29, 0.94);
+  --surface: #2c2c30;
+  --surface-hover: #36363b;
+  --surface-inset: #2a2a2e;
 
-  --text: #f4f3e7;
-  --text-2: #d9dcca;
-  --text-3: #c1cebc;
-  --text-4: #b5c1ac;
+  --text: #f5f5f7;
+  --text-2: #e3e7f0;
+  --text-3: #b6b6bf;
+  --text-4: #b0b0ba;
 
   --on-dark: #ffffff;
-  --on-dark-2: #d9dcca;
+  --on-dark-2: #e3e7f0;
 
-  --border: #425745;
-  --border-mid: #526953;
-  --border-strong: #738571;
+  --border: #303034;
+  --border-mid: #4a4a50;
+  --border-strong: #818189;
 
   /* 暗底上提亮品牌色，保证可辨识度 */
-  --brand-rose: #bed99b;
-  --brand-berry: #dbcaa9;
-  --brand-peach: #b5d2bc;
-  --gradient-brand: linear-gradient(135deg, #bed99b, #dbcaa9);
-  --gradient-brand-soft: linear-gradient(135deg, #a6c497, #bdb596);
-  --gradient-surface: linear-gradient(145deg, #293f32, #354e3d);
+  --brand-rose: #f3cb84;
+  --brand-berry: #e9b45c;
+  --brand-peach: #dce5eb;
+  --gradient-brand: linear-gradient(135deg, #f3cb84, #e9b45c);
+  --gradient-brand-soft: linear-gradient(135deg, #f2c97a, #f3efe8);
+  --gradient-surface: linear-gradient(145deg, #2c2c30, #36363b);
 
-  --accent: #bed99b;
-  --accent-hover: #d1e6b2;
-  --accent-soft: #374d37;
-  --accent-soft-border: #526953;
+  --accent: #f3cb84;
+  --accent-hover: #ffdda2;
+  --accent-soft: #3f3425;
+  --accent-soft-border: #785e36;
+  --action-fill: #f3cb84;
+  --action-hover: #ffbd59;
 
-  --stage-awake: #c2d8bc;
-  --stage-rem: #dbcaa9;
-  --stage-light: #d8be9e;
-  --stage-deep: #bed99b;
+  --stage-awake: #98989f;
+  --stage-rem: #e9b45c;
+  --stage-light: #4a4a50;
+  --stage-deep: #f5f5f7;
 
   --success: #34d399;
   --warning: #fbbf24;
@@ -185,14 +187,14 @@
   --shadow-lg: 0 20px 40px -20px rgba(0, 0, 0, 0.28);
   --shadow-xl: 0 30px 60px -24px rgba(0, 0, 0, 0.48);
 
-  /* 暗色下光斑更亮，是深色主题的主要氛围来源 */
-  --blob-opacity: 0.2;
-  --blob-opacity-2: 0.16;
+  /* 暗色页面保留轻微的雾色 */
+  --blob-opacity: 0.07;
+  --blob-opacity-2: 0.05;
 
-  --ring: #bed99b;
+  --ring: #f3cb84;
 
-  --nav-bg: rgba(25, 42, 34, 0.78);
-  --nav-bg-scrolled: rgba(25, 42, 34, 0.94);
+  --nav-bg: rgba(11, 11, 13, 0.78);
+  --nav-bg-scrolled: rgba(11, 11, 13, 0.94);
 }
 
 /* --------------------------------------------------------------------------
@@ -224,15 +226,15 @@ html {
    -------------------------------------------------------------------------- */
 
 html {
-  --scrollbar-thumb: rgba(88, 92, 78, 0.32);
-  --scrollbar-thumb-active: rgba(88, 92, 78, 0.52);
+  --scrollbar-thumb: rgba(81, 81, 88, 0.32);
+  --scrollbar-thumb-active: rgba(81, 81, 88, 0.52);
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 html[data-theme='dark'] {
-  --scrollbar-thumb: rgba(217, 220, 202, 0.32);
-  --scrollbar-thumb-active: rgba(217, 220, 202, 0.52);
+  --scrollbar-thumb: rgba(227, 231, 240, 0.32);
+  --scrollbar-thumb-active: rgba(227, 231, 240, 0.52);
 }
 
 html::-webkit-scrollbar {
@@ -306,7 +308,7 @@ h3,
 h4 {
   line-height: 1.15;
   letter-spacing: -0.03em;
-  font-weight: 800;
+  font-weight: 700;
   text-wrap: balance;
 }
 
@@ -429,6 +431,7 @@ p {
 }
 
 @media (max-width: 640px) {
+  :root { --nav-height: 68px; }
   .container {
     padding-inline: var(--space-5);
   }
@@ -450,8 +453,8 @@ p {
 
 .section-title {
   font-size: clamp(1.9rem, 1.3rem + 2.6vw, 2.875rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-weight: 700;
+  letter-spacing: -.015em;
   line-height: 1.15;
   color: var(--text);
   margin-bottom: var(--space-4);

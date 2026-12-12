@@ -1,19 +1,18 @@
-/* 同一片山湖随睡前与晨起预览换光，文字一侧始终保留暗底。 */
 .hero {
   --focus-color: var(--on-dark);
-  --moonlight: #f1e9c4;
+  --moonlight: #ffdaa0;
+  --rim: rgb(255 255 255 / 32%);
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin-top: var(--nav-height);
+  padding-top: var(--nav-height);
   color: var(--on-dark);
-  background: #12212d;
+  background: #0a1323;
 }
 
+/* 山谷朝向设备一侧，左边始终为文案保留暗底。 */
 .hero__scene,
-.hero__lake,
 .hero__dawn,
-.hero__clouds,
 .hero__scene::after {
   position: absolute;
   inset: 0;
@@ -26,122 +25,162 @@
 }
 
 .hero__lake {
-  background: url('../../assets/moon-lake.webp') center 40% / cover;
-  transform: scale(1.045);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+  transform: scaleX(-1);
+  opacity: .75;
 }
 
 .hero__dawn {
-  background: linear-gradient(170deg, rgba(251, 200, 148, .65), rgba(253, 192, 141, .19) 45%, transparent 72%);
-  opacity: 0;
-}
-
-.hero__moon {
-  position: absolute;
-  top: 7%;
-  left: 38%;
-  width: clamp(55px, 6.4vw, 100px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #fff5ce;
-  box-shadow: 0 0 20px #ffedb943, 0 0 90px #ffedb944;
-}
-
-.hero__clouds {
-  background: url('../../../../assets/images/launch-clouds.png') 50% 12% / min(90%, 1000px) auto no-repeat;
-  opacity: .5;
+  background: linear-gradient(#09152b 0%, #17294ef2 13%, #35497175 39%, #08152c12 64%, #091322 100%);
 }
 
 .hero__scene::after {
   content: '';
-  background: linear-gradient(to top, rgba(5, 18, 25, .84), rgba(7, 18, 27, .28) 48%, transparent 72%);
+  background: linear-gradient(90deg, #060f21e8, #08132c8c 36%, transparent 65%);
+}
+
+.hero__dawn::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 58%;
+  background: url('../../assets/stars.svg') center top;
+  mask-image: linear-gradient(transparent, #000 30%, transparent);
+  opacity: .8;
+}
+
+.hero__moon {
+  position: absolute;
+  z-index: 1;
+  top: 17%;
+  left: 50%;
+  width: clamp(42px, 5.2vw, 90px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff4d8;
+  box-shadow: 0 0 24px #fff0ba66, 0 0 100px 28px #fcce885e;
+}
+
+.hero__clouds {
+  position: absolute;
+  width: min(84%, 1100px);
+  left: 12%;
+  z-index: 2;
+  top: 19%;
+  opacity: .45;
 }
 
 .hero[data-scene='morning'] .hero__lake {
-  transform: scale(1.09) translateY(1%);
+  opacity: 1;
+  transform: scale(-1.05, 1.05);
 }
 
 .hero[data-scene='morning'] .hero__dawn {
-  opacity: 1;
+  opacity: .74;
 }
 
 .hero[data-scene='morning'] .hero__moon {
-  transform: translate(55%, -30%) scale(.9);
-  background: #ffe0ab;
+  transform: translate(22%, -20%) scale(.9);
+  background: var(--moonlight);
 }
 
 .hero[data-scene='morning'] .hero__clouds {
   transform: translateX(7%);
-  opacity: .28;
 }
 
 .hero__landscape {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: 1.1fr 1fr;
   align-items: center;
   gap: var(--space-8);
-  padding-block: clamp(40px, 3.4vw, 60px);
+  padding-block: clamp(28px, 2.8vw, 48px) clamp(40px, 4vw, 64px);
 }
 
 .hero__title {
-  font-size: clamp(2.6rem, 5.2vw, 5.1rem);
-  line-height: 1.18;
-  letter-spacing: -.055em;
-}
-
-.hero__title span {
-  color: var(--moonlight);
-  font-family: 'Songti SC', 'Noto Serif CJK SC', 'SimSun', serif;
+  font-size: clamp(2.8rem, 5vw, 4.75rem);
+  line-height: 1.25;
+  letter-spacing: .01em;
   font-weight: 600;
 }
 
+.hero__title span { color: var(--moonlight); }
+
 .hero__subtitle {
-  max-width: 24em;
+  max-width: 22em;
+  text-wrap: balance;
   margin-block: var(--space-6) var(--space-8);
   color: var(--on-dark-2);
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   line-height: 1.8;
 }
 
 .hero__actions,
-.hero__preview {
+.hero__privacy,
+.hero__preview,
+.hero__switch button {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+}
+
+.hero__actions {
   flex-wrap: wrap;
   gap: var(--space-4);
 }
 
-.hero__preview {
-  min-height: 48px;
-  gap: var(--space-2);
-  color: inherit;
+.hero__actions a {
+  white-space: nowrap;
+  justify-content: center;
+  min-height: 54px;
+  padding-inline: var(--space-8);
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.hero__preview:hover {
-  text-decoration: underline;
+.hero__preview {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rim);
+  background: rgb(255 255 255 / 7%);
+  transition: background-color var(--duration);
+}
+
+.hero__preview:hover,
+.hero__switch button[aria-pressed='false']:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+.hero__privacy {
+  margin-top: var(--space-5);
+  color: var(--on-dark-2);
+  font-size: .875rem;
 }
 
 .hero__visual {
   position: relative;
-  isolation: isolate;
   display: grid;
   justify-items: center;
   gap: var(--space-6);
 }
 
-.hero__device {
-  width: clamp(190px, 16.5vw, 255px);
-  transform: perspective(1100px) rotateY(-9deg) rotateZ(4deg);
-}
-
-.hero[data-scene='morning'] .hero__device {
-  transform: perspective(1100px) rotateY(6deg) rotateZ(-3deg);
-}
+.hero__device { width: clamp(222px, 18vw, 280px); }
 
 .hero__device .device__bezel {
-  padding: 5px;
-  border-color: #9baba1;
-  background: #1d2c30;
+  padding: 6px;
+  border: 2px solid #98979b;
+  background: #090b10;
+  box-shadow: inset 0 0 0 1px #46464d, 0 24px 50px #03071266;
+}
+
+.hero__device .device__screen { background: #090b10; }
+
+.hero__demo {
+  position: absolute;
+  top: calc(100% + 8px);
+  font-size: .8125rem;
+  color: var(--on-dark-2);
+  text-shadow: 0 1px 4px #000;
 }
 
 .hero__switch {
@@ -149,78 +188,62 @@
   padding: 3px;
   gap: 2px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(241, 233, 196, .38);
-  background: #18292d;
+  border: 1px solid var(--rim);
+  background: rgb(14 23 39 / 86%);
 }
 
 .hero__switch button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   min-height: 44px;
-  padding-inline: var(--space-4);
+  padding-inline: var(--space-5);
   border-radius: inherit;
-  color: var(--on-dark);
+  font-size: .9375rem;
+  transition: background-color var(--duration), color var(--duration);
 }
 
 .hero__switch button[aria-pressed='true'] {
-  background: var(--moonlight);
-  color: #243030;
+  background: var(--on-dark);
+  color: var(--on-accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero__lake, .hero__moon, .hero__clouds {
-    transition: transform 1250ms ease-in-out, opacity 1000ms ease, background-color 800ms ease;
-  }
-
-  .hero__dawn {
-    transition: opacity 1000ms ease;
-  }
-
-  .hero__device {
-    transition: transform 450ms var(--ease-out);
+  .hero__lake, .hero__moon, .hero__clouds, .hero__dawn {
+    transition: transform 950ms ease-in-out, opacity 750ms ease, background-color 750ms ease;
   }
 }
 
 @media (max-width: 760px) {
   .hero__scene::after {
-    background: linear-gradient(110deg, rgba(5, 18, 25, .72), transparent 78%);
+    background: linear-gradient(#07122970, #0712299c 36%, transparent 72%);
   }
 
   .hero__landscape {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: var(--space-8);
+    padding-block: var(--space-8) var(--space-12);
     gap: var(--space-6);
   }
 
-  .hero__visual {
-    gap: var(--space-4);
-  }
-
-  .hero__switch {
-    grid-row: 1;
-  }
+  .hero__title { font-size: clamp(2rem, 10vw, 3.75rem); }
+  .hero__visual { gap: var(--space-4); }
+  .hero__switch { grid-row: 1; }
+  .hero__demo { top: auto; bottom: -26px; }
 
   .hero__moon {
     left: auto;
-    right: 11%;
-    top: var(--space-6);
-    width: clamp(36px, 8vw, 54px);
+    right: 9%;
+    top: 13%;
+    width: clamp(30px, 8vw, 54px);
   }
 
-  .hero__device {
-    width: min(52%, 210px);
-  }
-
-  .hero__device .device__bezel {
-    border-radius: 30px;
-  }
-
-  .hero__device .device__screen {
-    border-radius: 25px;
-  }
+  .hero__device { width: min(62%, 230px); }
+  .hero__device .device__bezel { border-radius: 34px; }
+  .hero__device .device__screen { border-radius: 26px; }
 
   .hero__subtitle {
-    margin-block: var(--space-4) var(--space-5);
+    margin-block: var(--space-4) var(--space-6);
+    font-size: 1rem;
   }
+
+  .hero__actions { gap: var(--space-3); }
+  .hero__actions a { min-height: 48px; padding-inline: clamp(14px, 5vw, 24px); }
+  .hero__privacy { margin-top: var(--space-4); }
 }

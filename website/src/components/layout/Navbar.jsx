@@ -8,6 +8,7 @@ import './Navbar.css'
 
 // 首页区块锚点。用 Link 而非 <a>，避免整页刷新。
 const SECTION_LINKS = [
+  { key: 'nav.sounds', hash: 'sounds' },
   { key: 'nav.features', hash: 'features' },
   { key: 'nav.report', hash: 'report' },
   { key: 'nav.devices', hash: 'devices' },
@@ -59,7 +60,7 @@ export default function Navbar() {
   }, [open])
 
   return (
-    <header ref={headerRef} className={`navbar ${scrolled || open ? 'is-scrolled' : ''}`}>
+    <header ref={headerRef} data-home={pathname === '/'} className={`navbar ${scrolled || open ? 'is-scrolled' : ''}`}>
       <nav className="container navbar__inner" aria-label={t('nav.primary')}>
         <Logo />
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, Pause, Play } from '../ui/Icons.jsx'
-import Reveal from '../ui/Reveal.jsx'
+import './NoiseSample.css'
 import ocean from '../../../../assets/noise/ocean.m4a?url'
 import fire from '../../../../assets/noise/fire.m4a?url'
 import forest from '../../../../assets/noise/forest.m4a?url'
@@ -14,13 +14,13 @@ import windCover from '../../../../assets/images/night-lake.jpg'
 
 const tracks = [
   { name: '海浪', audio: ocean, cover: oceanCover },
-  { name: '篝火', audio: fire, cover: fireCover },
+  { name: '篝火', audio: fire, cover: fireCover, position: 'center 93%' },
   { name: '森林', audio: forest, cover: forestCover },
   { name: '溪流', audio: stream, cover: streamCover },
   { name: '风声', audio: wind, cover: windCover },
 ]
 
-export default function NoiseSample({ children, delay }) {
+export default function NoiseSample() {
   const audioRef = useRef(null)
   const remaining = useRef(tracks)
   const [track, setTrack] = useState(null)
@@ -50,17 +50,21 @@ export default function NoiseSample({ children, delay }) {
   function shuffle() {
     // 每轮听遍五种声音，换轮时也避开刚选过的那一段。
     const pool = remaining.current.length ? remaining.current : tracks
-    const previous = audioRef.current.getAttribute('src')
-    const choices = pool.filter((item) => item.audio !== previous)
+    const choices = pool.filter((item) => item !== track)
     const next = choices[Math.floor(Math.random() * choices.length)]
-    remaining.current = pool.filter((item) => item !== next)
-    setTrack(next)
-    audioRef.current.src = next.audio
-    play()
+    select(next)
   }
 
-  function togglePlayback() {
+  function select(next) {
     const audio = audioRef.current
+    if (next !== track) {
+      const pool = remaining.current.length ? remaining.current : tracks
+      remaining.current = pool.filter((item) => item !== next)
+      setTrack(next)
+      audio.src = next.audio
+      play()
+      return
+    }
     if (!audio.paused) {
       audio.pause()
       return
@@ -69,12 +73,17 @@ export default function NoiseSample({ children, delay }) {
     play()
   }
 
+  const feedback = {
+    idle: '',
+    loading: '正在加载' + track?.name,
+    playing: '正在播放' + track?.name,
+    error: track?.name + '加载失败，点按可重试',
+  }
   const active = status === 'playing' || status === 'loading'
   const action = status === 'error' ? '重试' : active ? '暂停' : '播放'
 
   return (
-    <Reveal className="feature feature--sound" delay={delay}>
-      <img className="sound-cover" src={track?.cover ?? oceanCover} alt="" loading="lazy" />
+    <section id="sounds" aria-labelledby="sounds-title" className="samples container">
       <audio ref={audioRef} preload="none"
         onPlaying={(event) => { if (!event.currentTarget.paused) setStatus('playing') }}
         onWaiting={(event) => { if (!event.currentTarget.paused) setStatus('loading') }}
@@ -84,23 +93,33 @@ export default function NoiseSample({ children, delay }) {
         onEnded={() => setStatus('idle')}
         onError={(event) => { if (event.currentTarget.error) setStatus('error') }}
       />
-      <div className="sound-controls" data-status={status}>
-        <button className="feature__icon sound-shuffle" type="button" onClick={shuffle}
-          aria-label={track ? '随机换一段自然音效' : '随机试听自然音效'}>
-          <AudioLines size={20} />{track ? '换一段' : '试听音效'}
+      <div className="samples__header">
+        <h2 className="section-title" id="sounds-title">听一段自然音</h2>
+        <button type="button" className="samples__shuffle" data-playing={status === 'playing'} onClick={shuffle}>
+          <AudioLines size={20} />随机试听
         </button>
-        {track && (
-          <button className="sound-transport" type="button" onClick={togglePlayback}
-            aria-label={action + track.name} title={action + track.name}>
-            {active ? <Pause size={16} /> : <Play size={16} />}
-            {status === 'loading' ? track.name + ' · 加载中' : track.name}
-          </button>
-        )}
-        <span role="status" className={status === 'error' ? 'sound-error' : 'sr-only'}>
-          {status === 'error' ? '加载失败，可重试' : status === 'playing' ? '正在播放' + track.name : ''}
-        </span>
       </div>
-      {children}
-    </Reveal>
+      <div className="samples__list">
+        {tracks.map((item) => {
+          const current = item === track
+          const playing = current && active
+          const loading = current && status === 'loading'
+          return (
+            <button key={item.name} type="button" className="sample"
+              aria-label={(current ? action : '播放') + item.name}
+              data-playing={playing} onClick={() => select(item)}>
+              <img src={item.cover} alt="" loading="lazy" style={{ objectPosition: item.position }} />
+              {item.name}
+              <span className="sample__icon">
+                {loading ? <AudioLines size={18} /> : playing ? <Pause size={18} /> : <Play size={18} />}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p role="status" className={status === 'error' ? 'samples__error' : 'sr-only'}>
+        {feedback[status]}
+      </p>
+    </section>
   )
 }

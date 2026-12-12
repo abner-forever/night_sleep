@@ -13,7 +13,7 @@
 
 .report__choices button {
   min-height: 44px;
-  padding: 8px 16px;
+  padding: 8px clamp(6px, 2vw, 16px);
   border: 1px solid var(--border-mid);
   border-radius: var(--radius-pill);
   color: var(--text-2);
