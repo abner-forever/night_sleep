@@ -207,6 +207,17 @@ def publish(repository, directory):
        f'--prerelease={str(beta).lower()}', f'--latest={str(not beta).lower()}')
 
 
+def require_stable_ancestor(tag, source_sha, branch):
+    result = subprocess.run(['git', 'merge-base', '--is-ancestor', tag, source_sha])
+    # 只有退出码 1 表示历史未包含该标签，其他 Git 错误保留原始诊断。
+    if result.returncode == 1 and branch == 'beta':
+        raise SystemExit(
+            f'::error::beta 提交 {source_sha} 未包含最新正式版 {tag}。'
+            '请先将 origin/main 合并回 beta 并推送，再针对新提交运行 Android 发布工作流。'
+        )
+    result.check_returncode()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -232,7 +243,7 @@ def main():
         commits = ''
         if stable:
             latest = max(stable, key=lambda item: version_parts(item['tag_name']))
-            subprocess.run(['git', 'merge-base', '--is-ancestor', latest['tag_name'], args.source_sha], check=True)
+            require_stable_ancestor(latest['tag_name'], args.source_sha, args.branch)
             commits = subprocess.check_output(
                 ['git', 'log', '--format=%B', f"{latest['tag_name']}..{args.source_sha}"], encoding='utf-8')
         if args.branch == 'main':

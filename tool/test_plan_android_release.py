@@ -1,12 +1,14 @@
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from android_release import read_version, write_version
 from plan_android_release import (change_summary, load_releases, next_core, plan_release,
-                                  previous_release, publish, release_marker, release_notes)
+                                  previous_release, publish, release_marker, release_notes,
+                                  require_stable_ancestor)
 
 
 SOURCE_SHA = 'a' * 40
@@ -56,6 +58,24 @@ class PlanAndroidReleaseTest(unittest.TestCase):
             with self.subTest(commits=commits):
                 self.assertEqual(next_core((0, 49, 0), commits), expected)
         self.assertEqual(next_core((1, 2, 3), 'fix!: remove API'), (2, 0, 0))
+
+    @patch('plan_android_release.subprocess.run')
+    def test_beta_requires_sync_after_stable_merge(self, run):
+        command = ['git', 'merge-base', '--is-ancestor', 'v0.55.0', SOURCE_SHA]
+        run.return_value = subprocess.CompletedProcess(command, 1)
+        with self.assertRaisesRegex(SystemExit, r'v0\.55\.0.*origin/main.*beta'):
+            require_stable_ancestor('v0.55.0', SOURCE_SHA, 'beta')
+        run.assert_called_once_with(command)
+        run.return_value = subprocess.CompletedProcess(command, 0)
+        require_stable_ancestor('v0.55.0', SOURCE_SHA, 'beta')
+
+    @patch('plan_android_release.subprocess.run')
+    def test_git_errors_and_diverged_main_still_fail(self, run):
+        for branch, code in [('beta', 128), ('main', 1)]:
+            with self.subTest(branch=branch, code=code):
+                run.return_value = subprocess.CompletedProcess(['git'], code)
+                with self.assertRaises(subprocess.CalledProcessError):
+                    require_stable_ancestor('v0.55.0', SOURCE_SHA, branch)
 
     def test_beta_after_stable_uses_next_semantic_version(self):
         releases = [history('0.49.0', 7, 'main')]
