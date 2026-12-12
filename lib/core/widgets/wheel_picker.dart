@@ -621,7 +621,6 @@ Map<String, Object?> _nativePickerTheme(BuildContext context) {
     'text': tokens.textPrimary.toARGB32(),
     'muted': tokens.textMuted.toARGB32(),
     'tint': tokens.accent.toARGB32(),
-    'cornerRadius': AppRadii.sheet,
   };
 }
 

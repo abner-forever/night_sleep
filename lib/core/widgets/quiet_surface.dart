@@ -1,9 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_tokens.dart';
 import 'app_basics.dart';
 
-/// 新版实体卡片：实底、细边框，并保留表单所需的 Material 祖先。
+/// 统一的磨砂玻璃面板，并保留表单所需的 Material 祖先。
 class QuietSurface extends StatelessWidget {
   const QuietSurface({
     super.key,
@@ -13,7 +15,8 @@ class QuietSurface extends StatelessWidget {
     this.margin,
     this.tint,
     this.borderColor,
-    this.borderWidth = 1,
+    this.borderWidth = NativeLayout.rim,
+    this.blur = NativeLayout.blur,
     this.shadow,
     this.clipBehavior = Clip.antiAlias,
     this.onTap,
@@ -31,9 +34,8 @@ class QuietSurface extends StatelessWidget {
   final Color? tint;
   final Color? borderColor;
 
-  /// 描边宽度。默认 1px（原型的 `--glass-border`）；选中态那种 1.5px 的强调描边
-  /// （`.review-event-option`）从这里走。
   final double borderWidth;
+  final double blur;
   final List<BoxShadow>? shadow;
   final Clip clipBehavior;
   final VoidCallback? onTap;
@@ -67,32 +69,38 @@ class QuietSurface extends StatelessWidget {
         clipBehavior: clipBehavior,
         // 需要过渡时用 `AnimatedContainer`；不需要时它的 duration 是零，
         // 等价于原来的 `Container`，不会多挂一个不动的 ticker。
-        child: AnimatedContainer(
-          duration: animateChanges ? AppDurations.control : Duration.zero,
-          curve: AppMotion.standardCurve,
-          decoration: BoxDecoration(
-            color: tint ?? tokens.quietFill,
-            borderRadius: radius,
-          ),
-          // 描边走 `foregroundDecoration`，与 `GlassSurface` 同一个理由：
-          // 画在下层会被内容压住，卡片上下缘看起来像被啃掉一截。
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: borderColor ?? tokens.cardEdge,
-              width: borderWidth,
-            ),
-          ),
-          // 文本域与墨水效果要求一个 `Material` 祖先；给一个透明的即可，
-          // 于是任何 QuietSurface 都能直接装输入框。
-          child: Material(
-            type: MaterialType.transparency,
-            child: Padding(
-              padding: padding ?? EdgeInsets.zero,
-              child: child,
-            ),
-          ),
-        ),
+        child: BackdropFilter(
+            enabled: blur > 0 && !MediaQuery.highContrastOf(context),
+            filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: AnimatedContainer(
+              duration: animateChanges ? AppDurations.control : Duration.zero,
+              curve: AppMotion.standardCurve,
+              decoration: BoxDecoration(
+                color: tint ??
+                    (MediaQuery.highContrastOf(context)
+                        ? tokens.bgCardSolid
+                        : tokens.quietFill),
+                borderRadius: radius,
+              ),
+              // 描边走 `foregroundDecoration`，与 `GlassSurface` 同一个理由：
+              // 画在下层会被内容压住，卡片上下缘看起来像被啃掉一截。
+              foregroundDecoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: borderColor ?? tokens.cardEdge,
+                  width: borderWidth,
+                ),
+              ),
+              // 文本域与墨水效果要求一个 `Material` 祖先；给一个透明的即可，
+              // 于是任何 QuietSurface 都能直接装输入框。
+              child: Material(
+                type: MaterialType.transparency,
+                child: Padding(
+                  padding: padding ?? EdgeInsets.zero,
+                  child: child,
+                ),
+              ),
+            )),
       ),
     );
 
@@ -100,6 +108,7 @@ class QuietSurface extends StatelessWidget {
       surface = Pressable(
         onTap: onTap,
         semanticLabel: semanticLabel,
+        feedbackRadius: radius.resolve(Directionality.of(context)),
         child: surface,
       );
     } else if (semanticLabel != null) {
@@ -123,8 +132,7 @@ class InsetListDivider extends StatelessWidget {
   Widget build(BuildContext context) => Divider(
         height: 1,
         thickness: 0.5,
-        indent: 16,
-        endIndent: 16,
+        indent: 60,
         color: AppTokens.of(context).border,
       );
 }

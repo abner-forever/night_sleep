@@ -9,23 +9,47 @@ import '../../domain/sleep_stage.dart';
 import 'stage_style.dart';
 
 class SleepDuration extends StatelessWidget {
-  const SleepDuration({super.key, required this.hours, this.size = 38});
+  const SleepDuration(
+      {super.key,
+      required this.hours,
+      this.size = 38,
+      this.compactChinese = false});
 
   final double hours;
+  final bool compactChinese;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final minutes = (hours * 60).round();
-    final style = AppTheme.num(context, size: size, weight: FontWeight.w500);
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.end,
-      children: [
-        Text('${minutes ~/ 60}', style: style),
-        Text('h ', style: style.copyWith(fontSize: size * .49, height: 1.5)),
-        Text('${minutes % 60}', style: style),
-        Text('m', style: style.copyWith(fontSize: size * .49, height: 1.5)),
-      ],
+    final style = AppTheme.num(context,
+        sleepMetric: true, size: size, weight: FontWeight.w500);
+    final unit = style.copyWith(
+        fontSize: size * (compactChinese ? .25 : .4),
+        letterSpacing: 0,
+        color: AppTokens.of(context).textSecondary);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: MediaQuery.withNoTextScaling(
+          child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          if (!compactChinese || minutes >= 60) ...[
+            Text('${minutes ~/ 60}', style: style),
+            const SizedBox(width: 3),
+            Text(compactChinese ? '小时' : 'h', style: unit),
+          ],
+          if (!compactChinese || minutes % 60 != 0 || minutes == 0) ...[
+            if (!compactChinese || minutes >= 60) SizedBox(width: size * .13),
+            Text('${minutes % 60}', style: style),
+            const SizedBox(width: 3),
+            Text(compactChinese ? '分钟' : 'm', style: unit),
+          ],
+        ],
+      )),
     );
   }
 }
@@ -55,6 +79,7 @@ class SleepTimes extends StatelessWidget {
                 child: Text(
                   '${bedtime ? entry.bedtimeLabel : entry.wakeLabel} ${bedtime ? '入睡' : '起床'}',
                   style: AppTheme.num(context,
+                      sleepMetric: true,
                       size: size,
                       weight: FontWeight.w400,
                       color: tokens.textSecondary),
@@ -124,28 +149,32 @@ class SleepSummary extends StatelessWidget {
             children: [
               Text(
                 score?.toString() ?? '—',
+                textScaler: TextScaler.noScaling,
                 style: AppTheme.num(
                   context,
-                  size: 43,
-                  weight: FontWeight.w600,
-                  letterSpacing: -1.72,
+                  sleepMetric: true,
+                  size: 64,
+                  weight: FontWeight.w500,
                   color: tokens.textPrimary,
                 ),
               ),
               const SizedBox(width: 5),
               Text(
                 '/100',
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                textScaler: TextScaler.noScaling,
+                style: AppTheme.num(context,
+                    sleepMetric: true, size: 23, color: tokens.textSecondary),
               ),
               const SizedBox(width: 18),
-              Text(
+              Flexible(
+                  child: Text(
                 label,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: FontWeight.w600,
-                  color: score == null ? tokens.textMuted : tokens.accent,
+                  color: tokens.textSecondary,
                 ),
-              ),
+              )),
             ],
           ),
           const SizedBox(height: 22),
@@ -212,6 +241,7 @@ class _SummaryMetric extends StatelessWidget {
                 text: value,
                 style: AppTheme.num(
                   context,
+                  sleepMetric: unit == 'h',
                   size: 23,
                   weight: FontWeight.w600,
                   letterSpacing: -0.46,
@@ -274,23 +304,22 @@ class SleepStageSummary extends StatelessWidget {
           const SizedBox(width: 7),
           Flexible(
             child: Text(stage.label,
-                style: TextStyle(fontSize: 12, color: tokens.textSecondary)),
+                style: TextStyle(fontSize: 15, color: tokens.textSecondary)),
           ),
         ],
       );
       final duration = Text(
         total > 0 ? formatStageMinutes(minutes) : '—',
         style: AppTheme.num(context,
-            size: horizontal ? 16 : 12,
+            sleepMetric: true,
+            size: horizontal ? 17 : 15,
             weight: FontWeight.w500,
-            color: total > 0
-                ? (highContrastText ? tokens.textPrimary : tokens.accent)
-                : captionColor),
+            color: total > 0 ? tokens.textPrimary : captionColor),
       );
       final percent = Text(
         total > 0 ? '${(minutes / total * 100).round()}%' : '未测量',
         style: AppTheme.num(context,
-            size: 11, weight: FontWeight.w400, color: captionColor),
+            size: 13, weight: FontWeight.w400, color: captionColor),
       );
       return horizontal
           ? Expanded(
@@ -310,7 +339,10 @@ class SleepStageSummary extends StatelessWidget {
               child: Row(children: [
                 Expanded(flex: 5, child: label),
                 Expanded(flex: 4, child: duration),
-                Expanded(flex: 3, child: percent),
+                Expanded(
+                    flex: 3,
+                    child: Align(
+                        alignment: Alignment.centerRight, child: percent)),
               ]),
             );
     }
@@ -320,11 +352,11 @@ class SleepStageSummary extends StatelessWidget {
       children: [
         if (total > 0)
           Padding(
-            padding: const EdgeInsets.only(top: 20, bottom: 15),
+            padding: const EdgeInsets.only(top: 14, bottom: 15),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadii.ribbon),
               child: SizedBox(
-                height: 8,
+                height: 16,
                 child: Row(children: [
                   for (final stage in stages)
                     if (entry.minutesFor(stage) > 0)

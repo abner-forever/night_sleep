@@ -16,9 +16,10 @@ class Pressable extends StatefulWidget {
     super.key,
     required this.child,
     required this.onTap,
-    this.scale = 0.972,
     this.haptic = true,
-    this.showFeedbackFill = true,
+    this.showFeedbackFill = false,
+    this.pressedTint,
+    this.pressBuilder,
     this.semanticLabel,
     this.isButton = true,
     this.selected,
@@ -26,13 +27,34 @@ class Pressable extends StatefulWidget {
     this.feedbackRadius =
         const BorderRadius.all(Radius.circular(AppRadii.panel)),
     this.feedbackColor,
-  });
+  }) : _listRow = false;
+
+  /// 分组行共用外层裁剪，按压时只改变底色，不缩放行内容。
+  const Pressable.listRow({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.haptic = true,
+    this.semanticLabel,
+  })  : _listRow = true,
+        showFeedbackFill = true,
+        pressedTint = null,
+        pressBuilder = null,
+        isButton = true,
+        selected = null,
+        focusNode = null,
+        feedbackRadius = BorderRadius.zero,
+        feedbackColor = null;
 
   final Widget child;
   final VoidCallback? onTap;
-  final double scale;
+  final bool _listRow;
   final bool haptic;
   final bool showFeedbackFill;
+  final Color? pressedTint;
+
+  /// 实色按钮只过渡底色，避免整层透明让文字和图标一起泛灰。
+  final Widget Function(double press, Widget child)? pressBuilder;
   final String? semanticLabel;
   final bool isButton;
   final bool? selected;
@@ -84,11 +106,12 @@ class _PressableState extends State<Pressable>
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final focused = enabled && _focused;
     final tokens = AppTokens.of(context);
     final feedback = widget.feedbackColor ?? tokens.textPrimary;
     final hovered = enabled && _hovered;
+    final pressOpacity = widget._listRow ? .075 : .09;
+    final tint = widget.pressedTint;
     final highContrast = MediaQuery.highContrastOf(context);
 
     return Semantics(
@@ -119,40 +142,55 @@ class _PressableState extends State<Pressable>
           onTap: enabled ? _activate : null,
           child: AnimatedBuilder(
             animation: _pressAnimation,
-            child: widget.child,
+            child: widget._listRow ||
+                    tint != null ||
+                    widget.pressBuilder != null
+                ? widget.child
+                : FadeTransition(
+                    opacity: _pressAnimation.drive(Tween(begin: 1.0, end: .84)),
+                    child: widget.child,
+                  ),
             builder: (context, child) {
               final press = enabled ? _pressAnimation.value : 0.0;
               final hoverOpacity = hovered ? 0.06 : 0.0;
-              return Transform.scale(
-                scale: reduceMotion ? 1 : 1 - (1 - widget.scale) * press,
-                transformHitTests: false,
-                child: Stack(
-                  fit: StackFit.passthrough,
-                  children: [
+              return Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  if (widget.pressBuilder != null)
+                    widget.pressBuilder!(press, child!)
+                  else if (tint != null && (press > 0 || hovered))
+                    ColorFiltered(
+                      colorFilter: ColorFilter.mode(
+                        tint.withValues(
+                            alpha: hovered ? .45 + .55 * press : press),
+                        BlendMode.srcATop,
+                      ),
+                      child: child!,
+                    )
+                  else
                     child!,
-                    if (focused ||
-                        (widget.showFeedbackFill && (hovered || press > 0)))
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: widget.feedbackRadius,
-                              color: widget.showFeedbackFill
-                                  ? feedback.withValues(
-                                      alpha: hoverOpacity +
-                                          (0.12 - hoverOpacity) * press)
-                                  : null,
-                              border: focused
-                                  ? Border.all(
-                                      color: feedback,
-                                      width: highContrast ? 3 : 2)
-                                  : null,
-                            ),
+                  if (focused ||
+                      (widget.showFeedbackFill && (hovered || press > 0)))
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: widget.feedbackRadius,
+                            color: widget.showFeedbackFill
+                                ? feedback.withValues(
+                                    alpha: hoverOpacity +
+                                        (pressOpacity - hoverOpacity) * press)
+                                : null,
+                            border: focused
+                                ? Border.all(
+                                    color: feedback,
+                                    width: highContrast ? 3 : 2)
+                                : null,
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               );
             },
           ),
@@ -204,70 +242,97 @@ class AppButton extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final target = appButtonTarget(context);
     final enabled = onTap != null && !loading;
-    final foreground = foregroundColor ??
-        switch (variant) {
-          AppButtonVariant.filled => brandActionInk,
-          AppButtonVariant.destructive => tokens.danger,
-          _ => tokens.accent,
-        };
-    final background = backgroundColor ??
-        switch (variant) {
-          AppButtonVariant.filled => tokens.primaryActionFill,
-          AppButtonVariant.tonal => tokens.accentSoft,
-          AppButtonVariant.destructive => tokens.danger.withValues(alpha: 0.10),
-          _ => Colors.transparent,
-        };
+    final foreground = !enabled && !loading
+        ? tokens.textSecondary
+        : foregroundColor ??
+            switch (variant) {
+              AppButtonVariant.filled => brandActionInk,
+              AppButtonVariant.destructive => tokens.danger,
+              _ => tokens.textPrimary,
+            };
+    final background =
+        !enabled && !loading && variant == AppButtonVariant.filled
+            ? tokens.bgMuted
+            : backgroundColor ??
+                switch (variant) {
+                  AppButtonVariant.filled => tokens.primaryActionFill,
+                  AppButtonVariant.tonal ||
+                  AppButtonVariant.outlined =>
+                    tokens.bgCard,
+                  AppButtonVariant.destructive =>
+                    tokens.danger.withValues(alpha: 0.10),
+                  _ => Colors.transparent,
+                };
+    final textOnly = variant == AppButtonVariant.text && background.a == 0;
     final leadingIcon = loading
         ? AppLoadingIndicator(
             size: 16, color: foreground, semanticsLabel: '正在处理')
         : leading;
 
+    Widget surface(double press, Widget content) => ExcludeSemantics(
+          child: Opacity(
+            opacity: enabled || loading ? 1 : 0.55,
+            child: Container(
+              constraints: BoxConstraints(
+                  minWidth: target,
+                  minHeight: minHeight ??
+                      (variant == AppButtonVariant.filled
+                          ? NativeLayout.button
+                          : target)),
+              padding: padding,
+              decoration: BoxDecoration(
+                color: press == 0
+                    ? background
+                    : Color.lerp(
+                        background, tokens.primaryActionPressed, press),
+                borderRadius: appButtonRadius,
+                border: background.a > 0
+                    ? Border.all(
+                        color: tokens.glassBorder, width: NativeLayout.rim)
+                    : null,
+              ),
+              child: content,
+            ),
+          ),
+        );
+    final content = Align(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 7,
+        runSpacing: 4,
+        children: [
+          if (leadingIcon != null) leadingIcon,
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
+                .copyWith(color: foreground)
+                .merge(textStyle),
+          ),
+          if (trailing != null) trailing!,
+        ],
+      ),
+    );
+    final gold = enabled &&
+        variant == AppButtonVariant.filled &&
+        backgroundColor == null;
     return Pressable(
       onTap: enabled ? onTap : null,
       haptic: haptic,
       selected: selected,
       semanticLabel: semanticLabel ?? (loading ? '$label，正在处理' : label),
       feedbackRadius: appButtonRadius,
+      pressedTint: textOnly
+          ? (foreground == tokens.textPrimary
+              ? tokens.accentText
+              : tokens.textPrimary)
+          : null,
       feedbackColor: foreground,
-      child: ExcludeSemantics(
-        child: Opacity(
-          opacity: enabled || loading ? 1 : 0.55,
-          child: Container(
-            constraints: BoxConstraints(
-                minWidth: target, minHeight: minHeight ?? target),
-            padding: padding,
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: appButtonRadius,
-              border: variant == AppButtonVariant.outlined
-                  ? Border.all(color: tokens.border)
-                  : null,
-            ),
-            child: Align(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 7,
-                runSpacing: 4,
-                children: [
-                  if (leadingIcon != null) leadingIcon,
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: (Theme.of(context).textTheme.labelLarge ??
-                            const TextStyle())
-                        .copyWith(color: foreground)
-                        .merge(textStyle),
-                  ),
-                  if (trailing != null) trailing!,
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      pressBuilder: gold ? surface : null,
+      child: gold ? content : surface(0, content),
     );
   }
 }
@@ -318,7 +383,7 @@ class AppIconButton extends StatelessWidget {
                 borderRadius: appButtonRadius,
                 border: borderColor == null
                     ? null
-                    : Border.all(color: borderColor!),
+                    : Border.all(color: borderColor!, width: NativeLayout.rim),
               ),
               child: child,
             ),
@@ -375,24 +440,29 @@ class PrimaryAction extends StatelessWidget {
                 ? '$label，不可用，激活查看原因'
                 : null);
 
+    final centered =
+        leadingIcon == null && subtitle == null && trailing == null;
     final content = Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(19, 14, split ? 8 : 19, 14),
+      padding: EdgeInsetsDirectional.fromSTEB(19, 12, split ? 8 : 19, 12),
       child: Row(
         children: [
           if (leadingIcon != null) ...[leadingIcon, const SizedBox(width: 12)],
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: centered
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: brandActionInk,
-                    letterSpacing: -0.3,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: enabled || loading
+                        ? brandActionInk
+                        : tokens.textSecondary,
                   ),
                 ),
                 if (subtitle != null)
@@ -410,22 +480,29 @@ class PrimaryAction extends StatelessWidget {
       ),
     );
 
+    Widget surface(Widget child, [double press = 0]) => Container(
+          constraints: const BoxConstraints(minHeight: NativeLayout.button),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: enabled || loading
+                  ? Color.lerp(tokens.primaryActionFill,
+                      tokens.primaryActionPressed, press)
+                  : tokens.bgMuted,
+              border: Border.all(
+                  color: tokens.glassBorder, width: NativeLayout.rim),
+              borderRadius: appButtonRadius),
+          child: child,
+        );
+
     Widget press(Widget child) => Pressable(
           onTap: action,
           haptic: enabled,
-          scale: enabled ? 0.972 : 1,
           semanticLabel: buttonLabel,
           feedbackRadius: appButtonRadius,
           feedbackColor: brandActionInk,
+          pressBuilder: (progress, content) =>
+              split ? content : surface(content, progress),
           child: buttonLabel == null ? child : ExcludeSemantics(child: child),
-        );
-
-    Widget surface(Widget child) => Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-              color: tokens.primaryActionFill, borderRadius: appButtonRadius),
-          child: child,
         );
 
     return Semantics(
@@ -452,7 +529,7 @@ class PrimaryAction extends StatelessWidget {
                   ],
                 ),
               ))
-            : press(surface(content)),
+            : press(content),
       ),
     );
   }

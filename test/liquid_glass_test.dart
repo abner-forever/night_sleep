@@ -17,7 +17,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('可点击的玻璃面会回调，并带按下 / 回弹动画', (tester) async {
+  testWidgets('玻璃按钮按下时仅改变透明度，松开恢复并触发回调', (tester) async {
     var taps = 0;
     await pump(
       tester,
@@ -28,21 +28,26 @@ void main() {
       ),
     );
 
-    final transform = find.descendant(
-      of: find.byType(LiquidGlass),
-      matching: find.byWidgetPredicate(
-          (widget) => widget is Transform && !widget.transformHitTests),
-    );
-    double scale() => tester.widget<Transform>(transform).transform.entry(0, 0);
+    final label = find.text('玻璃');
+    final bounds = tester.getRect(label);
+    double opacity() => tester
+        .widget<FadeTransition>(find.descendant(
+          of: find.byType(LiquidGlass),
+          matching: find.byType(FadeTransition),
+        ))
+        .opacity
+        .value;
     final gesture =
         await tester.startGesture(tester.getCenter(find.text('玻璃')));
     await tester.pump(const Duration(milliseconds: 110));
-    expect(scale(), lessThan(1));
+    expect(tester.getRect(label), bounds);
+    expect(opacity(), lessThan(1));
 
     await gesture.up();
     await tester.pumpAndSettle();
     expect(taps, 1);
-    expect(scale(), 1);
+    expect(tester.getRect(label), bounds);
+    expect(opacity(), 1);
   });
 
   testWidgets('expandWidth = false 时贴着内容，不为父级撑满', (tester) async {

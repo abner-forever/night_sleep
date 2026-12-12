@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_sheet.dart'
-    show kPanelDismissFraction, kPanelDismissVelocity;
+    show SheetVisibility, kPanelDismissFraction, kPanelDismissVelocity;
 import '../../../../core/widgets/app_icons.dart';
 import '../../../sleep/presentation/widgets/noise_controls.dart';
 import '../night_style.dart';
@@ -58,6 +58,9 @@ class _NightNoiseRoute extends RawDialogRoute<void> {
           barrierDismissible: true,
           barrierLabel: '关闭白噪音设置',
           barrierColor: NightStyle.scrim,
+          // 保留入口展开动画，不叠加默认路由淡入。
+          transitionBuilder: (context, animation, secondaryAnimation, child) =>
+              child,
           transitionDuration:
               reduceMotion ? Duration.zero : AppDurations.sheetIn,
           pageBuilder: (context, animation, _) => Theme(
@@ -118,7 +121,7 @@ class _NightNoiseSheetHost extends StatefulWidget {
 }
 
 class _NightNoiseSheetHostState extends State<_NightNoiseSheetHost>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, SheetVisibility {
   /// 跟手位移（逻辑像素，正数向下）。
   ///
   /// **`unbounded`**：它不驱动动画进度，只被当「当前位移」读写——下拉时直接赋值，
@@ -262,6 +265,7 @@ class _NightNoiseSheet extends ConsumerWidget {
     final noise = ref.watch(noiseSessionControllerProvider);
     final remaining = noise.remainingLabel;
     final failure = noise.failure;
+    final labelSize = MediaQuery.textScalerOf(context).scale(13);
 
     return DecoratedBox(
       decoration: const BoxDecoration(
@@ -347,24 +351,23 @@ class _NightNoiseSheet extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
 
-                    // ── 三列网格：关闭 + 五种声音（正好两行） ────────────────
+                    // 大字号改为两列，给横排的图标与文字留足空间。
                     GridView(
                       padding: EdgeInsets.zero,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
+                        crossAxisCount: labelSize > 26 ? 2 : 3,
                         mainAxisSpacing: 8,
                         crossAxisSpacing: 8,
-                        mainAxisExtent: 64 +
-                            (MediaQuery.textScalerOf(context).scale(11) - 11)
-                                .clamp(0, double.infinity),
+                        mainAxisExtent: appButtonTarget(context) +
+                            (labelSize - 13).clamp(0, double.infinity),
                       ),
                       children: [
                         _NightNoiseTile(
                           label: '关闭',
                           icon: AppIcons.soundOff(
-                              size: 21,
+                              size: 17,
                               color: _tileInk(noise.activeId == null)),
                           selected: noise.activeId == null,
                           onTap: noise.stop,
@@ -373,7 +376,7 @@ class _NightNoiseSheet extends ConsumerWidget {
                           _NightNoiseTile(
                             label: option.label,
                             icon: option.icon(
-                                21, _tileInk(noise.activeId == option.id)),
+                                17, _tileInk(noise.activeId == option.id)),
                             selected: noise.activeId == option.id,
                             onTap: () => noise.select(option),
                           ),
@@ -392,7 +395,7 @@ class _NightNoiseSheet extends ConsumerWidget {
                           strokeWidth: 1.5),
                       child: VolumeSlider(
                         value: noise.volume,
-                        color: noise.activeOption?.color ?? tokens.accent,
+                        color: tokens.accent,
                         onChanged: noise.changeVolume,
                       ),
                     ),
@@ -407,10 +410,7 @@ class _NightNoiseSheet extends ConsumerWidget {
                           color: NightStyle.textHeading,
                           strokeWidth: 1.5),
                       trailing: remaining == null ? null : '剩余 $remaining',
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceEvenly,
-                        spacing: 6,
-                        runSpacing: 6,
+                      child: TimerOptions(
                         children: [
                           for (final minutes
                               in NoiseSessionController.timerChoices)
@@ -467,7 +467,7 @@ class _NightNoiseSheet extends ConsumerWidget {
 /// 提成顶层函数，是因为面板本体（图标）与格子小件（文字）都要用同一份映射——
 /// 各自内联一遍，选中态一旦调色就会漏掉其中一处。
 Color _tileInk(bool selected) =>
-    selected ? NightStyle.quickSoundSelectedInk : NightStyle.textMuted;
+    selected ? NightStyle.quickSoundSelectedInk : NightStyle.textHeading;
 
 /// `.sleep-sheet-handle` 那条 4px 横杠，**外加下拉关闭的手势**。
 ///
@@ -545,19 +545,21 @@ class _NightNoiseTile extends StatelessWidget {
                   : NightStyle.noiseTileIdleStroke,
             ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              icon,
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: _tileInk(selected),
-                ),
-              ),
-            ],
+          child: Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                icon,
+                Text(label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: _tileInk(selected),
+                    )),
+              ],
+            ),
           ),
         ),
       ),
@@ -585,7 +587,7 @@ class _NightBlock extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: NightStyle.fieldFill,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadii.panel),
         // 与音效格的描边同值，但那是 `.sleep-full-noise-grid button` 的另一条规则。
         border: Border.all(color: NightStyle.sheetFieldStroke),
       ),

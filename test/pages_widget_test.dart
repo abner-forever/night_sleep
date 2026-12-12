@@ -5,6 +5,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +18,7 @@ import 'package:night_sleep/core/theme/app_theme.dart';
 import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/app_basics.dart';
 import 'package:night_sleep/core/widgets/app_icons.dart';
+import 'package:night_sleep/core/widgets/atmosphere.dart';
 import 'package:night_sleep/core/widgets/app_menu_field.dart';
 import 'package:night_sleep/core/widgets/liquid_glass.dart';
 import 'package:night_sleep/core/widgets/glass_surface.dart';
@@ -25,6 +27,7 @@ import 'package:night_sleep/core/widgets/ios_controls.dart';
 import 'package:night_sleep/core/widgets/subpage.dart';
 import 'package:night_sleep/core/widgets/top_fade.dart';
 import 'package:night_sleep/features/home/presentation/home_page.dart';
+import 'package:night_sleep/features/home/presentation/widgets/sleep_hero.dart';
 import 'package:night_sleep/features/home/presentation/widgets/tonight_comfort.dart';
 import 'package:night_sleep/features/home/data/device_location.dart';
 import 'package:night_sleep/features/home/data/weather_service.dart';
@@ -55,7 +58,6 @@ import 'package:night_sleep/features/sleep/domain/sleep_entry.dart';
 import 'package:night_sleep/features/sleep/domain/sleep_quality.dart';
 import 'package:night_sleep/features/sleep/domain/sleep_score.dart';
 import 'package:night_sleep/features/sleep/domain/sleep_session.dart';
-import 'package:night_sleep/features/sleep/domain/sleep_stage.dart';
 import 'package:night_sleep/features/sleep/domain/sound_event.dart' as domain;
 import 'package:night_sleep/features/stats/presentation/all_sleep_data_page.dart';
 import 'package:night_sleep/features/stats/presentation/stats_page.dart';
@@ -368,7 +370,7 @@ void main() {
       );
 
   group('首页', () {
-    testWidgets('手机顶部 banner 显示当前时间、日期和星期', (tester) async {
+    testWidgets('手机有记录时顶部保留日期和星期，不重复系统时间', (tester) async {
       await pumpPage(
         tester,
         home(),
@@ -378,12 +380,12 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('home-clock')), findsOneWidget);
-      expect(find.text('21:08'), findsOneWidget);
+      expect(find.text('21:08'), findsNothing);
       expect(find.text('10 月 25 日'), findsOneWidget);
       expect(find.text('周日'), findsOneWidget);
     });
 
-    testWidgets('手机顶部 banner 显示天气服务返回的实况', (tester) async {
+    testWidgets('首页天气模块显示服务返回的实况', (tester) async {
       await pumpPage(
         tester,
         home(),
@@ -410,9 +412,32 @@ void main() {
       expect(find.text('上海'), findsOneWidget);
       expect(find.byKey(const ValueKey('home-weather-icon')), findsOneWidget);
       expect(find.text('⛅'), findsNothing);
-      expect(find.text('↑ 27°'), findsOneWidget);
-      expect(find.text('↓ 19°'), findsOneWidget);
-      expect(find.text('湿度 68%'), findsOneWidget);
+      for (final metric in ['最高 27°', '最低 19°', '湿度 68%']) {
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('home-comfort')),
+                matching: find.text(metric)),
+            findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('home-weather')),
+                matching: find.text(metric)),
+            findsNothing);
+      }
+      final weather =
+          tester.getRect(find.byKey(const ValueKey('home-weather')));
+      final score = tester.getRect(find.descendant(
+        of: find.byType(SleepHeroCard),
+        matching: find.text('82'),
+      ));
+      expect(weather.bottom, lessThan(score.top));
+      expect(
+          score.bottom,
+          lessThan(tester
+              .getTopLeft(find.byKey(const ValueKey('home-start-sleep')))
+              .dy));
+      expect(
+          score.center.dy, closeTo(tester.getCenter(find.text('睡眠评分')).dy, 1));
     });
 
     testWidgets('天气可用时给出「今晚怎么睡」的结论，并能在详情里开始入睡', (tester) async {
@@ -440,7 +465,7 @@ void main() {
       // 19° 这一档：不用开空调、中等厚度被子、湿度 68% 睡前除湿。
       expect(find.byKey(const ValueKey('home-comfort')), findsOneWidget);
       expect(find.text('今晚怎么睡'), findsOneWidget);
-      expect(find.text('不用开空调，盖中等厚度的被子'), findsOneWidget);
+      expect(find.text('不用开'), findsOneWidget);
       expect(find.text('中等厚度，4–5 斤'), findsOneWidget);
       expect(find.text('睡前除湿 1 小时'), findsOneWidget);
 
@@ -462,6 +487,10 @@ void main() {
 
       // 详情里每条都带依据，底部那颗按钮真的接到开始入睡。
       final sheet = find.byType(TonightComfortSheet);
+      for (final item in ['不用开空调，盖中等厚度的被子', '最高 27°', '最低 19°', '湿度 68%']) {
+        expect(find.descendant(of: sheet, matching: find.text(item)),
+            findsOneWidget);
+      }
       final topic = find.descendant(of: sheet, matching: find.text('被子'));
       final action =
           find.descendant(of: sheet, matching: find.text('中等厚度，4–5 斤'));
@@ -495,7 +524,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('home-weather')), findsNothing);
       expect(find.byKey(const ValueKey('home-comfort')), findsNothing);
-      expect(find.text('21:08'), findsOneWidget);
+      expect(find.text('21:08'), findsNothing);
     });
 
     testWidgets('宽屏在等待天气和定位失败时都只显示时间和日期', (tester) async {
@@ -543,9 +572,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('多云 · '), findsOneWidget);
       expect(find.textContaining('null'), findsNothing);
+      expect(find.textContaining('缺少湿度数据'), findsOneWidget);
+      expect(find.text('空气'), findsNothing);
+      await tester.tap(find.descendant(
+          of: find.byType(TonightComfortSheet), matching: find.text('关闭')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TonightComfortSheet), findsNothing);
     });
 
-    testWidgets('宽屏顶部同样显示时间和天气', (tester) async {
+    testWidgets('宽屏顶部保留时间并展示天气', (tester) async {
       await pumpPage(
         tester,
         home(),
@@ -625,7 +660,7 @@ void main() {
           ),
         );
 
-        final time = find.text('21:08');
+        final time = find.byKey(const ValueKey('home-clock'));
         final weather = find.byKey(const ValueKey('home-weather'));
         final timeRect = tester.getRect(time);
         final weatherRect = tester.getRect(weather);
@@ -710,7 +745,7 @@ void main() {
       }
     });
 
-    testWidgets('手机夜景头部底边渐隐到页面底色', (tester) async {
+    testWidgets('手机首页雾层底边渐隐到页面底色', (tester) async {
       await pumpPage(
         tester,
         home(),
@@ -738,39 +773,32 @@ void main() {
             Theme(
               data: (dark ? AppTheme.dark() : AppTheme.light())
                   .copyWith(platform: TargetPlatform.iOS),
-              child: home(),
+              child: Atmosphere(scenic: true, child: home()),
             ),
             entries: await demoEntries(),
             surface: Size(wide ? 1024 : 430, 932),
           );
           final scroll = find.byType(Scrollable).last;
-          final background = find.byKey(const ValueKey('home-pull-background'));
-          expect(background, findsNothing);
+          final background = find.byType(Atmosphere);
+          final viewport = tester.getRect(background);
+          expect(viewport, Rect.fromLTWH(0, 0, wide ? 1024 : 430, 932));
           final gesture = await tester.startGesture(tester.getCenter(scroll));
           await gesture.moveBy(const Offset(0, 300));
           await tester.pump();
           final position = tester.state<ScrollableState>(scroll).position;
           expect(position.pixels, lessThan(position.minScrollExtent));
-          if (wide) {
-            expect(background, findsNothing);
-          } else {
-            final gap = tester.getRect(background);
-            final header = tester
-                .getRect(find.byKey(const ValueKey('home-header-background')));
-            expect(gap.top, 0);
-            expect(gap.left, 0);
-            expect(gap.right, 430);
-            expect(gap.bottom, closeTo(header.top + 1, 1));
-          }
+          expect(tester.getRect(background), viewport);
+          expect(tester.getTopLeft(find.byKey(const ValueKey('home-clock'))).dy,
+              greaterThan(-position.pixels));
           await gesture.up();
           await tester.pump();
           await tester.pump(const Duration(seconds: 2));
           await tester.pump();
           expect(position.pixels, closeTo(position.minScrollExtent, 1));
-          expect(background, findsNothing);
+          expect(tester.getRect(background), viewport);
           await tester.drag(scroll, const Offset(0, -250));
           await tester.pump(const Duration(seconds: 1));
-          expect(background, findsNothing);
+          expect(tester.getRect(background), viewport);
           expect(tester.takeException(), isNull);
         });
       }
@@ -802,6 +830,17 @@ void main() {
       // 8h05m on the newest demo night.
       expect(find.text('8'), findsWidgets);
       expect(find.text('5'), findsWidgets);
+      final hero = find.byType(SleepHeroCard);
+      for (final label in ['8', '5', '${entries.first.bedtimeLabel} 入睡']) {
+        final text = tester.widget<Text>(
+          find.descendant(of: hero, matching: find.text(label)),
+        );
+        expect(text.style?.fontFamily, AppTheme.sleepDigits);
+      }
+      final score = tester.widget<Text>(
+        find.descendant(of: hero, matching: find.text('82')),
+      );
+      expect(score.style?.fontFamily, AppTheme.sleepDigits);
       // Hypnogram legend uses the design's stage labels.
       expect(find.text('深睡'), findsWidgets);
       expect(find.text('浅睡'), findsWidgets);
@@ -818,20 +857,21 @@ void main() {
       );
 
       expect(find.text('最近一次睡眠'), findsOneWidget);
-      expect(find.text(latest.dateLabel), findsOneWidget);
-      expect(find.text('与前 1 条记录的平均时长基本持平'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(SleepHeroCard),
+              matching: find.text(latest.shortDateLabel)),
+          findsOneWidget);
+      expect(find.text('与上一次基本持平'), findsOneWidget);
       expect(find.text('最近 2 条平均时长'), findsOneWidget);
       expect(find.text('昨夜睡眠'), findsNothing);
       expect(find.text('睡眠良好'), findsNothing);
     });
 
-    testWidgets('手写记录没有阶段数据时，卡片保留结构并说明原因', (tester) async {
-      // A hand-logged night has no hypnogram. The prototype's card always has
-      // one, so dropping the block left the card looking half-built; filling it
-      // with numbers would have meant inventing a distribution.
+    testWidgets('短时睡眠省略零小时，未测量的阶段和声音不占首页', (tester) async {
       await SleepRepository(database).save(
         id: 'manual-1',
-        startAtUtc: DateTime(2026, 9, 26, 23, 0).toUtc(),
+        startAtUtc: DateTime(2026, 9, 27, 6, 40).toUtc(),
         endAtUtc: DateTime(2026, 9, 27, 7, 0).toUtc(),
         timeZoneId: 'UTC',
         quality: SleepQuality.good,
@@ -842,24 +882,18 @@ void main() {
       await pumpPage(tester, home(), entries: entries);
 
       expect(find.text('最近一次睡眠'), findsOneWidget);
-      // The three stage tiles are present but explicitly empty.
-      for (final stage in SleepStageType.charted) {
-        expect(find.text(stage.label), findsWidgets,
-            reason: '应保留 ${stage.label} 位置');
-      }
-      expect(find.text('—'), findsNWidgets(3), reason: '未测量应显示破折号而不是数字');
-      expect(find.textContaining('没有睡眠阶段数据'), findsOneWidget);
-      // 「零片段」是真实结论，但它**不等于**「检测过、结果安静」——后半句把
-      // 「录过没听到」与「根本没录」说成了同一件事，使用方就曾被它误导
-      // （他在 iPad 上以为录音开着，界面却像检测完了一样下了「安静」的结论）。
-      expect(find.textContaining('无声音片段'), findsWidgets);
+      expect(find.text('20'), findsWidgets);
+      expect(find.text('分钟'), findsOneWidget);
+      expect(find.text('小时'), findsNothing);
+      expect(find.text('睡眠阶段'), findsNothing);
+      expect(find.textContaining('无声音片段'), findsNothing);
       expect(find.textContaining('全程安静'), findsNothing,
           reason: '不许再下那个没有依据的「安静」结论');
     });
 
-    testWidgets('演示数据存在时给出可清除的来源提示', (tester) async {
+    testWidgets('首页展示样例时不重复显示来源提示', (tester) async {
       await pumpPage(tester, home(), entries: await demoEntries());
-      expect(find.textContaining('正在显示演示数据'), findsOneWidget);
+      expect(find.textContaining('正在显示演示数据'), findsNothing);
     });
 
     testWidgets('没有会话时主按钮是「进入睡眠模式」', (tester) async {
@@ -982,6 +1016,13 @@ void main() {
 
       expect(find.byType(SleepEventPicker), findsOneWidget);
       expect(find.byKey(const ValueKey('log-event-calm')), findsOneWidget);
+      final save = tester.getRect(find.widgetWithText(AppButton, '保存记录'));
+      final notes = tester.getRect(find.byType(TextField));
+      expect(save.left, closeTo(notes.left, 1));
+      expect(save.right, closeTo(notes.right, 1));
+      expect(save.height, greaterThanOrEqualTo(NativeLayout.button));
+      expect(
+          tester.getCenter(find.text('保存记录')).dx, closeTo(save.center.dx, 1));
 
       await tester.tap(find.text('打鼾'));
       await tester.pump();
@@ -1181,10 +1222,24 @@ void main() {
           expect(action.right, closeTo(width - title.left, 1));
           expect(action.center.dy, closeTo(title.center.dy, 1));
           expect(period.left, closeTo(title.left, 1));
-          expect(period.right, lessThan(action.right));
+          expect(period.right, closeTo(action.right, 1));
           expect(find.textContaining('质量良好'), findsNothing);
+          final other = tester.widget<AnimatedContainer>(find.descendant(
+            of: find.byKey(statsDurationBarKey('r1')),
+            matching: find.byType(AnimatedContainer),
+          ));
+          final fill = (other.decoration! as BoxDecoration).color!;
+          expect(fill.b, greaterThan(fill.g));
+          expect(fill.g, greaterThan(fill.r));
           await tester.tap(find.byKey(statsDurationBarKey('r0')));
           await tester.pumpAndSettle();
+          final bar = find.descendant(
+            of: find.byKey(statsDurationBarKey('r0')),
+            matching: find.byType(AnimatedContainer),
+          );
+          expect(
+              tester.getRect(find.byKey(statsSelectedDurationLabelKey)).bottom,
+              lessThan(tester.getRect(bar).top));
           expect(find.text('质量良好 · 打鼾 · 梦话'), findsOneWidget);
           final detail = find.widgetWithText(
             AppButton,
@@ -1210,8 +1265,42 @@ void main() {
       await pumpPage(tester, const StatsPage(), entries: await demoEntries());
 
       expect(find.text('本周睡眠评分'), findsOneWidget);
+      expect(
+          tester.widget<Text>(find.text('/100')).style?.fontFamily, 'DINCond');
       expect(find.textContaining('不构成医疗建议'), findsWidgets);
       expect(find.text('梦话记录'), findsOneWidget);
+    });
+
+    testWidgets('小屏和横屏大字号下图表可选且减少动效', (tester) async {
+      for (final size in [
+        const Size(375, 812),
+        const Size(812, 375),
+        const Size(1194, 834)
+      ]) {
+        await pumpPage(
+            tester,
+            Builder(
+                builder: (context) => MediaQuery(
+                      data: MediaQuery.of(context).copyWith(
+                          disableAnimations: true,
+                          textScaler: const TextScaler.linear(3.2)),
+                      child: StatsPage(key: UniqueKey()),
+                    )),
+            surface: size,
+            entries: [for (var i = 0; i < 7; i++) _nightDaysAgo(i)]);
+        final bar = find.byKey(statsDurationBarKey('r1'));
+        await tester.scrollUntilVisible(bar, 160,
+            scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+        await tester.tap(bar);
+        await tester.pumpAndSettle();
+        final label = find.descendant(
+            of: find.byKey(statsSelectedDurationLabelKey),
+            matching: find.byType(AnimatedPositioned));
+        expect(
+            tester.widget<AnimatedPositioned>(label).duration, Duration.zero);
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('14 天与 30 天在手机宽度上不溢出', (tester) async {
@@ -1236,7 +1325,7 @@ void main() {
       final chartStack = tester.widget<Stack>(
         find.byKey(statsDurationChartKey),
       );
-      expect(chartStack.clipBehavior, Clip.none, reason: '首尾柱描边不能被绘图区裁切');
+      expect(chartStack.clipBehavior, Clip.none, reason: '首尾柱标签不能被绘图区裁切');
 
       await tester.tap(find.byKey(statsDurationBarKey('r29')));
       await tester.pumpAndSettle();
@@ -1251,9 +1340,10 @@ void main() {
           matching: find.byType(AnimatedContainer),
         ),
       );
-      final border =
-          (selectedBar.decoration! as BoxDecoration).border! as Border;
-      expect(border.top.width, 1.25, reason: '选中描边应贴在柱体实际高度外');
+      final decoration = selectedBar.decoration! as BoxDecoration;
+      expect(decoration.color, AppTokens.light.durationBarPalette[4]);
+      expect(decoration.border, isNull);
+      expect(selectedBar.child, isNotNull);
       expect(
         find.descendant(
           of: find.byKey(statsSelectedDurationLabelKey),
@@ -1486,14 +1576,37 @@ void main() {
       }
       for (final (label, status) in [
         ('外观', '跟随系统'),
-        ('睡眠设置', '目标 8 小时'),
-        ('睡眠洞察', '未填 API Key'),
+        ('睡眠设置', '8 小时'),
+        ('睡眠洞察', '未配置'),
       ]) {
         final labelRect = tester.getRect(find.text(label));
         final statusRect = tester.getRect(find.text(status));
         expect(statusRect.left, greaterThan(labelRect.right));
         expect(statusRect.center.dy, closeTo(labelRect.center.dy, 1));
       }
+    });
+
+    testWidgets('窄屏半小时目标与缓存读数完整显示，按压首行不缩放', (tester) async {
+      await pumpPage(tester, const SettingsPage(),
+          appSettings: settings(goalMinutes: 630),
+          overrides: [
+            appCacheProvider.overrideWithValue(_FakeAppCache(bytes: 795340))
+          ],
+          surface: const Size(320, 950));
+      for (final label in ['10.5 小时', '777 KB', '未配置']) {
+        final text = tester.renderObject<RenderParagraph>(find.text(label));
+        expect(text.didExceedMaxLines, isFalse);
+      }
+      final title = find.text('外观');
+      final before = tester.getRect(title);
+      final finger = await tester.startGesture(before.center);
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(tester.getRect(title), before);
+      final row =
+          find.ancestor(of: title, matching: find.byType(Pressable)).first;
+      expect(tester.widget<Pressable>(row).feedbackRadius, BorderRadius.zero);
+      await finger.cancel();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('窄屏深色大字与宽屏浅色均保留右侧状态', (tester) async {
@@ -1518,6 +1631,13 @@ void main() {
         );
         final title = tester.getRect(find.text('外观'));
         final status = tester.getRect(find.text('跟随系统'));
+        final row = find
+            .ancestor(of: find.text('外观'), matching: find.byType(IosListItem))
+            .first;
+        final arrow =
+            find.descendant(of: row, matching: find.byType(SvgPicture)).last;
+        expect(tester.getSize(arrow).height, greaterThanOrEqualTo(22));
+        expect(tester.getRect(arrow).left, greaterThan(status.right));
         expect(status.left, greaterThan(title.right));
         expect(status.center.dy, closeTo(title.center.dy, 1));
         expect(status.right, lessThan(width));
@@ -1534,7 +1654,7 @@ void main() {
       );
 
       expect(find.text('清除缓存'), findsOneWidget);
-      expect(find.textContaining('7.0 MB'), findsOneWidget);
+      expect(find.textContaining('7 MB'), findsOneWidget);
 
       await tester.tap(find.text('清除缓存'));
       await tester.pumpAndSettle();
@@ -1554,7 +1674,7 @@ void main() {
       // 清除结果必须落在这一行上：提示条挂在 AppScaffold，而这里只挂了页面本身，
       // 断言「清完之后这一行不再谎报占用」才是这条用例真正要守的东西。
       expect(find.text('暂无缓存'), findsOneWidget);
-      expect(find.textContaining('7.0 MB'), findsNothing);
+      expect(find.textContaining('7 MB'), findsNothing);
     });
 
     testWidgets('清除缓存：取消（或点蒙层）之后一个文件都不删', (tester) async {
@@ -1572,7 +1692,7 @@ void main() {
 
       expect(cache.cleared, isFalse, reason: '点了取消还删，等于没有这道闸');
       expect(
-        find.textContaining('7.0 MB'),
+        find.textContaining('7 MB'),
         findsOneWidget,
         reason: '取消之后占用读数必须原样留着',
       );
@@ -1603,7 +1723,7 @@ void main() {
     testWidgets('睡眠洞察在右侧显示密钥未填写', (tester) async {
       await pumpPage(tester, const SettingsPage());
 
-      expect(find.text('未填 API Key'), findsOneWidget);
+      expect(find.text('未配置'), findsOneWidget);
     });
 
     testWidgets('填好密钥后更新睡眠洞察的状态', (tester) async {
@@ -1616,8 +1736,8 @@ void main() {
         ],
       );
 
-      expect(find.text('已填 API Key'), findsOneWidget);
-      expect(find.text('未填 API Key'), findsNothing);
+      expect(find.text('已配置'), findsOneWidget);
+      expect(find.text('未配置'), findsNothing);
     });
 
     testWidgets('版本号取自构建信息而不是写死的常量', (tester) async {
@@ -1728,6 +1848,16 @@ void main() {
               expect(tester.getRect(back), initialBack);
               expect(tester.getRect(band).height, topInset + toolbarHeight);
               expect(tester.widget<Opacity>(band).opacity, 1);
+              final mask =
+                  find.descendant(of: band, matching: find.byType(ShaderMask));
+              expect(
+                  tester.widget<ShaderMask>(mask).blendMode, BlendMode.dstIn);
+              expect(
+                  find.descendant(
+                      of: mask, matching: find.byType(BackdropFilter)),
+                  findsOneWidget);
+              expect(tester.getRect(mask).bottom,
+                  greaterThan(tester.getRect(band).bottom));
               expect(tester.takeException(), isNull);
             }
           });
@@ -1962,7 +2092,7 @@ void main() {
       // 产品红线：副标题不许声称能自动检测打鼾 / 梦话（那是我们没有的能力）。
       // 旧那句「尚未接入录音」在录音接上之后成了假话，也必须消失。
       expect(find.textContaining('尚未接入录音'), findsNothing);
-      expect(find.text('有声响的片段仅存本机，可在睡眠记录中试听和标注'), findsOneWidget);
+      expect(find.text('仅在本机保存声音片段'), findsOneWidget);
       expect(find.textContaining('检测打鼾、梦话并生成洞察'), findsNothing);
     });
 
@@ -2296,10 +2426,7 @@ void main() {
       expect(tester.getSize(fade).height, 144);
     });
 
-    testWidgets('手机横屏（窄而矮）：侧边栏不溢出，中段那一列可以滚', (tester) async {
-      // 844×390：宽度过了 768 的断点，于是走侧边栏；可高度只剩 390。头部的 logo 块、
-      // 中段四条导航、底部的助眠音效卡三段加起来比这高时，中段必须让得开——它现在
-      // 是可以滚的（用户报的「左下角白噪音处有黑黄警告条」就是这里撑破了）。
+    testWidgets('手机横屏时悬浮导航与音效入口不溢出', (tester) async {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
@@ -2316,15 +2443,19 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pumpWithOverrides(tester, const AppScaffold(), surface: entry.$2);
         // 溢出以异常形式抛出。
-        expect(tester.takeException(), isNull, reason: '${entry.$1} 侧边栏溢出');
+        expect(tester.takeException(), isNull, reason: '${entry.$1} 导航溢出');
       }
 
-      // 四条导航仍然都在（滚得到，不是被裁掉）。
+      // 四个标签和独立的音效入口都应可点。
       for (final label in ['首页', '回顾', '统计', '设置']) {
         expect(find.text(label), findsWidgets, reason: '少了「$label」');
       }
-      expect(find.text('助眠音效'), findsWidgets, reason: '底部那张卡仍在');
-      expect(tester.getTopLeft(find.text('助眠音效').first).dx, lessThan(220));
+      final action = find.byKey(const ValueKey('wide-noise-action'));
+      expect(action.hitTestable(), findsOneWidget);
+      expect(tester.getSize(action), const Size.square(62));
+      await tester.tap(action);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('自然'), findsOneWidget);
     });
   });
 

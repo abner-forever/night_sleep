@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/app/noise_session.dart';
 import 'package:night_sleep/core/database/app_database.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/widgets/app_sheet.dart';
 import 'package:night_sleep/features/session/presentation/night_scene.dart';
 import 'package:night_sleep/features/session/presentation/sheets/night_noise_sheet.dart';
 import 'package:night_sleep/features/session/presentation/widgets/night_scene_picker.dart';
@@ -262,6 +263,7 @@ void main() {
   testWidgets('点「完成」关掉弹窗，白噪音继续响', (tester) async {
     final player = _SheetFakeNoisePlayer();
     await pumpNoiseSheet(tester, player: player);
+    expect(openSheetCount.value, 1);
 
     await tester.tap(find.text('溪流'));
     await tester.pumpAndSettle();
@@ -271,6 +273,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('白噪音设置'), findsNothing);
+    expect(openSheetCount.value, 0);
     // 关掉弹窗**不**停声音——播放器挂在 app 级的控制器上，生命周期比这层弹窗长。
     expect(player.calls.where((c) => c == 'stop'), isEmpty);
   });
@@ -315,7 +318,14 @@ void main() {
 
         expect(firstTile.top - header.bottom, closeTo(10, 0.01));
         expect(volume.top - lastTile.bottom, closeTo(12, 0.01));
-        expect(tester.getSize(grid).height, 64 * 2 + 8);
+        expect(firstTile.height, inInclusiveRange(44, 48));
+        expect(tester.getSize(grid).height, firstTile.height * 2 + 8);
+        final timers = find.byType(TimerChip);
+        expect(timers, findsNWidgets(4));
+        for (final chip in timers.evaluate()) {
+          expect(tester.getSize(find.byWidget(chip.widget)).height,
+              firstTile.height);
+        }
         final note = tester.getRect(find.textContaining('退到后台或锁屏后声音会停'));
         expect(size.height - note.bottom, closeTo(34 + 12, 0.01));
         expect(find.text('60m').hitTestable(), findsOneWidget);
@@ -323,6 +333,18 @@ void main() {
       });
     }
   }
+
+  testWidgets('窄屏大字号的音效选项自适应为两列', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpNoiseSheet(tester, size: const Size(320, 740));
+    final grid = tester.widget<GridView>(find.byType(GridView));
+    expect(
+        (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+            .crossAxisCount,
+        2);
+    expect(tester.takeException(), isNull);
+  });
 
   /// 弹窗现在是**入睡前那一屏**的唯一白噪音入口，但控制器本身与弹窗无关：
   /// 下面两条钉的是控制器怎么跟播放器和会话行打交道。
@@ -448,6 +470,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('白噪音设置'), findsNothing);
+      expect(openSheetCount.value, 0);
     });
   });
 

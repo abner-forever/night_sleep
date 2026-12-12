@@ -75,26 +75,30 @@ class SettingsPage extends ConsumerWidget {
           quiet: true,
           children: [
             _NavRow(
-              icon: FeatureIcon.appearance.build(color: tokens.accentViolet),
+              icon: FeatureIcon.appearance
+                  .build(size: 18, color: tokens.textSecondary),
               title: '外观',
               trailing: Text(AppearanceSettingsPage.labelFor(themeMode)),
               onTap: () => context.go('/settings/appearance'),
             ),
             _NavRow(
-              icon: FeatureIcon.sleep.build(color: tokens.accent),
+              icon: FeatureIcon.sleep
+                  .build(size: 18, color: tokens.textSecondary),
               title: '睡眠设置',
-              trailing: Text('目标 $goalLabel 小时'),
+              trailing: Text('$goalLabel 小时',
+                  style: const TextStyle(fontFamily: AppTheme.sleepDigits)),
               onTap: () => context.go('/settings/sleep'),
             ),
             _NavRow(
-              icon: FeatureIcon.compass.build(color: tokens.good),
+              icon: FeatureIcon.compass
+                  .build(size: 18, color: tokens.textSecondary),
               title: '罗盘',
               onTap: () => context.go('/settings/compass'),
             ),
             if (showWeatherLocation) const _WeatherLocationRow(),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: NativeLayout.gap),
 
         // ── 数据与智能 ──────────────────────────────────────────────────────
         const SectionHeader('数据与智能'),
@@ -102,19 +106,21 @@ class SettingsPage extends ConsumerWidget {
           quiet: true,
           children: [
             _NavRow(
-              icon: FeatureIcon.wearable.build(color: tokens.accentBlue),
+              icon: FeatureIcon.wearable
+                  .build(size: 18, color: tokens.textSecondary),
               title: '睡眠数据导入',
               onTap: () => context.go('/settings/import'),
             ),
             _NavRow(
-              icon: FeatureIcon.insights.build(color: tokens.accentViolet),
+              icon: FeatureIcon.insights
+                  .build(size: 18, color: tokens.textSecondary),
               title: '睡眠洞察',
-              trailing: Text(insightKeySet ? '已填 API Key' : '未填 API Key'),
+              trailing: Text(insightKeySet ? '已配置' : '未配置'),
               onTap: () => context.go('/settings/insight'),
             ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: NativeLayout.gap),
 
         // ── 数据与隐私 ──────────────────────────────────────────────────────
         const SectionHeader('数据与隐私'),
@@ -122,12 +128,14 @@ class SettingsPage extends ConsumerWidget {
           quiet: true,
           children: [
             _NavRow(
-              icon: FeatureIcon.backup.build(color: tokens.good),
+              icon: FeatureIcon.backup
+                  .build(size: 18, color: tokens.textSecondary),
               title: '睡眠数据管理',
               onTap: () => context.go('/settings/export'),
             ),
             _NavRow(
-              icon: FeatureIcon.logs.build(color: tokens.accent),
+              icon:
+                  FeatureIcon.logs.build(size: 18, color: tokens.textSecondary),
               title: '运行日志',
               onTap: () => context.go('/settings/event-log'),
             ),
@@ -136,7 +144,7 @@ class SettingsPage extends ConsumerWidget {
             const _ClearCacheRow(),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: NativeLayout.gap),
 
         // ── 关于 ────────────────────────────────────────────────────────────
         const SectionHeader('关于'),
@@ -145,7 +153,7 @@ class SettingsPage extends ConsumerWidget {
           children: [
             _NavRow(
               icon: AppIcons.about(
-                  size: 18, color: tokens.accent, strokeWidth: 1.7),
+                  size: 18, color: tokens.textSecondary, strokeWidth: 1.7),
               title: '夜深',
               trailing: const _VersionLabel(),
               onTap: () => context.go('/settings/about'),
@@ -315,7 +323,11 @@ class _ClearCacheRowState extends ConsumerState<_ClearCacheRow> {
     if (_failed) return '暂时读不到占用';
     final bytes = _bytes ?? 0;
     if (bytes == 0) return '暂无缓存';
-    return formatCacheSize(bytes);
+    // 列表只展示紧凑读数，清理结果仍用完整精度。
+    if (bytes >= 1024 && bytes < 1024 * 1024) {
+      return '${(bytes / 1024).round()} KB';
+    }
+    return formatCacheSize(bytes).replaceFirst('.0 MB', ' MB');
   }
 
   @override
@@ -347,54 +359,41 @@ class _NavRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final titleColor = Theme.of(context).brightness == Brightness.light
-        ? colorMix(Colors.black, 0.12, tokens.textPrimary)
-        : tokens.textPrimary;
     return IosListItem(
       haptic: false,
       onTap: onTap,
       child: Row(
         children: [
-          SizedBox(width: 25, height: 27, child: Center(child: icon)),
+          SizedBox(width: 30, height: 30, child: Center(child: icon)),
           const SizedBox(width: 12),
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 8,
+              overflowSpacing: 2,
               children: [
-                Flexible(
-                  flex: 3,
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: titleColor,
-                    ),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w400,
+                    color: tokens.textPrimary,
                   ),
                 ),
-                if (trailing != null) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    flex: 2,
-                    child: DefaultTextStyle.merge(
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(fontSize: 12, color: tokens.textMuted),
-                      child: trailing!,
-                    ),
+                if (trailing != null)
+                  DefaultTextStyle.merge(
+                    style: AppTheme.num(context,
+                        size: 15,
+                        weight: FontWeight.w400,
+                        color: tokens.textSecondary),
+                    child: trailing!,
                   ),
-                ],
               ],
             ),
           ),
           if (onTap != null) ...[
             const SizedBox(width: 6),
-            AppIcons.chevronRight(
-              size: 18,
-              color: tokens.textMuted,
-              strokeWidth: 2,
-            ),
+            AppIcons.disclosure(tokens.textMuted),
           ],
         ],
       ),

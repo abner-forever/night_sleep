@@ -175,8 +175,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                               color: tokens.accent,
                               semanticsLabel: '正在检查更新'))
                     else
-                      AppIcons.chevronRight(
-                          size: 18, color: tokens.textMuted, strokeWidth: 2),
+                      AppIcons.disclosure(tokens.textMuted),
                   ],
                 ),
               ),

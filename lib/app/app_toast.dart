@@ -89,8 +89,7 @@ class _ToastOverlayState extends ConsumerState<ToastOverlay> {
                   final hasBottomBar = widget.router?.routerDelegate
                               .currentConfiguration.last.matchedLocation ==
                           '/' &&
-                      openSheetCount.value == 0 &&
-                      MediaQuery.sizeOf(context).width < kWideLayoutBreakpoint;
+                      openSheetCount.value == 0;
                   final bottom = math.max(
                     MediaQuery.viewInsetsOf(context).bottom + 12,
                     hasBottomBar

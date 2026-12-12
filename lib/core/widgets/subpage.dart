@@ -50,11 +50,10 @@ class SubpageBackButton extends StatelessWidget {
         child: LiquidGlass(
           semanticLabel: semanticLabel,
           onTap: onTap,
-          blur: 0,
-          rimOpacity: 0.65,
-          shadow: const [],
+          blur: NativeLayout.blur,
+          shadow: tokens.quietShadow,
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          tint: tokens.bgRaised,
+          tint: tokens.bgCard,
           child: AppIcons.chevronLeft(
             size: 21,
             color: tokens.textPrimary,
@@ -86,7 +85,7 @@ class Subpage extends StatelessWidget {
     super.key,
     required this.title,
     required this.children,
-    this.maxContentWidth = 720,
+    this.maxContentWidth = NativeLayout.panelWidth,
     this.action,
     this.footer,
   });
@@ -131,8 +130,8 @@ class Subpage extends StatelessWidget {
     final isWide = width >= kWideLayoutBreakpoint;
     final horizontal = isWide ? 36.0 : 20.0;
 
-    // 内容仍是「最宽 720、居中」，只是把限宽从 `ConstrainedBox` 换成了左右留白，
-    // 好让吸顶条的玻璃底板可以铺满整个宽度（含状态栏背后），不被 720 截断。
+    // 内容仍是「最宽 560、居中」，只是把限宽从 `ConstrainedBox` 换成了左右留白，
+    // 好让吸顶条的玻璃底板可以铺满整个宽度（含状态栏背后），不被限宽 截断。
     final sideInset =
         (width - math.min(maxContentWidth, width)) / 2 + horizontal;
 
@@ -180,6 +179,62 @@ class Subpage extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// 吸顶时，标题背后保持清晰，模糊和底色一起向正文淡出。
+/// 渐隐延伸到导航行之外，不增加布局高度，也不拦截下方的触摸。
+class NavigationBackdrop extends StatelessWidget {
+  const NavigationBackdrop({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = AppTokens.of(context).bgBase;
+    return IgnorePointer(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            bottom: -24,
+            // 遮罩必须包住滤镜，否则即使填充透明，模糊仍有一条硬边。
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black,
+                  Colors.black,
+                  Color(0xB8000000),
+                  Colors.transparent,
+                ],
+                stops: [0, .68, .84, 1],
+              ).createShader(rect),
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          base.withValues(alpha: .96),
+                          base,
+                          base.withValues(alpha: .75),
+                          base.withValues(alpha: 0),
+                        ],
+                        stops: const [0, .65, .82, 1],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -244,25 +299,7 @@ class _SubpageHeaderDelegate extends SliverPersistentHeaderDelegate {
               opaqueBand ? (collapse > 0 || overlapsContent ? 1 : 0) : collapse,
           child: opaqueBand
               ? ColoredBox(color: tokens.bgBase)
-              : ClipRect(
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            tokens.bgBase.withValues(alpha: 0.94),
-                            tokens.bgBase.withValues(alpha: 0.86),
-                            tokens.bgBase.withValues(alpha: 0),
-                          ],
-                          stops: const [0.0, 0.83, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              : const NavigationBackdrop(),
         ),
         Positioned(
           left: 0,

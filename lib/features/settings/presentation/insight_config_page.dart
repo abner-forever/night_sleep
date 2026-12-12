@@ -262,10 +262,10 @@ class _InsightConfigPageState extends ConsumerState<InsightConfigPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ListIconBadge(
-                    background: tokens.accentSoft,
-                    size: 40,
                     child: AppIcons.ai(
-                        size: 20, color: tokens.accent, strokeWidth: 1.8),
+                        size: 18,
+                        color: tokens.textSecondary,
+                        strokeWidth: 1.8),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -391,7 +391,7 @@ class _InsightConfigPageState extends ConsumerState<InsightConfigPage> {
                     child: Container(
                       decoration: BoxDecoration(
                         color: tokens.bgInput,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(AppRadii.panel),
                       ),
                       child: TextField(
                         controller: _keyController,
@@ -465,7 +465,7 @@ class _InsightConfigPageState extends ConsumerState<InsightConfigPage> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: tokens.warn.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadii.panel),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

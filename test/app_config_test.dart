@@ -3,9 +3,7 @@ import 'package:night_sleep/core/config/app_config.dart';
 
 void main() {
   group('天气接口环境', () {
-    test('仓库不内置线上接口地址，未注入时为空', () {
-      // 公开仓库不保存线上域名：地址只能由构建注入（CI 的 Secret 或本地 .env.local）。
-      // 这条用例钉住「默认空串」，免得谁为了跑通把地址写回源码。
+    test('未传入环境配置时天气接口地址为空', () {
       expect(AppConfig.weatherApiBaseUrl, '');
     });
 

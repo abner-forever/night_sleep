@@ -117,9 +117,7 @@ final class GlassPickerSheet: UIViewController, UISheetPresentationControllerDel
       sheet.prefersEdgeAttachedInCompactHeight = true
       sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
       sheet.prefersScrollingExpandsWhenScrolledToEdge = false
-      if let radius = arguments["cornerRadius"] as? NSNumber {
-        sheet.preferredCornerRadius = CGFloat(radius.doubleValue)
-      }
+      // 由 UIKit 按设备屏幕和浮动面板的边距匹配底部圆角。
       sheet.delegate = self
     }
   }

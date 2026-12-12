@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/features/session/presentation/widgets/hold_to_finish_button.dart';
 
 void main() {
@@ -55,6 +56,28 @@ void main() {
     await tester.pump(held);
     return gesture;
   }
+
+  testWidgets('按到一半时金色填充覆盖半宽，松手清空进度', (tester) async {
+    await pumpButton(tester, onFinish: () {});
+    expect(find.text('持续按住，避免误触'), findsNothing);
+    LinearGradient fill() {
+      final box = tester.widget<Container>(find.descendant(
+        of: find.byType(HoldToFinishButton),
+        matching: find.byType(Container),
+      ));
+      final decoration = box.decoration! as ShapeDecoration;
+      expect(decoration.shape, isA<StadiumBorder>());
+      return decoration.gradient! as LinearGradient;
+    }
+
+    final gesture =
+        await pressAndHold(tester, const Duration(milliseconds: 750));
+    expect(fill().colors.first, brandActionFill);
+    expect(fill().stops, [.5, .5]);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(fill().stops, [0, 0]);
+  });
 
   testWidgets('按住满 1.5 秒触发结束', (tester) async {
     var finished = 0;

@@ -74,14 +74,14 @@ class _QualityOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final (accent, icon) = switch (quality) {
-      SleepQuality.veryPoor => (tokens.danger, FeatureIcon.qualityVeryPoor),
-      SleepQuality.poor => (tokens.warn, FeatureIcon.qualityPoor),
-      SleepQuality.fair => (tokens.caution, FeatureIcon.qualityFair),
-      SleepQuality.good => (tokens.accent, FeatureIcon.qualityGood),
-      SleepQuality.excellent => (tokens.good, FeatureIcon.qualityExcellent),
+    final icon = switch (quality) {
+      SleepQuality.veryPoor => FeatureIcon.qualityVeryPoor,
+      SleepQuality.poor => FeatureIcon.qualityPoor,
+      SleepQuality.fair => FeatureIcon.qualityFair,
+      SleepQuality.good => FeatureIcon.qualityGood,
+      SleepQuality.excellent => FeatureIcon.qualityExcellent,
     };
-    final foreground = selected ? accent : tokens.textMuted;
+    final foreground = selected ? tokens.textPrimary : tokens.textSecondary;
 
     return Semantics(
       checked: selected,
@@ -107,11 +107,11 @@ class _QualityOption extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: selected ? accent : tokens.bgMuted,
+                    color: selected ? tokens.bgMuted : Colors.transparent,
                   ),
                   child: icon.build(
                     size: 34,
-                    color: selected ? tokens.bgCardSolid : tokens.textMuted,
+                    color: selected ? tokens.accent : tokens.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 5),

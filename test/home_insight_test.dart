@@ -39,14 +39,14 @@ void main() {
     test('按实际条数计算平均值和比较文案', () {
       expect(
         durationInsightSentence([480, 360, 420]),
-        '比前 2 条记录的平均时长多 90 分钟',
+        '比前 2 条平均时长多 1小时30分',
       );
     });
 
     test('之前超过七条时只取最近七条', () {
       expect(
         durationInsightSentence([600, ...List.filled(7, 480), 300, 300]),
-        '比前 7 条记录的平均时长多 120 分钟',
+        '比前 7 条平均时长多 2小时',
       );
     });
 
@@ -54,7 +54,7 @@ void main() {
       for (final minutes in [471, 480, 489]) {
         expect(
           durationInsightSentence([minutes, 480]),
-          '与前 1 条记录的平均时长基本持平',
+          '与上一次基本持平',
         );
       }
     });
@@ -62,11 +62,11 @@ void main() {
     test('差十分钟开始显示差值，少睡时显示绝对值', () {
       expect(
         durationInsightSentence([490, 480]),
-        '比前 1 条记录的平均时长多 10 分钟',
+        '比上一次多 10分钟',
       );
       expect(
         durationInsightSentence([470, 480]),
-        '比前 1 条记录的平均时长少 10 分钟',
+        '比上一次少 10分钟',
       );
     });
   });

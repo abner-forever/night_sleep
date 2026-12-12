@@ -134,6 +134,7 @@ class HeroSurface extends StatelessWidget {
       surface = Pressable(
         onTap: onTap,
         semanticLabel: semanticLabel,
+        feedbackRadius: radius.resolve(Directionality.of(context)),
         child: surface,
       );
     } else if (semanticLabel != null) {

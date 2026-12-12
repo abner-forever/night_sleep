@@ -159,6 +159,7 @@ class NightSceneChoice extends StatelessWidget {
       onTap: onTap,
       haptic: false,
       selected: selected,
+      feedbackRadius: BorderRadius.circular(NightStyle.previewRadius),
       semanticLabel: scene.label,
       child: ExcludeSemantics(
         child: SizedBox(
@@ -188,8 +189,6 @@ class NightSceneChoice extends StatelessWidget {
                   image: DecorationImage(
                     image: AssetImage(scene.photoAsset),
                     fit: BoxFit.cover,
-                    colorFilter: const ColorFilter.mode(
-                        Color(0x663478F6), BlendMode.srcATop),
                   ),
                   borderRadius: BorderRadius.circular(NightStyle.previewRadius),
                   border: Border.all(

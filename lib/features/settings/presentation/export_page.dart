@@ -235,9 +235,6 @@ class _ExportPageState extends ConsumerState<ExportPage> {
   /// 加载 / 出错 / 有数据三态共用同一副外壳与标题。
   Widget _shell(List<Widget> children) {
     final tokens = AppTokens.of(context);
-    final entries = ref.watch(sleepEntriesProvider).valueOrNull ?? const [];
-    final demoCount =
-        entries.where((entry) => entry.source == AppConfig.demoSource).length;
     return Subpage(
       title: '睡眠数据管理',
       children: [
@@ -263,7 +260,6 @@ class _ExportPageState extends ConsumerState<ExportPage> {
               child: _Action(
                 enabled: !_busy,
                 title: '演示数据',
-                subtitle: demoCount == 0 ? '仅调试构建可见' : '$demoCount 条示例记录',
               ),
             ),
           IosListItem(
@@ -271,10 +267,8 @@ class _ExportPageState extends ConsumerState<ExportPage> {
             child: Row(
               children: [
                 ListIconBadge(
-                  background: tokens.danger.withValues(alpha: 0.12),
-                  size: 36,
                   child: AppIcons.trash(
-                      size: 17, color: tokens.danger, strokeWidth: 1.8),
+                      size: 18, color: tokens.danger, strokeWidth: 1.8),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -298,7 +292,6 @@ class _ExportPageState extends ConsumerState<ExportPage> {
   Widget _content(BuildContext context, List<SleepEntry> all) {
     final tokens = AppTokens.of(context);
     final exportable = SleepExporter.exportableOf(all);
-    final excluded = all.length - exportable.length;
 
     final stageCount =
         exportable.fold(0, (sum, entry) => sum + entry.stages.length);
@@ -369,17 +362,6 @@ class _ExportPageState extends ConsumerState<ExportPage> {
                   color: tokens.textMuted,
                 ),
               ),
-              if (excluded > 0) ...[
-                const SizedBox(height: 6),
-                Text(
-                  '已排除 $excluded 条演示记录',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: tokens.textMuted,
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -495,13 +477,13 @@ class _Action extends StatelessWidget {
   const _Action({
     required this.enabled,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     this.showChevron = true,
   });
 
   final bool enabled;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final bool showChevron;
 
   @override
@@ -522,20 +504,18 @@ class _Action extends StatelessWidget {
                   color: enabled ? tokens.textPrimary : tokens.textMuted,
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 12, color: tokens.textMuted),
-              ),
+              if (subtitle case final subtitle?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                ),
+              ],
             ],
           ),
         ),
         if (showChevron)
-          AppIcons.chevronRight(
-            size: 18,
-            color: enabled ? tokens.textMuted : tokens.borderStrong,
-            strokeWidth: 2,
-          ),
+          AppIcons.disclosure(enabled ? tokens.textMuted : tokens.borderStrong),
       ],
     );
   }

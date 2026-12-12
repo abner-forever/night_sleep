@@ -108,6 +108,7 @@ class StageBarChart extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               color: tokens.textMuted,
+              fontFamily: AppTheme.sleepDigits,
               fontFeatures: AppTheme.tabular,
             ),
           ),
@@ -178,6 +179,7 @@ class StageLegend extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: tokens.textSecondary,
+                  fontFamily: AppTheme.sleepDigits,
                   fontFeatures: AppTheme.tabular,
                 ),
               ),

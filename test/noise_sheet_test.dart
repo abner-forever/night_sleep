@@ -87,6 +87,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
   }
 
+  testWidgets('音效卡按压不缩放，横滑不退出，下拉关闭全屏弹窗', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final player = _FakePlayer();
+    await tester.pumpWidget(ProviderScope(
+      overrides: [noisePreviewPlayerProvider.overrideWithValue(player)],
+      child: MaterialApp(
+        theme: AppTheme.dark(),
+        home: const Scaffold(body: SizedBox()),
+      ),
+    ));
+    showNoiseSheet(tester.element(find.byType(Scaffold)));
+    await tester.pumpAndSettle();
+    final image = find
+        .descendant(of: find.byType(NoiseTile), matching: find.byType(Image))
+        .first;
+    final initial = tester.getRect(image);
+    final press = await tester.startGesture(initial.center);
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getRect(image), initial);
+    await press.cancel();
+    await tester.pumpAndSettle();
+    await tester.dragFrom(Offset(6, initial.center.dy), const Offset(270, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(NoiseSheet), findsOneWidget);
+    await tester.dragFrom(initial.center, const Offset(0, 310));
+    await tester.pumpAndSettle();
+    expect(find.byType(NoiseSheet), findsNothing);
+    expect(player.calls, isEmpty);
+  });
+
   testWidgets('全屏音效弹层的关闭与标题位于状态栏下方', (tester) async {
     await pumpSheet(tester, _FakePlayer(),
         padding: const FakeViewPadding(top: 59, bottom: 34));
@@ -121,6 +154,10 @@ void main() {
     expect(find.text('溪流').hitTestable(), findsOneWidget);
     expect(find.bySemanticsLabel('打开播放设置').hitTestable(), findsOneWidget);
     expect(find.byType(VolumeSlider), findsNothing);
+    final covers = find.descendant(
+        of: find.byType(NoiseTile), matching: find.byType(Image));
+    expect(tester.widgetList<Image>(covers).map((image) => image.image).toSet(),
+        hasLength(5));
     final categories = find.byType(SegmentedControl<String>);
     expect(tester.widget<SegmentedControl<String>>(categories).trackColor,
         AppTokens.of(tester.element(categories)).bgMuted);
@@ -205,6 +242,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('播放设置').hitTestable(), findsOneWidget);
+    final chips = tester.widgetList<TimerChip>(find.byType(TimerChip));
+    expect(chips, hasLength(4));
+    for (final chip in chips) {
+      final rect = tester.getRect(find.byWidget(chip));
+      expect(rect.width, greaterThan(60));
+      expect(tester.getCenter(find.text(chip.label)).dy,
+          closeTo(rect.center.dy, .5));
+    }
     expect(
         tester.getTopLeft(find.text('播放设置')).dy,
         greaterThan(tester.view.physicalSize.height /

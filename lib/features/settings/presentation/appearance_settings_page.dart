@@ -57,11 +57,9 @@ class AppearanceSettingsPage extends ConsumerWidget {
               child: Row(
                 children: [
                   ListIconBadge(
-                    background: tokens.accentSoft,
-                    size: 36,
                     child: AppIcons.sparkle(
                       size: 18,
-                      color: tokens.accent,
+                      color: tokens.textSecondary,
                       strokeWidth: 1.8,
                     ),
                   ),
@@ -74,7 +72,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
                         Text(
                           '显示模式',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 17,
                             fontWeight: FontWeight.w500,
                             color: tokens.textPrimary,
                           ),
@@ -83,7 +81,7 @@ class AppearanceSettingsPage extends ConsumerWidget {
                         Text(
                           subtitleFor(themeMode),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 15,
                             color: tokens.textMuted,
                           ),
                         ),

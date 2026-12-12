@@ -234,6 +234,10 @@ class AppIcons {
           {double size = 24, Color? color, double strokeWidth = 1.6}) =>
       glyph(_chevronDown, size: size, color: color, strokeWidth: strokeWidth);
 
+  /// 列表行的进入提示。24 点画布中的箭头实际高度约为画布的一半。
+  static Widget disclosure(Color color) =>
+      chevronRight(size: 22, color: color, strokeWidth: 2.3);
+
   static Widget chevronRight(
           {double size = 24, Color? color, double strokeWidth = 1.6}) =>
       glyph(_chevronRight, size: size, color: color, strokeWidth: strokeWidth);
@@ -370,7 +374,7 @@ class AppIcons {
       _tabBody(id),
       size: size,
       color: color,
-      strokeWidth: active ? 2.15 : 1.7,
+      strokeWidth: active ? 2.15 : 1.8,
     );
   }
 

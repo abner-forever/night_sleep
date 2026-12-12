@@ -16,15 +16,11 @@ class NoiseOption {
     required this.id,
     required this.label,
     required this.icon,
-    required this.color,
   });
 
   final String id;
   final String label;
   final IconBuilder icon;
-
-  /// Fixed brand colour, taken from the prototype's `NOISES` table.
-  final Color color;
 }
 
 typedef IconBuilder = Widget Function(double size, Color color);
@@ -33,8 +29,6 @@ typedef IconBuilder = Widget Function(double size, Color color);
 /// 风扇都没有对应的实景录音，硬套会让标签与内容不符（规格偏差 #3/#7/#33），所以只保留
 /// 素材真正覆盖的五类。次序沿用原型中仍然存在者的原有先后，新的两条追加在后。
 ///
-/// 颜色全部取自原型既有调色板：`stream` 沿用原「雨声」的蓝、`wind` 沿用原「风扇」的灰蓝。
-///
 /// [id] 必须与 `NoiseKind` 一一对应——`test/noise_asset_test.dart` 钉着这条。
 final List<NoiseOption> kNoiseOptions = [
   NoiseOption(
@@ -42,35 +36,30 @@ final List<NoiseOption> kNoiseOptions = [
     label: '海浪',
     icon: (size, color) =>
         AppIcons.ocean(size: size, color: color, strokeWidth: 1.5),
-    color: const Color(0xFF7AB8C4),
   ),
   NoiseOption(
     id: 'fire',
     label: '篝火',
     icon: (size, color) =>
         AppIcons.fire(size: size, color: color, strokeWidth: 1.5),
-    color: const Color(0xFFD4A060),
   ),
   NoiseOption(
     id: 'forest',
     label: '森林',
     icon: (size, color) =>
         AppIcons.forest(size: size, color: color, strokeWidth: 1.5),
-    color: const Color(0xFF90B890),
   ),
   NoiseOption(
     id: 'stream',
     label: '溪流',
     icon: (size, color) =>
         AppIcons.stream(size: size, color: color, strokeWidth: 1.5),
-    color: const Color(0xFF5AC8FA),
   ),
   NoiseOption(
     id: 'wind',
     label: '风',
     icon: (size, color) =>
         AppIcons.wind(size: size, color: color, strokeWidth: 1.5),
-    color: const Color(0xFFA0B8C4),
   ),
 ];
 
@@ -105,10 +94,13 @@ class NoiseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final color = active ? option.color : tokens.textMuted;
+    final color = active ? tokens.accent : tokens.textMuted;
 
     if (photo) {
       final compact = width < 140;
+      final duration = MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppDurations.control;
       final cover = switch (option.id) {
         'ocean' => 'ocean',
         'fire' => 'fire',
@@ -116,11 +108,9 @@ class NoiseTile extends StatelessWidget {
         'wind' => 'night-lake',
         _ => 'forest',
       };
-      final duration = MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppDurations.control;
-      final foreground = active ? DuskColors.cream : Colors.white;
-      final scrim = active ? DuskColors.canvas : const Color(0xFF27272B);
+      final foreground =
+          active ? AppTokens.dark.primaryActionFill : Colors.white;
+      const shade = DuskColors.canvas;
       return Semantics(
         selected: active,
         child: Pressable(
@@ -139,7 +129,7 @@ class NoiseTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       Image.asset('assets/images/$cover.jpg',
-                          fit: BoxFit.cover),
+                          fit: BoxFit.cover, excludeFromSemantics: true),
                       AnimatedContainer(
                         duration: duration,
                         decoration: BoxDecoration(
@@ -147,10 +137,21 @@ class NoiseTile extends StatelessWidget {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              scrim.withValues(alpha: active ? 0.48 : 0.36),
-                              scrim.withValues(alpha: active ? 0.88 : 0.84),
+                              shade.withValues(
+                                  alpha: tokens.isDark ? .52 : .42),
+                              shade.withValues(
+                                  alpha: tokens.isDark ? .35 : .12),
+                              shade.withValues(
+                                  alpha: tokens.isDark ? .86 : .74),
                             ],
+                            stops: const [0, .4, 1],
                           ),
+                          borderRadius: BorderRadius.circular(AppRadii.panel),
+                          border: Border.all(
+                              color: active
+                                  ? tokens.primaryActionFill
+                                  : tokens.glassBorder,
+                              width: active ? 2 : NativeLayout.rim),
                         ),
                       ),
                       Positioned(
@@ -205,12 +206,13 @@ class NoiseTile extends StatelessWidget {
         width: width,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: active ? option.color.withValues(alpha: 0.13) : tokens.bgMuted,
+          color:
+              active ? tokens.accent.withValues(alpha: 0.13) : tokens.bgMuted,
           borderRadius: BorderRadius.circular(AppRadii.panel),
           border: Border.all(
             width: 1.5,
             color: active
-                ? option.color.withValues(alpha: 0.44)
+                ? tokens.accent.withValues(alpha: 0.44)
                 : Colors.transparent,
           ),
         ),
@@ -252,7 +254,8 @@ class NoisePlayGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = selected ? brandActionInk : DuskColors.cream;
+    final tokens = AppTokens.of(context);
+    final ink = selected ? brandActionInk : tokens.textPrimary;
     return AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -262,7 +265,7 @@ class NoisePlayGlyph extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? DuskColors.sage : const Color(0xFF343534),
+        color: selected ? tokens.primaryActionFill : tokens.bgMuted,
       ),
       child: loading
           ? AppLoadingIndicator(size: 17, color: ink)
@@ -411,7 +414,35 @@ class VolumeSlider extends StatelessWidget {
   }
 }
 
-/// 睡眠会话设置中的定时选项。
+/// 四个定时选项平分可用宽度，窄屏或大字号时按整行换列。
+class TimerOptions extends StatelessWidget {
+  const TimerOptions({super.key, required this.children});
+  final List<TimerChip> children;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 8.0;
+    final minWidth = MediaQuery.textScalerOf(context).scale(14) * 3 + 16;
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final columns = width >= minWidth * 4 + gap * 3
+          ? 4
+          : width >= minWidth * 2 + gap
+              ? 2
+              : 1;
+      return Wrap(
+        spacing: gap,
+        runSpacing: 4,
+        children: [
+          for (final child in children)
+            SizedBox(
+                width: (width - gap * (columns - 1)) / columns, child: child),
+        ],
+      );
+    });
+  }
+}
+
 class TimerChip extends StatelessWidget {
   const TimerChip({
     super.key,
@@ -427,13 +458,38 @@ class TimerChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    return AppButton(
-      label: label,
+    return Pressable(
       onTap: onTap,
       selected: selected,
-      variant: selected ? AppButtonVariant.filled : AppButtonVariant.text,
-      foregroundColor: selected ? brandActionInk : tokens.textSecondary,
-      backgroundColor: selected ? tokens.primaryActionFill : tokens.bgMuted,
+      showFeedbackFill: false,
+      feedbackRadius: appButtonRadius,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: appButtonTarget(context)),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 36),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: BoxDecoration(
+              color: selected ? tokens.primaryActionFill : tokens.bgMuted,
+              borderRadius: appButtonRadius,
+            ),
+            child: Align(
+              heightFactor: 1,
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.num(
+                    context,
+                    size: 14,
+                    weight: FontWeight.w600,
+                    color: selected ? brandActionInk : tokens.textPrimary,
+                  ).copyWith(
+                      leadingDistribution: TextLeadingDistribution.even)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

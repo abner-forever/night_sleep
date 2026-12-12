@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/platform/haptics.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_icons.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../night_style.dart';
@@ -177,83 +176,79 @@ class _HoldToFinishButtonState extends State<HoldToFinishButton>
           ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
               onInvoke: (_) => _confirmFinish()),
         },
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: _onDown,
-              onPointerMove: _onMove,
-              onPointerUp: _onUp,
-              onPointerCancel: _onCancel,
-              child: AnimatedBuilder(
-                animation: _progress,
-                builder: (context, child) => Container(
-                  constraints: const BoxConstraints(
-                    minHeight: NightStyle.holdButtonMinHeight,
-                    minWidth: double.infinity,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _onDown,
+          onPointerMove: _onMove,
+          onPointerUp: _onUp,
+          onPointerCancel: _onCancel,
+          child: AnimatedBuilder(
+            animation: _progress,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 17,
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AppIcons.holdEnd(
+                    size: 20,
+                    color: Colors.white,
+                    strokeWidth: 1.65,
                   ),
-                  decoration: BoxDecoration(
-                    color: NightStyle.glassFill,
-                    borderRadius: appButtonRadius,
-                    border: Border.all(
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      '长按结束睡眠',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            builder: (context, child) {
+              final progress = _progress.value;
+              // 底色与进度共用同一条胶囊轮廓，避免内层矩形在圆角处留下缺口。
+              final stops = [progress, progress];
+              return Container(
+                constraints: const BoxConstraints(
+                  minHeight: NightStyle.holdButtonMinHeight,
+                  minWidth: double.infinity,
+                ),
+                decoration: ShapeDecoration(
+                  shape: StadiumBorder(
+                    side: BorderSide(
                       color: _focused
                           ? NightStyle.holdInk
                           : NightStyle.glassStroke,
                       width: _focused ? 2 : 1,
                     ),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      // `.sleep-hold-fill`：`transform: scaleX(0)` 起、`origin: left`。
-                      Positioned.fill(
-                        child: FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor: _progress.value,
-                          child: const ColoredBox(color: NightStyle.holdFill),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 17,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AppIcons.holdEnd(
-                              size: 20,
-                              color: NightStyle.holdInk,
-                              strokeWidth: 1.65,
-                            ),
-                            const SizedBox(width: 8),
-                            const Flexible(
-                              child: Text(
-                                '长按结束睡眠',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: NightStyle.holdInk,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  gradient: LinearGradient(
+                    colors: const [NightStyle.holdFill, NightStyle.glassFill],
+                    stops: stops,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 9),
-            const Text(
-              '持续按住，避免误触',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: NightStyle.textFaint),
-            ),
-          ],
+                child: ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (bounds) => LinearGradient(
+                    colors: const [
+                      NightStyle.holdFilledInk,
+                      NightStyle.holdInk
+                    ],
+                    stops: stops,
+                  ).createShader(bounds),
+                  child: child!,
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

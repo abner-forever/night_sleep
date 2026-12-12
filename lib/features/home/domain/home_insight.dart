@@ -8,6 +8,8 @@
 /// [静谧夜色 + 柔和晨光](../../../../docs/superpowers/specs/2026-10-16-quiet-night-visual-language.md) §4.1.1。
 library;
 
+import '../../sleep/domain/sleep_math.dart';
+
 /// 首页那行问候。时段分界见规格 §3.1。
 ///
 /// 23:00–04:59 是「夜深了」而不是「晚安」：这一档覆盖的是**还没睡**的人，
@@ -28,7 +30,8 @@ String durationInsightSentence(Iterable<int> minutesNewestFirst) {
   final count = recent.length - 1;
   final average = recent.skip(1).reduce((a, b) => a + b) / count;
   final delta = (recent.first - average).round();
-  final baseline = '前 $count 条记录的平均时长';
+  final baseline = count == 1 ? '上一次' : '前 $count 条平均时长';
   if (delta.abs() < 10) return '与$baseline基本持平';
-  return '比$baseline${delta > 0 ? '多' : '少'} ${delta.abs()} 分钟';
+  final difference = formatDuration(Duration(minutes: delta.abs()));
+  return '比$baseline${delta > 0 ? '多' : '少'} $difference';
 }

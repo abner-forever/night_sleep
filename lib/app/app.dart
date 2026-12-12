@@ -395,6 +395,7 @@ class _AppScaffoldState extends ConsumerState<AppScaffold> {
     return Scaffold(
       backgroundColor: tokens.bgBase,
       body: Atmosphere(
+        scenic: tab == AppTab.home,
         child: Stack(
           children: [
             SafeArea(
@@ -483,24 +484,17 @@ class _TabContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Honours the design's `max-width: 720px` content column on wide layouts.
-    // The horizontal gutter is *not* applied here — see [pageGutter].
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: tab == AppTab.home ? 1180 : 1080),
-        // 顶部留白改由各页自己的滚动视图施加——见 [pageTopInset]。
-        child: switch (tab) {
-          AppTab.home => HomePage(
-              animateRing: !ringHasPlayed,
-              onRingConsumed: onRingConsumed,
-              onOpenNoise: onOpenNoise,
-              onStartSleep: onStartSleep,
-            ),
-          AppTab.log => const ReviewPage(),
-          AppTab.stats => const StatsPage(),
-          AppTab.settings => const SettingsPage(),
-        },
-      ),
-    );
+    // 滚动视口铺满窗口，各页自行按单栏或双栏限制内容宽度。
+    return switch (tab) {
+      AppTab.home => HomePage(
+          animateRing: !ringHasPlayed,
+          onRingConsumed: onRingConsumed,
+          onOpenNoise: onOpenNoise,
+          onStartSleep: onStartSleep,
+        ),
+      AppTab.log => const ReviewPage(),
+      AppTab.stats => const StatsPage(),
+      AppTab.settings => const SettingsPage(),
+    };
   }
 }

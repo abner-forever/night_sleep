@@ -179,10 +179,7 @@ void main() {
       await pumpRealApp(tester);
       expect(
         systemBarStyleAt(tester),
-        appSystemUiOverlayStyle(Brightness.light).copyWith(
-          statusBarBrightness: Brightness.dark,
-          statusBarIconBrightness: Brightness.light,
-        ),
+        appSystemUiOverlayStyle(Brightness.light),
       );
       expect(
         systemBarStyleAt(tester, top: false),

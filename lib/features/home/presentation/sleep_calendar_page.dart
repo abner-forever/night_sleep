@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -125,8 +124,6 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                 scored.length)
             .round();
     final selected = _selectedDate == null ? null : recordMap[_selectedDate!];
-    final demoCount =
-        sorted.where((entry) => entry.source == AppConfig.demoSource).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,7 +147,6 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                 value: averageHours == null
                     ? '—'
                     : '${averageHours.toStringAsFixed(1)} h',
-                iconColor: tokens.accent,
               ),
             ),
             const SizedBox(width: 10),
@@ -163,22 +159,13 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                 ),
                 label: '平均评分',
                 value: averageScore == null ? '—' : '$averageScore 分',
-                iconColor: tokens.accentViolet,
               ),
             ),
           ],
         ),
-        if (demoCount > 0) ...[
-          const SizedBox(height: 10),
-          Text(
-            '这 $demoCount 条是演示记录，不是真实测量；可在「设置 › 演示数据」中清除。',
-            style:
-                TextStyle(fontSize: 11, height: 1.5, color: tokens.textMuted),
-          ),
-        ],
         const SizedBox(height: 18),
         QuietSurface(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(AppRadii.panel),
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
           child: Column(
             children: [
@@ -252,7 +239,7 @@ class _SleepCalendarState extends State<_SleepCalendar> {
                     width: 7,
                     height: 7,
                     decoration: BoxDecoration(
-                      color: tokens.good,
+                      color: tokens.textSecondary,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -272,12 +259,8 @@ class _SleepCalendarState extends State<_SleepCalendar> {
         ),
         const SizedBox(height: 14),
         if (_selectedDate != null && selected == null)
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: tokens.borderStrong),
-            ),
+          QuietSurface(
+            padding: const EdgeInsets.all(NativeLayout.padding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -518,184 +501,28 @@ class _CalendarHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showMoon = MediaQuery.textScalerOf(context).scale(13) <= 20;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 154),
-      padding: const EdgeInsets.fromLTRB(24, 22, 18, 22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [DuskColors.panel, homeHeaderTopColor, brandActionInk],
-          stops: [0, 0.54, 1],
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x3347313D),
-            blurRadius: 38,
-            offset: Offset(0, 16),
-          ),
-        ],
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            right: -76,
-            bottom: -106,
-            child: Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0x21FFFFFF)),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '$month 月睡眠足迹',
-                      style: const TextStyle(
-                        color: DuskColors.cream,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.44,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '$count',
-                            style: AppTheme.num(
-                              context,
-                              size: 34,
-                              weight: FontWeight.w600,
-                              color: Colors.white,
-                              letterSpacing: -1.36,
-                            ),
-                          ),
-                          const TextSpan(
-                            text: ' 晚已记录',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      streak > 1 ? '已连续记录 $streak 天，继续保持' : '每一次记录，都让睡眠更清晰',
-                      style: const TextStyle(
-                        color: DuskColors.cream,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (showMoon) ...[
-                const SizedBox(width: 12),
-                const _CalendarMoon(),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CalendarMoon extends StatelessWidget {
-  const _CalendarMoon();
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(
-      width: 84,
-      height: 84,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 12,
-            top: 12,
-            width: 60,
-            height: 60,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Colors.white, DuskColors.cream],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x80FFEAD6),
-                    blurRadius: 30,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            right: -1,
-            top: 5,
-            width: 58,
-            height: 58,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: brandActionInk,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            right: 1,
-            top: 3,
-            child: _StarDot(size: 4),
-          ),
-          Positioned(
-            right: 3,
-            bottom: 8,
-            child: _StarDot(size: 3, opacity: 0.65),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StarDot extends StatelessWidget {
-  const _StarDot({required this.size, this.opacity = 1});
-
-  final double size;
-  final double opacity;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: opacity),
-        shape: BoxShape.circle,
-        boxShadow: const [
-          BoxShadow(color: Colors.white, blurRadius: 8),
-        ],
-      ),
+    final tokens = AppTokens.of(context);
+    return QuietSurface(
+      borderRadius: BorderRadius.circular(AppRadii.hero),
+      padding: const EdgeInsets.all(NativeLayout.padding),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('$month 月睡眠足迹', style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 6),
+        Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '$count', style: AppTheme.num(context, size: 64)),
+              TextSpan(
+                  text: ' 晚已记录',
+                  style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w500,
+                      color: tokens.textSecondary)),
+            ]),
+            textScaler: TextScaler.noScaling),
+        const SizedBox(height: 6),
+        Text(streak > 1 ? '已连续记录 $streak 天，继续保持' : '每一次记录，都让睡眠更清晰',
+            style: TextStyle(fontSize: 15, color: tokens.textSecondary)),
+      ]),
     );
   }
 }
@@ -705,32 +532,21 @@ class _Metric extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    required this.iconColor,
   });
 
   final Widget icon;
   final String label;
   final String value;
-  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     return QuietSurface(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(AppRadii.panel),
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: icon,
-          ),
+          icon,
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -747,6 +563,7 @@ class _Metric extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.num(
                     context,
+                    sleepMetric: true,
                     size: 19,
                     weight: FontWeight.w600,
                     color: tokens.textPrimary,
@@ -811,10 +628,7 @@ class _DayCell extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final color = _qualityColor(tokens, entry?.quality?.value);
     final hasRecord = entry != null;
-    final selectedInk = Theme.of(context).brightness == Brightness.dark
-        ? tokens.bgBase
-        : Colors.white;
-
+    const selectedInk = brandActionInk;
     return Semantics(
       button: true,
       selected: selected,
@@ -830,20 +644,11 @@ class _DayCell extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? color
+                ? tokens.primaryActionFill
                 : hasRecord
-                    ? color.withValues(alpha: 0.12)
+                    ? tokens.bgMuted
                     : Colors.transparent,
             shape: BoxShape.circle,
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.25),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ]
-                : null,
           ),
           child: Stack(
             alignment: Alignment.bottomCenter,
@@ -862,7 +667,7 @@ class _DayCell extends StatelessWidget {
                       color: selected
                           ? selectedInk
                           : hasRecord
-                              ? color
+                              ? tokens.textPrimary
                               : tokens.textSecondary,
                     ),
                   ),
@@ -875,7 +680,7 @@ class _DayCell extends StatelessWidget {
                     dimension: 7,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: selected ? selectedInk : tokens.good,
+                        color: selected ? selectedInk : color,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -889,14 +694,8 @@ class _DayCell extends StatelessWidget {
   }
 
   static Color _qualityColor(AppTokens tokens, int? quality) {
-    return switch (quality) {
-      1 => tokens.danger,
-      2 => tokens.warn,
-      3 => tokens.caution,
-      4 => tokens.good,
-      5 => tokens.accentViolet,
-      _ => tokens.accent,
-    };
+    if (quality == null) return tokens.ink3;
+    return Color.lerp(tokens.ink3, tokens.textPrimary, (quality - 1) / 4)!;
   }
 }
 
@@ -911,7 +710,7 @@ class _SelectedNightCard extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final local = entry.wakeLocal;
     return QuietSurface(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(AppRadii.panel),
       padding: const EdgeInsets.all(18),
       onTap: onTap,
       semanticLabel: '查看 ${local.month} 月 ${local.day} 日睡眠详情',
@@ -944,11 +743,7 @@ class _SelectedNightCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    AppIcons.chevronRight(
-                      size: 16,
-                      color: tokens.accent,
-                      strokeWidth: 2,
-                    ),
+                    AppIcons.disclosure(tokens.accent),
                   ],
                 ),
               ),
@@ -1004,6 +799,7 @@ class _NightStat extends StatelessWidget {
           value,
           style: AppTheme.num(
             context,
+            sleepMetric: true,
             size: valueSize,
             weight: FontWeight.w600,
             color: tokens.textPrimary,

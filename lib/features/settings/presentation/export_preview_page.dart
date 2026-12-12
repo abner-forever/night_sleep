@@ -69,7 +69,6 @@ class _ExportPreviewPageState extends ConsumerState<ExportPreviewPage> {
   Widget _content(BuildContext context, List<SleepEntry> all) {
     final tokens = AppTokens.of(context);
     final exportable = SleepExporter.exportableOf(all);
-    final excluded = all.length - exportable.length;
     final tables = SleepExporter.tables(all, now: DateTime.now());
     final table = tables.firstWhere((item) => item.kind == _kind);
 
@@ -78,12 +77,7 @@ class _ExportPreviewPageState extends ConsumerState<ExportPreviewPage> {
         EmptyState(
           icon: AppIcons.moon(size: 30, color: tokens.accent, strokeWidth: 1.6),
           title: '暂无可预览的记录',
-          // 演示数据是唯一会被排除的来源，所以有它的时候就说明白：
-          // 「没有可看的行」不等于「你的数据丢了」。
-          body: excluded > 0
-              ? '导出只含真实记录：库里这 $excluded 条都是演示记录，'
-                  '它们既不进文件，也不在这里的预览里。'
-              : '记录第一晚之后，就能在这里看到将写进文件的两张表。',
+          body: '记录第一晚之后，就能在这里看到将写进文件的两张表。',
         ),
       ]);
     }
@@ -112,14 +106,6 @@ class _ExportPreviewPageState extends ConsumerState<ExportPreviewPage> {
           const SizedBox(height: 6),
           Text(
             '预览只显示前 $rowLimit 行，文件包含全部 ${table.rowCount} 行。',
-            style:
-                TextStyle(fontSize: 12, height: 1.5, color: tokens.textMuted),
-          ),
-        ],
-        if (excluded > 0) ...[
-          const SizedBox(height: 6),
-          Text(
-            '已排除 $excluded 条演示记录',
             style:
                 TextStyle(fontSize: 12, height: 1.5, color: tokens.textMuted),
           ),

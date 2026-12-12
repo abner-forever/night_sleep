@@ -103,14 +103,13 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                       semanticLabel: '查看全部数据',
                       onTap: () => context.push('/stats/all'),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      trailing: AppIcons.chevronRight(
-                          size: 14, color: tokens.accent, strokeWidth: 2),
+                      trailing: AppIcons.disclosure(tokens.accent),
                     ),
                   ),
                 ],
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: NativeLayout.gap),
             if (stats.isEmpty)
               EmptyState(
                 icon: FeatureIcon.statistics
@@ -126,7 +125,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                     for (final period in StatsPeriod.values)
                       SegmentOption(value: period, label: period.label),
                   ],
-                  fontSize: 14,
+                  expand: true,
                   selected: _period,
                   onChanged: (period) => setState(() {
                     _period = period;
@@ -134,23 +133,23 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                   }),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: NativeLayout.gap),
               _DurationChartCard(
                 stats: stats,
                 selected: _selected,
                 onSelect: (entry) => setState(() => _selected = entry),
                 onOpenDetail: (entry) => showSleepDetailSheet(context, entry),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: NativeLayout.gap),
               SleepSummary(
                 records: stats.entries,
                 periodLabel:
                     _period == StatsPeriod.week ? '本周' : '近 ${_period.days} 天',
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: NativeLayout.gap),
               _SoundSummary(stats: stats),
               if (_transcripts(stats).isNotEmpty) ...[
-                const SizedBox(height: 18),
+                const SizedBox(height: NativeLayout.gap),
                 _TranscriptCard(items: _transcripts(stats)),
               ],
             ],
@@ -193,79 +192,89 @@ class _DurationChartCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
 
+    final axisScale =
+        (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.5);
     final barGap = stats.period.days > 14 ? 3.0 : 8.0;
 
     return QuietSurface(
+      borderRadius: BorderRadius.circular(AppRadii.hero),
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: 8,
+            overflowSpacing: 4,
             children: [
-              FeatureIcon.statistics.build(size: 22, color: tokens.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('每日睡眠时长',
-                    style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.textPrimary)),
-              ),
+              Text('每日睡眠时长',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary)),
               Text(
                 '平均 ${stats.averageHours!.toStringAsFixed(1)}h',
                 style: AppTheme.num(
                   context,
-                  size: 14,
-                  weight: FontWeight.w600,
-                  color: tokens.accent,
+                  sleepMetric: true,
+                  size: 15,
+                  weight: FontWeight.w400,
+                  color: tokens.textSecondary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 36),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Y axis: ceiling, the 7h target, and the floor.
               SizedBox(
-                width: 44,
+                width: 44 * axisScale,
                 height: _chartHeight,
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: Text(
-                        '${stats.chartCeiling.toStringAsFixed(0)}h',
-                        style: AppTheme.num(context,
-                            size: 12, color: tokens.textMuted),
-                      ),
-                    ),
-                    Positioned(
-                      bottom:
-                          _chartHeight * stats.targetHeightPercent / 100 - 6,
-                      right: 0,
-                      child: Text(
-                        '目标 7h',
-                        style: AppTheme.num(
-                          context,
-                          size: 12,
-                          color: tokens.accent,
+                child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.5,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: Text(
+                            '${stats.chartCeiling.toStringAsFixed(0)}h',
+                            style: AppTheme.num(context,
+                                sleepMetric: true,
+                                size: 12,
+                                color: tokens.textMuted),
+                          ),
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Text(
-                        '${stats.chartFloor.toStringAsFixed(0)}h',
-                        style: AppTheme.num(context,
-                            size: 12, color: tokens.textMuted),
-                      ),
-                    ),
-                  ],
-                ),
+                        Positioned(
+                          bottom:
+                              _chartHeight * stats.targetHeightPercent / 100 -
+                                  7 * axisScale,
+                          right: 0,
+                          child: Text(
+                            '目标 7h',
+                            style: AppTheme.num(
+                              context,
+                              sleepMetric: true,
+                              size: 12,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Text(
+                            '${stats.chartFloor.toStringAsFixed(0)}h',
+                            style: AppTheme.num(context,
+                                sleepMetric: true,
+                                size: 12,
+                                color: tokens.textMuted),
+                          ),
+                        ),
+                      ],
+                    )),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -273,13 +282,12 @@ class _DurationChartCard extends StatelessWidget {
                 // 它取决于条数、柱间距与视口宽三者，任何一处写死都会在别的机型上错。
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    // 一根柱子分到多宽。两只 10px 的图标加一点余量 = 24px；低于它就
-                    // 整行不画（见下面那段注释）。
-                    final slot = (constraints.maxWidth -
-                            barGap * (stats.entries.length - 1)) /
-                        stats.entries.length;
+                    // 柱间留白也属于对应日期的点击范围。
+                    final slot = constraints.maxWidth / stats.entries.length;
+                    final scaler = MediaQuery.textScalerOf(context);
                     final showEventIcons = slot >= 30;
-                    final showDayLabels = slot >= 26;
+                    final showDayLabels = slot >= scaler.scale(12) * 1.7;
+                    final showValues = slot >= scaler.scale(12) * 3.5;
                     final selectedIndex = selected == null
                         ? -1
                         : stats.entries
@@ -303,29 +311,30 @@ class _DurationChartCard extends StatelessWidget {
                                     100,
                                 child: Container(
                                   height: 1,
-                                  color: tokens.accent.withValues(alpha: 0.48),
+                                  color: tokens.border,
                                 ),
                               ),
                               Positioned.fill(
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
-                                    for (final entry in stats.entries) ...[
-                                      if (entry != stats.entries.first)
-                                        SizedBox(width: barGap),
+                                    for (final entry in stats.entries)
                                       Expanded(
                                           child: _Bar(
                                         entry: entry,
                                         percent: stats.barPercentFor(entry),
-                                        selected: selected?.id == entry.id,
-                                        showLabel: slot >= 42 &&
+                                        selected:
+                                            (selected ?? stats.entries.last)
+                                                    .id ==
+                                                entry.id,
+                                        gap: barGap.clamp(0.0, slot * .4),
+                                        showLabel: showValues &&
                                             selected?.id != entry.id,
                                         onTap: () {
                                           AppHaptics.select();
                                           onSelect(entry);
                                         },
                                       )),
-                                    ],
                                   ],
                                 ),
                               ),
@@ -336,7 +345,7 @@ class _DurationChartCard extends StatelessWidget {
                                   percent: stats.barPercentFor(selectedEntry),
                                   index: selectedIndex,
                                   slotWidth: slot,
-                                  gap: barGap,
+                                  dense: !showValues,
                                   chartWidth: constraints.maxWidth,
                                 ),
                             ],
@@ -345,9 +354,7 @@ class _DurationChartCard extends StatelessWidget {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            for (final entry in stats.entries) ...[
-                              if (entry != stats.entries.first)
-                                SizedBox(width: barGap),
+                            for (final entry in stats.entries)
                               Expanded(
                                 child: Column(
                                   children: [
@@ -377,7 +384,8 @@ class _DurationChartCard extends StatelessWidget {
                                           children: [
                                             if (entry.hasSnore)
                                               FeatureIcon.snore.build(
-                                                  size: 12, color: tokens.warn),
+                                                  size: 12,
+                                                  color: tokens.textSecondary),
                                             if (entry.hasTalk)
                                               FeatureIcon.talk.build(
                                                   size: 12,
@@ -388,7 +396,6 @@ class _DurationChartCard extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ],
@@ -440,6 +447,7 @@ class _Bar extends StatelessWidget {
     required this.percent,
     required this.selected,
     required this.showLabel,
+    required this.gap,
     required this.onTap,
   });
 
@@ -447,19 +455,19 @@ class _Bar extends StatelessWidget {
   final double percent;
   final bool selected;
   final bool showLabel;
+  final double gap;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final color = durationBarColor(tokens, entry.durationHours);
-    final selectionOutline = Color.lerp(color, Colors.white, 0.2)!;
+    final height = percent / 100 * _DurationChartCard._chartHeight;
 
     return Pressable(
       key: statsDurationBarKey(entry.id),
       selected: selected,
       haptic: false,
-      scale: 1,
       semanticLabel:
           '选择 ${entry.dateLabel}，睡眠 ${entry.durationHours.toStringAsFixed(1)} 小时',
       onTap: onTap,
@@ -471,12 +479,13 @@ class _Bar extends StatelessWidget {
               Positioned(
                 left: -12,
                 right: -12,
-                bottom: percent / 100 * 160 + 6,
+                bottom: height + 6,
                 child: Text(
                   '${entry.durationHours.toStringAsFixed(1)}h',
                   textAlign: TextAlign.center,
                   style: AppTheme.num(
                     context,
+                    sleepMetric: true,
                     size: 12,
                     weight: selected ? FontWeight.w700 : FontWeight.w600,
                     color: selected ? tokens.textPrimary : tokens.textSecondary,
@@ -485,51 +494,39 @@ class _Bar extends StatelessWidget {
               ),
             Align(
               alignment: Alignment.bottomCenter,
-              child: AnimatedScale(
-                scale: selected ? 1.04 : 1,
-                alignment: Alignment.bottomCenter,
-                duration: AppDurations.control,
-                curve: AppMotion.standardCurve,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: gap / 2),
                 child: AnimatedContainer(
-                  duration: AppDurations.control,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppDurations.control,
                   curve: AppMotion.standardCurve,
                   width: 38,
-                  height: (percent / 100 * 160).clamp(6.0, 160.0),
+                  height: height,
                   decoration: BoxDecoration(
-                    color: color,
-                    gradient: Theme.of(context).brightness == Brightness.dark
-                        ? LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              color,
-                              Color.lerp(color, tokens.bgCardSolid, 0.14)!
-                            ],
-                          )
-                        : null,
+                    color: selected
+                        ? color
+                        : Color.lerp(color, tokens.bgCardSolid, .22),
                     borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(5)),
-                    border: selected
-                        ? Border.all(
-                            color: selectionOutline,
-                            width: 1.25,
-                          )
-                        : null,
-                    boxShadow: selected
-                        ? [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.34),
-                              blurRadius: 12,
-                              spreadRadius: 1,
-                            ),
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.2),
-                              blurRadius: 3,
-                              spreadRadius: 1,
-                            ),
-                          ]
-                        : null,
+                        const BorderRadius.vertical(top: Radius.circular(6)),
                   ),
+                  child: selected
+                      ? Align(
+                          alignment: Alignment.topCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: SizedBox.square(
+                              dimension: 4,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: tokens.bgCardSolid,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
               ),
             ),
@@ -551,7 +548,7 @@ class _SelectedDurationLabel extends StatelessWidget {
     required this.percent,
     required this.index,
     required this.slotWidth,
-    required this.gap,
+    required this.dense,
     required this.chartWidth,
   });
 
@@ -562,43 +559,39 @@ class _SelectedDurationLabel extends StatelessWidget {
   final double percent;
   final int index;
   final double slotWidth;
-  final double gap;
+  final bool dense;
   final double chartWidth;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final center = index * (slotWidth + gap) + slotWidth / 2;
+    final center = (index + 0.5) * slotWidth;
     final maxLeft = chartWidth > _width ? chartWidth - _width : 0.0;
     final left = (center - _width / 2).clamp(0.0, maxLeft).toDouble();
-    final barHeight =
-        (percent / 100 * _DurationChartCard._chartHeight).clamp(6.0, 160.0);
-    const maxTop = _DurationChartCard._chartHeight - _height;
-    final top = (barHeight - _height - 6).clamp(0.0, maxTop).toDouble();
-
+    // 密集视图让读数停在图表顶部，避开紧邻的更高柱子。
+    const height = _DurationChartCard._chartHeight;
     return AnimatedPositioned(
-      duration: AppDurations.control,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppDurations.control,
       curve: AppMotion.standardCurve,
       left: left,
-      top: top,
+      bottom: (dense ? height : percent / 100 * height) + 6,
       width: _width,
       height: _height,
-      child: Center(
-        child: Text(
-          '${entry.durationHours.toStringAsFixed(1)}h',
-          maxLines: 1,
-          style: AppTheme.num(
-            context,
-            size: 13,
-            weight: FontWeight.w700,
-            color: tokens.textPrimary,
-          ).copyWith(
-            shadows: [
-              Shadow(
-                color: tokens.bgCardSolid.withValues(alpha: 0.96),
-                blurRadius: 3,
-              ),
-            ],
+      child: IgnorePointer(
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${entry.durationHours.toStringAsFixed(1)}h',
+              maxLines: 1,
+              style: AppTheme.num(context,
+                  sleepMetric: true,
+                  size: 13,
+                  weight: FontWeight.w700,
+                  color: tokens.textPrimary),
+            ),
           ),
         ),
       ),
@@ -621,7 +614,8 @@ class _SoundSummary extends StatelessWidget {
         children: [
           Expanded(
             child: _SoundSummaryItem(
-              icon: FeatureIcon.snore.build(size: 19, color: tokens.warn),
+              icon: FeatureIcon.snore
+                  .build(size: 19, color: tokens.textSecondary),
               label: '打鼾夜数',
               value: '${stats.snoreNights}',
             ),

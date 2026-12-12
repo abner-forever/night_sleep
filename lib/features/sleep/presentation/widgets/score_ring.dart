@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
-import 'stage_style.dart';
 
 /// `AIRing` — a 50px circular gauge showing a 0–100 score.
 class ScoreRing extends StatelessWidget {
@@ -23,7 +22,7 @@ class ScoreRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final color = scoreBandColor(tokens, score);
+    final color = tokens.accent;
 
     return SizedBox(
       width: size,
@@ -36,16 +35,7 @@ class ScoreRing extends StatelessWidget {
             painter: _ScoreRingPainter(
               progress: (score / 100).clamp(0.0, 1.0),
               color: color,
-              trackColor: prominent
-                  ? tokens.textPrimary.withValues(alpha: .14)
-                  : tokens.borderStrong,
-              gradient: prominent
-                  ? LinearGradient(colors: [
-                      tokens.stageRem,
-                      tokens.stageDeep,
-                      tokens.stageLight
-                    ])
-                  : null,
+              trackColor: tokens.bgMuted,
             ),
           ),
           Column(
@@ -55,9 +45,10 @@ class ScoreRing extends StatelessWidget {
                 '$score',
                 style: AppTheme.num(
                   context,
-                  size: prominent ? 29 : 12,
+                  sleepMetric: true,
+                  size: prominent ? 29 : size * .43,
                   weight: prominent ? FontWeight.w500 : FontWeight.w700,
-                  color: prominent ? tokens.textPrimary : color,
+                  color: tokens.textPrimary,
                 ),
               ),
               if (prominent) ...[
@@ -79,13 +70,11 @@ class _ScoreRingPainter extends CustomPainter {
     required this.progress,
     required this.color,
     required this.trackColor,
-    this.gradient,
   });
 
   final double progress;
   final Color color;
   final Color trackColor;
-  final Gradient? gradient;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -94,7 +83,7 @@ class _ScoreRingPainter extends CustomPainter {
     final scale = size.width / 48;
     final centre = Offset(size.width / 2, size.height / 2);
     final radius = 20 * scale;
-    final strokeWidth = 4 * scale;
+    final strokeWidth = math.min(6.0, 4 * scale);
 
     final track = Paint()
       ..style = PaintingStyle.stroke
@@ -109,10 +98,6 @@ class _ScoreRingPainter extends CustomPainter {
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..color = color;
-    if (gradient != null) {
-      progressPaint.shader = gradient!.createShader(Offset.zero & size);
-    }
-
     canvas.drawArc(
       Rect.fromCircle(center: centre, radius: radius),
       -math.pi / 2,
@@ -126,6 +111,5 @@ class _ScoreRingPainter extends CustomPainter {
   bool shouldRepaint(_ScoreRingPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.color != color ||
-      oldDelegate.trackColor != trackColor ||
-      oldDelegate.gradient != gradient;
+      oldDelegate.trackColor != trackColor;
 }

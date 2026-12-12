@@ -307,7 +307,8 @@ void main() {
       final movingClouds = find.descendant(
           of: find.byType(SplashScreen), matching: find.byType(LakeClouds));
       double cloudX(Finder clouds) => tester
-          .getTopLeft(find.descendant(of: clouds, matching: find.byType(Image)))
+          .getTopLeft(
+              find.descendant(of: clouds, matching: find.byType(DecoratedBox)))
           .dx;
       final landedMoon = tester.getRect(homeMoon);
       await tester.pump(const Duration(milliseconds: 1170));

@@ -69,7 +69,7 @@ final class RunnerTests: XCTestCase {
       "title": heading, "dark": dark, "surface": NSNumber(value: surface),
       "text": dark ? 0xFFF4F8FF : 0xFF172033,
       "muted": dark ? 0xFF8FA7C4 : 0xFF5B6C81,
-      "tint": dark ? 0xFF77ADFF : 0xFF245CCB, "cornerRadius": 24.0,
+      "tint": dark ? 0xFF77ADFF : 0xFF245CCB,
     ]
     let picker = try XCTUnwrap(GlassPickerSheet(
       mode: mode, arguments: initial.merging(theme) { _, style in style }
@@ -82,6 +82,7 @@ final class RunnerTests: XCTestCase {
       XCTAssertEqual(sheet.detents.map(\.identifier), [GlassPickerSheet.compactDetent])
     }
     XCTAssertTrue(sheet.prefersGrabberVisible)
+    XCTAssertNil(sheet.preferredCornerRadius)
     XCTAssertFalse(sheet.prefersScrollingExpandsWhenScrolledToEdge)
 
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

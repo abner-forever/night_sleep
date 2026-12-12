@@ -36,9 +36,8 @@ class EventTile extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final selectedColor = tokens.accent;
 
-    // 选中态统一为品牌蓝，事件数据与回调保持原样。
     return QuietSurface(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.panel),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
       // 选中态是「整张换底换边」：补一帧过渡，按下才像按了一下，
       // 而不是像在两张卡之间瞬切。
@@ -60,7 +59,7 @@ class EventTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
-                color: selected ? selectedColor : tokens.textSecondary,
+                color: selected ? tokens.textPrimary : tokens.textSecondary,
               ),
             ),
           ),
@@ -69,13 +68,14 @@ class EventTile extends StatelessWidget {
             width: 16,
             height: 16,
             decoration: BoxDecoration(
-              color: selected ? selectedColor : Colors.transparent,
+              color: selected ? tokens.primaryActionFill : Colors.transparent,
               borderRadius: BorderRadius.circular(5),
               border: Border.all(
                   color: selected ? selectedColor : tokens.borderStrong),
             ),
-            child:
-                selected ? AppIcons.check(size: 12, color: Colors.white) : null,
+            child: selected
+                ? AppIcons.check(size: 12, color: brandActionInk)
+                : null,
           ),
         ],
       ),
@@ -176,7 +176,6 @@ class SleepEventPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
     void select(LoggedEvents next) {
       AppHaptics.select();
       onChanged(next);
@@ -187,7 +186,6 @@ class SleepEventPicker extends StatelessWidget {
         key: ValueKey('$keyPrefix-calm'),
         label: '一切安稳',
         selected: !events.any,
-        color: tokens.good,
         icon: (color) => AppIcons.moon(size: 18, color: color),
         onTap: () {
           if (events.any) select(LoggedEvents.none);
@@ -197,7 +195,6 @@ class SleepEventPicker extends StatelessWidget {
         key: ValueKey('$keyPrefix-打鼾'),
         label: '打鼾',
         selected: events.snore,
-        color: tokens.warn,
         icon: (color) => AppIcons.snore(size: 18, color: color),
         onTap: () => select(events.copyWith(snore: !events.snore)),
       ),
@@ -205,7 +202,6 @@ class SleepEventPicker extends StatelessWidget {
         key: ValueKey('$keyPrefix-说梦话'),
         label: '说梦话',
         selected: events.talk,
-        color: tokens.accentBlue,
         icon: (color) => AppIcons.bubble(size: 18, color: color),
         onTap: () => select(events.copyWith(talk: !events.talk)),
       ),
@@ -213,7 +209,6 @@ class SleepEventPicker extends StatelessWidget {
         key: ValueKey('$keyPrefix-辗转难眠'),
         label: '辗转难眠',
         selected: events.restless,
-        color: tokens.accentViolet,
         icon: (color) => AppIcons.restlessSleep(size: 18, color: color),
         onTap: () => select(events.copyWith(restless: !events.restless)),
       ),
@@ -221,7 +216,6 @@ class SleepEventPicker extends StatelessWidget {
         key: ValueKey('$keyPrefix-噩梦'),
         label: '噩梦',
         selected: events.nightmare,
-        color: tokens.danger,
         icon: (color) => AppIcons.nightmare(size: 18, color: color),
         onTap: () => select(events.copyWith(nightmare: !events.nightmare)),
       ),
@@ -251,21 +245,19 @@ class _SleepEventChip extends StatelessWidget {
     super.key,
     required this.label,
     required this.selected,
-    required this.color,
     required this.icon,
     required this.onTap,
   });
 
   final String label;
   final bool selected;
-  final Color color;
   final Widget Function(Color) icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final foreground = selected ? color : tokens.textSecondary;
+    final foreground = selected ? tokens.textPrimary : tokens.textSecondary;
     return Pressable(
       haptic: false,
       onTap: onTap,
@@ -284,26 +276,26 @@ class _SleepEventChip extends StatelessWidget {
                   ? Duration.zero
                   : AppDurations.control,
               curve: AppMotion.standardCurve,
-              constraints: const BoxConstraints(minHeight: 38),
+              constraints: const BoxConstraints(minHeight: 28),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: selected
-                    ? colorMix(color, 0.14, tokens.bgBase)
-                    : Colors.transparent,
+                    ? tokens.primaryActionFill.withValues(alpha: .22)
+                    : tokens.bgMuted,
                 borderRadius: appButtonRadius,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  icon(selected ? color : tokens.textMuted),
+                  icon(selected ? tokens.accent : tokens.textSecondary),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       label,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight:
                             selected ? FontWeight.w600 : FontWeight.w500,
                         color: foreground,

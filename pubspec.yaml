@@ -60,12 +60,11 @@ flutter:
     enable-swift-package-manager: false
   uses-material-design: true
   fonts:
-    - family: Night Condensed Digits
+    - family: DINCond
       fonts:
-        - asset: assets/fonts/NightCondensedDigits-Bold.ttf
+        - asset: assets/fonts/DINCond-Bold.otf
           weight: 700
   assets:
-    - assets/fonts/NightCondensedDigits-OFL.txt
     - assets/branding/
     - assets/icons/phosphor/
     - assets/images/

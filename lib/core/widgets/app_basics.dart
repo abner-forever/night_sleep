@@ -17,14 +17,14 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     return Padding(
-      padding: padding ?? const EdgeInsets.only(left: 4, bottom: 8),
+      padding: padding ??
+          const EdgeInsets.only(left: NativeLayout.padding, bottom: 8),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
-          color: tokens.textPrimary,
+          color: tokens.textSecondary,
         ),
       ),
     );
@@ -52,7 +52,6 @@ class PageHeading extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.96,
                 color: tokens.textMuted,
               ),
             ),
@@ -60,9 +59,8 @@ class PageHeading extends StatelessWidget {
         Text(
           title,
           style: TextStyle(
-            fontSize: 29,
+            fontSize: 34,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.8,
             height: 1.2,
             color: tokens.textPrimary,
           ),
@@ -72,7 +70,7 @@ class PageHeading extends StatelessWidget {
   }
 }
 
-/// `empty-state` — a glass card with an accent orb, title, body and optional
+/// `empty-state` — a glass card with a glyph, title, body and optional
 /// call to action. Used by Home and Statistics when nothing is recorded yet.
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -111,10 +109,6 @@ class EmptyState extends StatelessWidget {
               width: 68,
               height: 68,
               margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: tokens.accentSoft,
-                shape: BoxShape.circle,
-              ),
               alignment: Alignment.center,
               child: icon,
             ),

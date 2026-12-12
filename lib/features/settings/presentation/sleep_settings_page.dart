@@ -271,16 +271,7 @@ class SleepSettingsPage extends ConsumerWidget {
                 children: [
                   Expanded(child: _GoalValue(hours: goalHours)),
                   const SizedBox(width: 12),
-                  Container(
-                    width: 52,
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: tokens.accentSoft,
-                    ),
-                    child: AppIcons.moon(size: 30, color: tokens.accent),
-                  ),
+                  AppIcons.moon(size: 24, color: tokens.accent),
                 ],
               ),
               const SizedBox(height: 4),
@@ -352,10 +343,10 @@ class SleepSettingsPage extends ConsumerWidget {
               child: Row(
                 children: [
                   ListIconBadge(
-                    background: tokens.accentSoft,
-                    size: 36,
                     child: AppIcons.bed(
-                        size: 17, color: tokens.accent, strokeWidth: 1.8),
+                        size: 18,
+                        color: tokens.textSecondary,
+                        strokeWidth: 1.8),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -393,10 +384,10 @@ class SleepSettingsPage extends ConsumerWidget {
               child: Row(
                 children: [
                   ListIconBadge(
-                    background: tokens.accentViolet.withValues(alpha: 0.13),
-                    size: 36,
                     child: AppIcons.sun(
-                        size: 17, color: tokens.accentViolet, strokeWidth: 1.8),
+                        size: 18,
+                        color: tokens.textSecondary,
+                        strokeWidth: 1.8),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -457,14 +448,13 @@ class SleepSettingsPage extends ConsumerWidget {
                       child: Text(
                         '要使用睡眠提醒，请在系统设置中允许「夜深」发送通知。',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 15,
                           height: 1.5,
                           color: tokens.textMuted,
                         ),
                       ),
                     ),
-                    AppIcons.chevronRight(
-                        size: 16, color: tokens.borderStrong, strokeWidth: 2),
+                    AppIcons.disclosure(tokens.textMuted),
                   ],
                 ),
               ),
@@ -483,11 +473,9 @@ class SleepSettingsPage extends ConsumerWidget {
               child: Row(
                 children: [
                   ListIconBadge(
-                    background: tokens.accentViolet.withValues(alpha: 0.13),
-                    size: 36,
                     child: AppIcons.snore(
-                      size: 17,
-                      color: tokens.accentViolet,
+                      size: 18,
+                      color: tokens.textSecondary,
                       strokeWidth: 1.8,
                     ),
                   ),
@@ -500,7 +488,7 @@ class SleepSettingsPage extends ConsumerWidget {
                         Text(
                           '夜间声音录制',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 17,
                             fontWeight: FontWeight.w500,
                             color: tokens.textPrimary,
                           ),
@@ -511,9 +499,9 @@ class SleepSettingsPage extends ConsumerWidget {
                         // 梦话并生成洞察」是我们没有的能力，照抄就是让应用当场说谎
                         // （产品红线，规格 §三 / §九）。
                         Text(
-                          '有声响的片段仅存本机，可在睡眠记录中试听和标注',
+                          '仅在本机保存声音片段',
                           style:
-                              TextStyle(fontSize: 12, color: tokens.textMuted),
+                              TextStyle(fontSize: 15, color: tokens.textMuted),
                         ),
                       ],
                     ),
@@ -533,10 +521,8 @@ class SleepSettingsPage extends ConsumerWidget {
               child: Row(
                 children: [
                   ListIconBadge(
-                    background: tokens.bgMuted,
-                    size: 36,
                     child: AppIcons.wave(
-                        size: 17, color: tokens.textMuted, strokeWidth: 1.7),
+                        size: 18, color: tokens.textMuted, strokeWidth: 1.7),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -547,7 +533,7 @@ class SleepSettingsPage extends ConsumerWidget {
                         Text(
                           '当前录音占用',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 17,
                             fontWeight: FontWeight.w500,
                             color: tokens.textPrimary,
                           ),
@@ -556,7 +542,7 @@ class SleepSettingsPage extends ConsumerWidget {
                         Text(
                           _usageSubtitle(usage),
                           style:
-                              TextStyle(fontSize: 12, color: tokens.textMuted),
+                              TextStyle(fontSize: 15, color: tokens.textMuted),
                         ),
                       ],
                     ),
@@ -569,18 +555,15 @@ class SleepSettingsPage extends ConsumerWidget {
               child: Row(
                 children: [
                   ListIconBadge(
-                    // 令牌里只有 danger、没有 dangerSoft，低透明度底色按既有做法现算。
-                    background: tokens.danger.withValues(alpha: 0.12),
-                    size: 36,
                     child: AppIcons.trash(
-                        size: 17, color: tokens.danger, strokeWidth: 1.8),
+                        size: 18, color: tokens.danger, strokeWidth: 1.8),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       '删除全部录音',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 17,
                         fontWeight: FontWeight.w500,
                         color: tokens.danger,
                       ),
@@ -612,14 +595,13 @@ class SleepSettingsPage extends ConsumerWidget {
                         '未获得麦克风权限。夜间声音录制需要麦克风才能录下声响，'
                         '请到这里允许「夜深」使用麦克风。',
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 15,
                           height: 1.5,
                           color: tokens.textMuted,
                         ),
                       ),
                     ),
-                    AppIcons.chevronRight(
-                        size: 16, color: tokens.borderStrong, strokeWidth: 2),
+                    AppIcons.disclosure(tokens.textMuted),
                   ],
                 ),
               ),
@@ -638,8 +620,7 @@ class SleepSettingsPage extends ConsumerWidget {
     return usage.when(
       loading: () => '正在计算占用…',
       error: (_, __) => '暂时读不到占用',
-      data: (bytes) =>
-          bytes == 0 ? '还没有录到片段' : '已录片段占用的空间 · ${formatCacheSize(bytes)}',
+      data: (bytes) => bytes == 0 ? '还没有录到片段' : formatCacheSize(bytes),
     );
   }
 }
@@ -677,7 +658,7 @@ class _ReminderLabel extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 17,
               fontWeight: FontWeight.w500,
               color: tokens.textPrimary,
             ),
@@ -697,6 +678,7 @@ class _ReminderLabel extends StatelessWidget {
                     time,
                     style: AppTheme.num(
                       context,
+                      sleepMetric: true,
                       size: 12,
                       weight: FontWeight.w600,
                       color: color,
@@ -704,11 +686,7 @@ class _ReminderLabel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 2),
-                AppIcons.chevronRight(
-                  size: 12,
-                  color: color,
-                  strokeWidth: 2,
-                ),
+                AppIcons.disclosure(color),
               ],
             ),
         ],
@@ -742,16 +720,16 @@ class _GoalValue extends StatelessWidget {
     final minutes = ((hours - whole) * 60).round();
 
     final unit = TextStyle(
-      fontSize: 17,
+      fontSize: 26,
       fontWeight: FontWeight.w600,
       color: tokens.textSecondary,
     );
 
     final number = AppTheme.num(
       context,
-      size: 58,
-      weight: FontWeight.w700,
-      letterSpacing: -1,
+      sleepMetric: true,
+      size: 64,
+      weight: FontWeight.w500,
     );
     final minutePart = minutes == 0
         ? const SizedBox.shrink(key: ValueKey(false))
@@ -826,9 +804,9 @@ class _GoalScaleLabel extends StatelessWidget {
       text,
       textAlign: textAlign,
       style: TextStyle(
-        fontSize: 12,
+        fontSize: 15,
         fontWeight: accent ? FontWeight.w600 : FontWeight.w400,
-        color: accent ? tokens.accent : tokens.textMuted,
+        color: accent ? tokens.accentText : tokens.textMuted,
       ),
     );
   }

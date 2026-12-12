@@ -121,7 +121,7 @@ void main() {
     expect(find.textContaining('预览只显示前'), findsNothing);
   });
 
-  testWidgets('演示记录不进预览，并说明排除了几条', (tester) async {
+  testWidgets('预览静默排除演示记录', (tester) async {
     await pumpRoute(tester, entries: [
       entry(index: 0),
       entry(index: 1, id: 'demo-1', source: 'demo'),
@@ -129,7 +129,7 @@ void main() {
 
     expect(find.text('r0'), findsOneWidget);
     expect(find.text('demo-1'), findsNothing);
-    expect(find.textContaining('已排除 1 条演示记录'), findsOneWidget);
+    expect(find.textContaining('已排除 1 条演示记录'), findsNothing);
     expect(find.textContaining('共 1 行'), findsOneWidget);
   });
 
@@ -140,7 +140,7 @@ void main() {
     ]);
 
     expect(find.text('暂无可预览的记录'), findsOneWidget);
-    expect(find.textContaining('这 2 条都是演示记录'), findsOneWidget);
+    expect(find.textContaining('这 2 条都是演示记录'), findsNothing);
     expect(find.text('日期'), findsNothing);
   });
 

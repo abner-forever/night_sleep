@@ -109,10 +109,10 @@ class _DemoDataPageState extends ConsumerState<DemoDataPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   ListIconBadge(
-                    background: tokens.accentSoft,
-                    size: 40,
                     child: AppIcons.sparkle(
-                        size: 20, color: tokens.accent, strokeWidth: 1.8),
+                        size: 18,
+                        color: tokens.textSecondary,
+                        strokeWidth: 1.8),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -260,11 +260,7 @@ class _Row extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: tokens.textMuted),
           )
         else
-          AppIcons.chevronRight(
-            size: 15,
-            color: tokens.textMuted,
-            strokeWidth: 2,
-          ),
+          AppIcons.disclosure(tokens.textMuted),
       ],
     );
   }

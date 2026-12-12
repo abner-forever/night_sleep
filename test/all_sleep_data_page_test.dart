@@ -321,7 +321,7 @@ void main() {
     expect(find.textContaining(RegExp(r'评分 \d')), findsNothing);
   });
 
-  testWidgets('演示记录照列，并在汇总卡里如实说明有几条', (tester) async {
+  testWidgets('演示记录照列，汇总卡不重复提示', (tester) async {
     await pumpRoute(tester, entries: [
       night(DateTime(2026, 10, 14)),
       // 醒来日分别是 10-13 与 10-12，都在本周（10-12 到 10-18）里。
@@ -334,7 +334,7 @@ void main() {
     expect(find.text('13'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
     expect(find.text('3 条睡眠记录'), findsOneWidget, reason: '条数含演示记录');
-    expect(find.text('其中 2 条是演示数据，不是你的记录'), findsOneWidget);
+    expect(find.text('其中 2 条是演示数据，不是你的记录'), findsNothing);
   });
 
   testWidgets('没有演示记录时不写那一句', (tester) async {

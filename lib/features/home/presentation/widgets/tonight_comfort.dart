@@ -14,7 +14,7 @@ import '../../domain/weather_snapshot.dart';
 /// 它是天气的**下游**：没有天气就不出现，不画占位、不写「暂无建议」。理由和
 /// 天气卡一致——应用没有的东西就显示为没有，而不是拿一句空话占住一屏。
 ///
-/// 卡片本身只放结论和三行动作，解释放在弹层里：首页是扫一眼的地方，
+/// 卡片展示预报和行动建议，解释放在弹层里。
 /// 「为什么是 26°」属于点进去才看的内容。
 class TonightComfortCard extends StatelessWidget {
   const TonightComfortCard({
@@ -37,7 +37,7 @@ class TonightComfortCard extends StatelessWidget {
     final tokens = AppTokens.of(context);
     final advice = _adviceFor(weather);
 
-    return Pressable(
+    return QuietSurface(
       key: const ValueKey('home-comfort'),
       onTap: () => showTonightComfortSheet(
         context,
@@ -46,62 +46,58 @@ class TonightComfortCard extends StatelessWidget {
         onAction: onAction,
       ),
       semanticLabel: '今晚怎么睡，${advice.headline}，查看建议',
-      child: QuietSurface(
-        padding: const EdgeInsets.fromLTRB(16, 13, 13, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                AppIcons.moon(size: 15, color: tokens.accent),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    '今晚怎么睡',
+      padding: const EdgeInsets.all(NativeLayout.padding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            AppIcons.moon(size: 18, color: tokens.accent),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text('今晚怎么睡',
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                      color: tokens.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    '夜里最低 ${advice.nightLow}°',
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: tokens.textSecondary,
-                      fontFeatures: AppTheme.tabular,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                AppIcons.chevronRight(size: 14, color: tokens.textMuted),
-              ],
-            ),
-            const SizedBox(height: 7),
-            Text(
-              advice.headline,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-                letterSpacing: -0.2,
-                color: tokens.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 11),
-            for (final (index, tip) in advice.tips.indexed) ...[
-              if (index > 0) const SizedBox(height: 7),
-              _ComfortRow(tip: tip, largeText: largeText),
-            ],
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary))),
+            AppIcons.disclosure(tokens.textMuted),
+          ]),
+          const SizedBox(height: 10),
+          _Forecast(weather: weather),
+          Divider(height: 26, thickness: .5, color: tokens.border),
+          for (final (index, tip) in advice.tips.indexed) ...[
+            if (index > 0) const SizedBox(height: 11),
+            _ComfortRow(tip: tip, largeText: largeText),
           ],
-        ),
+        ],
       ),
+    );
+  }
+}
+
+class _Forecast extends StatelessWidget {
+  const _Forecast({required this.weather});
+  final WeatherSnapshot weather;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      alignment: WrapAlignment.spaceBetween,
+      children: [
+        for (final metric in [
+          '最高 ${weather.temperatureMax.round()}°',
+          '最低 ${weather.temperatureMin.round()}°',
+          if (weather.humidity case final humidity?) '湿度 ${humidity.round()}%',
+        ])
+          Text(metric,
+              style: TextStyle(
+                  fontSize: 13,
+                  color: tokens.textSecondary,
+                  fontFeatures: AppTheme.tabular,
+                  fontWeight: FontWeight.w500)),
+      ],
     );
   }
 }
@@ -116,41 +112,30 @@ class _ComfortRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final label = Text(
-      _label(tip.topic),
-      style: TextStyle(fontSize: 11, color: tokens.textSecondary),
-    );
-    final action = Text(
-      tip.action,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-        color: tokens.textPrimary,
-      ),
-    );
+    final label = Text(_label(tip.topic),
+        style: TextStyle(fontSize: 14, color: tokens.textSecondary));
+    final action = Text(tip.action,
+        textAlign: largeText ? TextAlign.start : TextAlign.end,
+        style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: tokens.textPrimary));
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          largeText ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: _iconFor(tip.topic, size: 14, color: tokens.accent),
-        ),
-        const SizedBox(width: 8),
+        _iconFor(tip.topic, size: 17, color: tokens.accent),
+        const SizedBox(width: 10),
         Expanded(
-          child: largeText
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [label, const SizedBox(height: 2), action],
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            child: largeText
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [label, const SizedBox(height: 3), action])
+                : Row(children: [
                     label,
-                    const SizedBox(width: 8),
-                    Expanded(child: action),
-                  ],
-                ),
-        ),
+                    const SizedBox(width: 12),
+                    Expanded(child: action)
+                  ])),
       ],
     );
   }
@@ -180,40 +165,49 @@ class TonightComfortSheet extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '今晚怎么睡',
-            style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.4,
-              color: tokens.textPrimary,
-            ),
+          Row(children: [
+            Expanded(
+                child: Text('今晚怎么睡',
+                    style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.textPrimary))),
+            AppButton(label: '关闭', onTap: () => Navigator.of(context).pop()),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+                color: tokens.accentSoft,
+                borderRadius: BorderRadius.circular(AppRadii.panel)),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                      [
+                        if (weather.city case final city?) city,
+                        weather.weatherText,
+                        '当前 ${advice.nowTemperature}°',
+                      ].join(' · '),
+                      style:
+                          TextStyle(fontSize: 13, color: tokens.textSecondary)),
+                  const SizedBox(height: 8),
+                  Text(advice.headline,
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                          color: tokens.textPrimary)),
+                  const SizedBox(height: 12),
+                  _Forecast(weather: weather),
+                ]),
           ),
-          const SizedBox(height: 4),
-          Text(
-            [
-              if (weather.city case final city?) city,
-              weather.weatherText,
-              advice.basis,
-            ].join(' · '),
-            style:
-                TextStyle(fontSize: 11, height: 1.5, color: tokens.textMuted),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            advice.headline,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
-              color: tokens.accent,
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           for (final (index, tip) in advice.tips.indexed) ...[
             if (index > 0) ...[
               const SizedBox(height: 12),
-              const InsetListDivider(),
+              Divider(
+                  height: 1, thickness: .5, indent: 44, color: tokens.border),
               const SizedBox(height: 12),
             ],
             _TipBlock(tip: tip),
@@ -231,7 +225,7 @@ class TonightComfortSheet extends StatelessWidget {
                 child: Text(
                   SleepComfortAdvice.target,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     height: 1.5,
                     fontWeight: FontWeight.w500,
                     color: tokens.textSecondary,
@@ -240,13 +234,13 @@ class TonightComfortSheet extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 6),
           Text(
             advice.humidityKnown
-                ? '建议按城市级天气推算，卧室实际温湿度可能不同；身体感觉优先。'
-                : '这次天气没有湿度数据，以上只按温度给出；卧室实际温湿度可能不同，身体感觉优先。',
-            style:
-                TextStyle(fontSize: 10, height: 1.6, color: tokens.textMuted),
+                ? '建议基于室外天气，请按卧室体感调整。'
+                : '缺少湿度数据，仅按温度建议，请按体感调整。',
+            style: TextStyle(
+                fontSize: 12, height: 1.5, color: tokens.textSecondary),
           ),
           const SizedBox(height: 18),
           SizedBox(
@@ -259,7 +253,7 @@ class TonightComfortSheet extends StatelessWidget {
                 onAction();
               },
               variant: AppButtonVariant.filled,
-              minHeight: 50,
+              minHeight: NativeLayout.button,
               leading: AppIcons.bed(size: 18, color: brandActionInk),
             ),
           ),
@@ -300,7 +294,7 @@ class _TipBlock extends StatelessWidget {
                 Text(
                   _label(tip.topic),
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: tokens.textSecondary,
                   ),
@@ -309,7 +303,7 @@ class _TipBlock extends StatelessWidget {
                 Text(
                   tip.action,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
                     height: 1.35,
                     color: tokens.textPrimary,

@@ -190,22 +190,10 @@ App 的 `WEATHER_API_BASE_URL` **包含 `/api` 前缀**，且必须是 `https://
 - 正式：`https://<正式域名>/api`
 - 测试：`https://beta.<域名>/api`
 
-这两个地址**不在仓库里**（公开仓库不保存线上接口地址）。Android 构建时按分支挂到对应的
-GitHub Environment，从该 Environment 的变量里取值写进 `--dart-define=WEATHER_API_BASE_URL`：
-
-| 分支 | Environment | 变量 |
-| --- | --- | --- |
-| `main` | `server-prod` | `WEATHER_API_BASE_URL` = `https://<正式域名>/api` |
-| 其他（含 `beta`） | `server-beta` | `WEATHER_API_BASE_URL` = `https://beta.<域名>/api` |
-
-在 Settings → Environments → 选中环境 → Environment variables 里添加（存成 Environment
-secret 也能读到，工作流优先读变量）。**没配也能出包**，只是那批包不请求天气（构建日志里
-有一条 `::warning::`），fork 与 PR 因此不会被卡住。本地开发同理，用未入库的 `.env.local`
-（模板 `.env.local.example`，`tool/run_local.sh` 会读它）。
-
-⚠️ 客户端已删除明文 HTTP 例外（Android `network_security_config.xml`、iOS `Info.plist`
-只剩本机调试地址），所以这个值必须以 `https://` 开头，且带 `/api` 前缀；配错时工作流会直接
-失败（`https://` 开头但缺 `/api` 只告警）。
+Flutter 客户端从仓库根目录的 `config/*.json` 读取公开接口地址。开发环境使用 `dev.json`，
+Android 发布从 `beta` 分支读取 `beta.json`，从 `main` 分支读取 `prod.json`。
+发布前校验 HTTPS 和 `/api` 路径，无需在 GitHub Environment 单独配置天气地址。
+服务端的和风天气凭据仍按上文配置，禁止写入客户端 JSON。
 
 ## 四、手动操作（在服务器上）
 

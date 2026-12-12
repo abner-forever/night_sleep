@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-const brandActionFill = Color(0xFFD5E1B9);
-const brandActionInk = Color(0xFF3D4C2C);
+const brandActionFill = Color(0xFFF2C97A);
+const brandActionInk = Color(0xFF111113);
 
 /// 「夜深」浅色与深色主题的语义颜色、材质令牌。
 @immutable
@@ -37,8 +37,6 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.stageLight,
     required this.stageRem,
     required this.stageAwake,
-    required this.atmosphere,
-    required this.primaryActionGradient,
     required this.overlayScrim,
   });
 
@@ -58,6 +56,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   // ── Accents ────────────────────────────────────────────────────────────────
   final Color accent;
+
+  /// 浅色凹槽上的小号强调文字需要更深的琥珀色以维持 4.5:1。
+  Color get accentText => isDark ? accent : warn;
   final Color accentSoft;
   final Color accentViolet;
   final Color accentBlue;
@@ -78,7 +79,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color warn;
   final Color caution;
 
-  /// 正向判断（达标 / 恢复良好）用的薄荷绿。
+  /// 正向判断（达标 / 恢复良好）的文字色。
   final Color good;
 
   /// 从 6 到 9 小时，每半小时一个柱色锚点。
@@ -91,153 +92,124 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color stageAwake;
 
   // ── Multi-value ────────────────────────────────────────────────────────────
-  final Gradient atmosphere;
-  final Gradient primaryActionGradient;
   final Color overlayScrim;
 
-  Color get primaryActionFill => brandActionFill;
+  bool get isDark => this == dark;
+  Color get primaryActionFill =>
+      isDark ? const Color(0xFFF3CB84) : brandActionFill;
+  Color get primaryActionPressed =>
+      isDark ? const Color(0xFFFFBD59) : const Color(0xFFF7B44C);
+  Color get navFrost => bgNavbar.withValues(alpha: isDark ? .72 : .62);
+  Color get navRim => isDark ? liquidSpecular : const Color(0x24111113);
+  Color get navSelection => Colors.black.withValues(alpha: isDark ? .52 : .08);
+  Color get clearGlass => bgCard.withValues(alpha: isDark ? .4 : .5);
+  Color get ink3 => isDark ? const Color(0xFF4A4A50) : const Color(0xFFB4B4B9);
+  Color get mist => isDark ? const Color(0xFF141A20) : const Color(0xFFDCE5EB);
+  Color get horizon => isDark ? bgBase : const Color(0xFFF3EFE8);
+  static const sun = Color(0xFFFFFBF0);
 
   static const light = AppTokens(
-    bgBase: Color(0xFFF5F3EA),
-    bgCard: Color(0xFFFFFDF8),
-    bgCardSolid: Color(0xFFFFFDF8),
-    bgRaised: Color(0xFFFFFDF8),
-    bgMuted: Color(0xFFECE9DE),
-    bgInput: Color(0xFFF3F0E8),
-    bgNavbar: Color(0xF0FAF7F0),
-    textPrimary: Color(0xFF403F34),
-    textSecondary: Color(0xFF585C4E),
-    textMuted: Color(0xFF646754),
-    accent: Color(0xFF536742),
-    accentSoft: Color(0xFFE6ECD7),
-    accentViolet: Color(0xFF726449),
-    accentBlue: Color(0xFF476B60),
-    border: Color(0xFFDEDBCC),
-    borderStrong: Color(0xFFCECEBE),
-    glassBorder: Color(0xFFDEDBCC),
-    sheetBg: Color(0xFFFFFDF8),
-    specular: Color(0xB3FFFFFF), // rgba(255,255,255,.70)
-    material: Color(0xFFFFFDF8),
-    materialStrong: Color(0xFFFFFDF8),
-    danger: Color(0xFFB42443),
-    warn: Color(0xFF8A4C10),
-    caution: Color(0xFF795B16),
-    good: Color(0xFF176849),
+    bgBase: Color(0xFFF6F6F4),
+    bgCard: Color(0xB8FFFFFF),
+    bgCardSolid: Color(0xFFFBFBFA),
+    bgRaised: Color(0xFFFFFFFF),
+    bgMuted: Color(0xFFECECE9),
+    bgInput: Color(0xFFECECE9),
+    bgNavbar: Color(0xB8FFFFFF),
+    textPrimary: Color(0xFF111113),
+    textSecondary: Color(0xFF6E6E73),
+    textMuted: Color(0xFF66666B),
+    accent: Color(0xFFB4791F),
+    accentSoft: Color(0xFFECECE9),
+    accentViolet: Color(0xFF111113),
+    accentBlue: Color(0xFF6E6E73),
+    border: Color(0xFFDCDCD8),
+    borderStrong: Color(0xFFB4B4B9),
+    glassBorder: Color(0xCCFFFFFF),
+    sheetBg: Color(0xFFFBFBFA),
+    specular: Color(0xF2FFFFFF),
+    material: Color(0xB8FFFFFF),
+    materialStrong: Color(0xFFFBFBFA),
+    danger: Color(0xFFB43E28),
+    warn: Color(0xFF875814),
+    caution: Color(0xFF66666B),
+    good: Color(0xFF376E4D),
     durationBarPalette: [
-      Color(0xFFB97951),
-      Color(0xFFC88D5F),
-      Color(0xFFAB9D64),
-      Color(0xFF859851),
-      Color(0xFF678C59),
-      Color(0xFF518268),
-      Color(0xFF427771),
+      Color(0xFFC76264),
+      Color(0xFFCE7346),
+      Color(0xFFB7862E),
+      Color(0xFF36927F),
+      Color(0xFF4A85B8),
+      Color(0xFF786CC2),
+      Color(0xFFA35C9B),
     ],
-    stageDeep: Color(0xFF8DA17F),
-    stageLight: Color(0xFFD8BE9E),
-    stageRem: Color(0xFFB2BF9F),
-    stageAwake: Color(0xFFC2D8BC),
-    atmosphere: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFF5F3EA), Color(0xFFF5F3EA)],
-    ),
-    primaryActionGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [brandActionFill, brandActionFill],
-    ),
-    overlayScrim: Color(0x59091729),
+    stageDeep: Color(0xFF111113),
+    stageLight: Color(0xFFB4B4B9),
+    stageRem: Color(0xFFB4791F),
+    stageAwake: Color(0xFF6E6E73),
+    overlayScrim: Color(0x59111113),
   );
 
   static const dark = AppTokens(
-    bgBase: DuskColors.canvas,
-    bgCard: DuskColors.panel,
-    bgCardSolid: DuskColors.panel,
-    bgRaised: DuskColors.raised,
-    bgMuted: Color(0xFF2B4135),
-    bgInput: Color(0xFF2B4135),
-    bgNavbar: Color(0xF0253A2E),
-    textPrimary: Color(0xFFF4F3E7),
-    textSecondary: Color(0xFFD9DCCA),
-    textMuted: DuskColors.muted,
-    accent: DuskColors.sage,
-    accentSoft: Color(0xFF496441),
-    accentViolet: Color(0xFFDBCAA9),
-    accentBlue: Color(0xFFA4D4C4),
-    border: Color(0x1FD8DDCE),
-    borderStrong: Color(0x3BD8DDCE),
-    glassBorder: Color(0x1FD8DDCE),
-    sheetBg: DuskColors.panel,
-    specular: Color(0x1FFFFFFF), // rgba(255,255,255,.12)
-    material: DuskColors.panel,
-    materialStrong: DuskColors.panel,
-    danger: Color(0xFFFFACB4),
-    warn: Color(0xFFFFC186),
-    caution: Color(0xFFF4C783),
-    good: Color(0xFFC2D8BC),
+    bgBase: Color(0xFF0B0B0D),
+    bgCard: Color(0x992C2C30),
+    bgCardSolid: Color(0xFF2C2C30),
+    bgRaised: Color(0xFF2C2C30),
+    bgMuted: Color(0xFF2A2A2E),
+    bgInput: Color(0xFF2A2A2E),
+    bgNavbar: Color(0x992C2C30),
+    textPrimary: Color(0xFFF5F5F7),
+    textSecondary: Color(0xFF98989F),
+    textMuted: Color(0xFF98989F),
+    accent: Color(0xFFE9B45C),
+    accentSoft: Color(0xFF2A2A2E),
+    accentViolet: Color(0xFFF5F5F7),
+    accentBlue: Color(0xFF98989F),
+    border: Color(0xFF303034),
+    borderStrong: Color(0xFF4A4A50),
+    glassBorder: Color(0x2EFFFFFF),
+    sheetBg: Color(0xFF2C2C30),
+    specular: Color(0x2EFFFFFF),
+    material: Color(0x992C2C30),
+    materialStrong: Color(0xFF2C2C30),
+    danger: Color(0xFFFF9985),
+    warn: Color(0xFFE9B45C),
+    caution: Color(0xFF98989F),
+    good: Color(0xFF88BE9E),
     durationBarPalette: [
-      Color(0xFFD49D71),
-      Color(0xFFE8B784),
-      Color(0xFFCEC883),
-      Color(0xFFB4CA75),
-      Color(0xFF8CCB83),
-      Color(0xFF72C29B),
-      Color(0xFF67BBAA),
+      Color(0xFFF28E91),
+      Color(0xFFF4A077),
+      Color(0xFFE9B95D),
+      Color(0xFF63C6AC),
+      Color(0xFF7DB8F0),
+      Color(0xFFA598F3),
+      Color(0xFFDD91D3),
     ],
-    stageDeep: DuskColors.sage,
-    stageLight: Color(0xFFD8BE9E),
-    stageRem: Color(0xFFDBCAA9),
-    stageAwake: Color(0xFFC2D8BC),
-    atmosphere: LinearGradient(
-      colors: [DuskColors.canvas, DuskColors.canvas],
-    ),
-    primaryActionGradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [brandActionFill, brandActionFill],
-    ),
-    overlayScrim: Color(0x59091729),
+    stageDeep: Color(0xFFF5F5F7),
+    stageLight: Color(0xFF4A4A50),
+    stageRem: Color(0xFFE9B45C),
+    stageAwake: Color(0xFF98989F),
+    overlayScrim: Color(0x59111113),
   );
 
   static AppTokens of(BuildContext context) =>
       Theme.of(context).extension<AppTokens>() ?? light;
 
-  List<BoxShadow> get surfaceShadow => const [];
-
-  Color get quietFill => bgCardSolid;
-
-  /// 卡片边缘只做轻微明暗过渡，输入框和选中态仍使用各自的描边。
-  Color get cardEdge =>
-      this == dark ? const Color(0x24DFEBD4) : const Color(0x16505937);
-
-  List<BoxShadow> get quietShadow => this == dark
-      ? const [
-          BoxShadow(
-              color: Color(0x3808100B), blurRadius: 9, offset: Offset(0, 4))
-        ]
+  List<BoxShadow> get surfaceShadow => quietShadow;
+  Color get quietFill => bgCard;
+  Color get cardEdge => glassBorder;
+  List<BoxShadow> get quietShadow => isDark
+      ? const []
       : const [
           BoxShadow(
-              color: Color(0x13505B37), blurRadius: 3, offset: Offset(0, 1)),
-          BoxShadow(
-              color: Color(0x12505B37),
-              blurRadius: 12,
-              spreadRadius: -2,
-              offset: Offset(0, 5)),
+              color: Color(0x12111113), blurRadius: 30, offset: Offset(0, 10)),
         ];
-
-  // ── 液态玻璃（导航 / 控件层） ──────────────────────────────────────────────
-  //
-  // 这些值只给 `LiquidGlass` 用。与 `specular` / `glassBorder` 分开，是因为
-  // 液态玻璃要的是一圈**有厚度的**边缘：浅色底上纯白描边会整条消失，必须
-  // 另配一条深色外缘线；深色底上则反过来，只留一层很淡的白边。
 
   /// 顶部内缘的镜面高光——比 [specular] 更亮、更集中。
   Color get liquidSpecular =>
       this == dark ? const Color(0x33FFFFFF) : const Color(0xE6FFFFFF);
 
-  /// 外缘细线。浅色模式用深灰，否则白线落在浅色页面上等于没有边界。
-  Color get liquidEdge =>
-      this == dark ? const Color(0x24FFFFFF) : const Color(0x293C3C43);
+  Color get liquidEdge => glassBorder;
 
   /// 内缘描边的过渡色（从顶部高光走到这里，再收到底部）。
   Color get liquidRim =>
@@ -251,13 +223,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get liquidGlow =>
       this == dark ? const Color(0x14FFFFFF) : const Color(0x33FFFFFF);
 
-  /// 色散边缘的冷色。只用在斜向扫光最淡的那一角，别把整圈染色。
-  Color get liquidFringeCool =>
-      this == dark ? const Color(0x1464D2FF) : const Color(0x1A5AC8FA);
-
-  /// 色散边缘的暖色，与 [liquidFringeCool] 相对。
-  Color get liquidFringeWarm =>
-      this == dark ? const Color(0x12BF5AF2) : const Color(0x145856D6);
+  Color get liquidFringeCool => mist.withValues(alpha: .1);
+  Color get liquidFringeWarm => primaryActionFill.withValues(alpha: .08);
 
   @override
   AppTokens copyWith() => this;
@@ -295,28 +262,31 @@ Color colorMix(Color a, double percentA, Color b) {
   );
 }
 
-/// Figma Make Version 19 的公共圆角。
+abstract final class NativeLayout {
+  static const double panelWidth = 560;
+  static const double heroMargin = 20;
+  static const double listMargin = 16;
+  static const double gap = 14;
+  static const double padding = 18;
+  static const double row = 54;
+  static const double doubleRow = 66;
+  static const double toolbar = 44;
+  static const double button = 50;
+  static const double saveButton = 54;
+  static const double blur = 24;
+  static const double rim = .5;
+}
+
 abstract final class AppRadii {
-  static const double card = 19;
-
-  /// `rounded-2xl` → 16px.
-  static const double panel = 16;
-
-  static const double group = 19;
-
-  static const double sheet = 24;
-
-  /// Floating tab bar (`border-radius: 34px`).
-  static const double tabBar = 34;
-
-  /// 滚轮选中行底色的圆角（v3.23 新增，**非原型**）。
-  ///
-  /// 原型在选中行上下画的是 `wheel-selection-rail` 两条 1px 线（见规格 §8 偏差
-  /// #15），使用方要的是 iOS 闹钟那种**底色**横条，所以有了这个值。比 `panel`
-  /// 小：它套的是一条 36px 高的横条，16 会圆到只剩 4px 直边，看着像药丸。
-  static const double wheelHighlight = 12;
-
+  static const double ribbon = 8;
+  static const double card = 26;
+  static const double panel = 24;
+  static const double group = 26;
+  static const double sheet = 28;
+  static const double hero = 28;
+  static const double wheelHighlight = 8;
   static const double pill = 999;
+  static const double tabBar = pill;
 }
 
 abstract final class AppDurations {
@@ -326,7 +296,7 @@ abstract final class AppDurations {
   /// `cubic-bezier(.34, 1.56, .64, 1)` — the springy tap/press easing.
   static const springy = Duration(milliseconds: 200);
 
-  static const selection = Duration(milliseconds: 360);
+  static const selection = Duration(milliseconds: 250);
 
   /// 选中态底色 / 描边的过渡。比 `standard` 短：控件状态要跟手，不能拖。
   static const control = Duration(milliseconds: 200);
@@ -355,32 +325,23 @@ abstract final class AppMotion {
   static const sheetExitCurve = Cubic(0.4, 0, 1, 1);
 }
 
-/// Width at which the shell swaps its floating tab bar for a sidebar and widens
-/// its content padding.
-///
-/// It lives with the tokens because three separate places have to agree on it:
-/// the shell picks the navigation形态 from it, the shell and [Subpage] both
-/// derive their horizontal padding from it, and a mismatch shows up as a page
-/// that jumps sideways when it is pushed.
+/// 首页宽屏布局与导航快捷入口的断点。
 const double kWideLayoutBreakpoint = 768;
 
 const double kSubpageNavigationHeight = 44;
 const double kSubpageToolbarPadding = 6;
 
-const double kBottomNavigationHeight = 50;
-
-/// 首页手机端夜景头部的顶部色。外壳的柔化模糊带也用它，避免白色叠加。
-const Color homeHeaderTopColor = Color(0xFF787957);
+const double kBottomNavigationHeight = 62;
 
 /// 首页与睡眠会话共用的暮色表面。
 abstract final class DuskColors {
-  static const canvas = Color(0xFF192A22);
-  static const panel = Color(0xFF293F32);
-  static const raised = Color(0xFF354E3D);
-  static const sage = Color(0xFFBED99B);
-  static const cream = Color(0xFFF9F4E5);
-  static const muted = Color(0xFFC1CEBC);
-  static const photoOverlay = Color(0xAD4D5A49);
+  static const canvas = Color(0xFF0B0B0D);
+  static const panel = Color(0xFF2C2C30);
+  static const raised = Color(0xFF39393E);
+  static const sage = Color(0xFFE9B45C);
+  static const cream = Color(0xFFF5F5F7);
+  static const muted = Color(0xFF98989F);
+  static const photoOverlay = Color(0xAD0B0B0D);
 }
 
 /// 原生启动窗口与 Flutter 开屏共用的品牌底色。

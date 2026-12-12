@@ -663,6 +663,7 @@ class _TimerBlock extends StatelessWidget {
                   maxLines: 1,
                   style: AppTheme.num(
                     context,
+                    sleepMetric: true,
                     size: compact ? 42 : 46,
                     weight: FontWeight.w500,
                     letterSpacing: 1.1,
@@ -676,6 +677,7 @@ class _TimerBlock extends StatelessWidget {
               '已进入睡眠模式 · 预计 $wakeClock 起床',
               textAlign: TextAlign.center,
               style: const TextStyle(
+                fontFamily: AppTheme.sleepDigits,
                 fontSize: 12,
                 color: NightStyle.textFaint,
               ),

@@ -104,10 +104,10 @@ class _SleepImportPageState extends State<SleepImportPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ListIconBadge(
-                      background: tokens.bgCard,
-                      size: 40,
                       child: AppIcons.wave(
-                          size: 21, color: tokens.warn, strokeWidth: 1.7),
+                          size: 18,
+                          color: tokens.textSecondary,
+                          strokeWidth: 1.7),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -173,7 +173,7 @@ class _SleepImportPageState extends State<SleepImportPage> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
                   color: tokens.bgMuted,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppRadii.panel),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,11 +219,7 @@ class _SleepImportPageState extends State<SleepImportPage> {
                 // 仍然禁用——拿到小米的导出样本或官方字段说明之前没有适配器可跑。
                 // 区别只是：这一按现在会**在按钮下面**说明原因，而不是毫无反应。
                 onBlockedTap: () => setState(() => _blockedNotice = true),
-                trailing: AppIcons.chevronRight(
-                  size: 18,
-                  color: brandActionInk,
-                  strokeWidth: 2.2,
-                ),
+                trailing: AppIcons.disclosure(brandActionInk),
               ),
               const SizedBox(height: 8),
               // 两句话说的是同一件事，共用一个槽位：第一眼是那句常驻说明，点过按钮之后
@@ -261,7 +257,7 @@ class _ImportField extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: tokens.bgMuted,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadii.panel),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -503,7 +503,7 @@ class _LevelPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const bronze = Color(0xFF806C4D);
+    const bronze = DuskColors.muted;
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.shortestSide / 2 - 1;
     final level = tilt != null && tilt! <= 1.5;
@@ -623,9 +623,9 @@ class _CompassPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     canvas.scale(size.shortestSide / 1000);
-    const gold = Color(0xFFC9A86C);
-    const bronze = Color(0xFF806C4D);
-    const red = Color(0xFFD94A42);
+    const gold = DuskColors.cream;
+    const bronze = DuskColors.muted;
+    const red = DuskColors.sage;
     const dark = DuskColors.canvas;
 
     canvas.drawCircle(
@@ -683,7 +683,7 @@ class _CompassPainter extends CustomPainter {
         minorTicks,
         Paint()
           ..style = PaintingStyle.stroke
-          ..color = const Color(0xFFB7A181).withValues(alpha: .9)
+          ..color = const Color(0xFF98989F).withValues(alpha: .9)
           ..strokeWidth = 1.6
           ..strokeCap = StrokeCap.round);
 
@@ -695,7 +695,7 @@ class _CompassPainter extends CustomPainter {
         '${index * 45}°',
         index * 45.0,
         448,
-        const Color(0xFFD4C5A9),
+        const Color(0xFFF5F5F7),
         22,
       );
     }
@@ -723,14 +723,14 @@ class _CompassPainter extends CustomPainter {
               ? red
               : index % 6 == 3
                   ? gold
-                  : const Color(0xFFD4C5A9),
+                  : const Color(0xFFF5F5F7),
           30);
     }
     canvas.drawPath(
         mountainTicks,
         Paint()
           ..style = PaintingStyle.stroke
-          ..color = const Color(0xFFB7A181).withValues(alpha: .75)
+          ..color = const Color(0xFF98989F).withValues(alpha: .75)
           ..strokeWidth = 1.4);
 
     const bagua = ['坎', '艮', '震', '巽', '离', '坤', '兑', '乾'];
@@ -853,8 +853,8 @@ class _CompassNeedlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const center = Offset.zero;
     const radius = 500.0;
-    const gold = Color(0xFFC9A86C);
-    const red = Color(0xFFD94A42);
+    const gold = DuskColors.cream;
+    const red = DuskColors.sage;
 
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -886,9 +886,9 @@ class _CompassNeedlePainter extends CustomPainter {
       ..lineTo(center.dx, center.dy - 10)
       ..lineTo(center.dx + 10, center.dy - 2)
       ..close();
-    canvas.drawPath(south, Paint()..color = const Color(0xFFE8EDF2));
+    canvas.drawPath(south, Paint()..color = const Color(0xFFF5F5F7));
     canvas.drawCircle(center, 9, Paint()..color = gold);
-    canvas.drawCircle(center, 4, Paint()..color = const Color(0xFFFFE28B));
+    canvas.drawCircle(center, 4, Paint()..color = const Color(0xFFF3CB84));
     canvas.restore();
     canvas.restore();
   }

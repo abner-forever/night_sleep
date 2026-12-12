@@ -11,8 +11,8 @@
 [![Dart](https://img.shields.io/badge/Dart-3.14.0-0175C2?logo=dart)](https://dart.dev)
 [![Local-first](https://img.shields.io/badge/data-local--first-3E8E7E)](#数据与隐私)
 
-界面为中文：山湖夜色、清晰的实体卡片、自绘描边图标，支持浅色 / 深色主题。
-手机使用底部标签导航，iPad 使用侧栏；睡前会话保留独立的深色夜景，音效面板支持试听、音量与定时。
+中文界面采用 [Native 设计规范](DESIGN.md)，使用雾色背景、磨砂玻璃面板与琥珀色点缀，支持浅色和深色主题。
+手机与 iPad 均使用悬浮标签栏，宽屏另有独立的音效入口。睡前会话保留独立的深色夜景，音效面板支持试听、音量与定时。
 
 </div>
 
@@ -72,7 +72,7 @@
 
 ## 截图
 
-> 2026-10-23 从当前分支重新采集，来自 iPhone 16 Pro 与 iPad Pro 11 英寸（M4）竖屏模拟器，包含演示数据。
+> 这些截图采集于 2026-10-23，展示 Native 改版前的界面，来自 iPhone 16 Pro 与 iPad Pro 11 英寸（M4）竖屏模拟器，包含演示数据。
 > 以下为应用渲染截图，不包含原生状态栏与手势条；展示界面和交互布局，不代表真实睡眠测量。
 
 ### 手机
@@ -146,33 +146,34 @@ cd night_sleep
 flutter pub get
 dart run build_runner build     # 必须；见下
 flutter devices                 # 查看手机、平板或模拟器的设备 ID
-flutter run -d <设备ID>
+flutter run -d <设备ID> --dart-define-from-file=config/dev.json
 ```
 
 > ⚠️ **新检出一定要先跑 `build_runner`。** `lib/core/database/app_database.g.dart` 由 Drift 生成、
 > 且已 gitignore，缺了它 `flutter analyze` / `flutter test` 会报几百条
 > `Undefined name 'ActiveSessionsCompanion'` 之类的错。改表结构后同理。
 
-**演示数据**默认只在 debug / profile 构建里安装，可以强制开关：
+**演示数据**默认只在 debug 构建里安装，Beta 和正式环境关闭演示数据，可以强制开关：
 
 ```bash
 flutter run -d <设备ID> --dart-define=DEMO_DATA=true     # 强制开启
 flutter build apk --dart-define=DEMO_DATA=false    # 发布构建强制关闭
 ```
 
-**天气服务**在 debug 中先探测本机 NestJS 服务（源码见 [`server/`](server/README.md)），
-探到就用本地；没探到、也没配接口地址时就不请求天气：
+**Flutter 环境配置**通过 `--dart-define-from-file` 在编译时加载。在 VS Code 的「运行和调试」中选「夜深 · 开发」后按 F5，或执行 `bash tool/run_local.sh`。普通 `flutter run` 不会自动读取 JSON。旧的根目录 `.env.local` 不再生效。
+
+| VS Code 启动项 | 配置文件 | 天气服务 | Android 发布分支 |
+| --- | --- | --- | --- |
+| 开发、性能分析 | `config/dev.json` | `https://foreverheart.top/api` | 无 |
+| Beta | `config/beta.json` | `https://beta.foreverheart.top/api` | `beta` |
+| 正式、正式发布 | `config/prod.json` | `https://foreverheart.top/api` | `main` |
+
+前三个启动项均可在模拟器上调试。性能分析和正式发布分别使用 profile 和 release 模式。配置随仓库公开，只放客户端公开参数。和风天气密钥仅保存在服务端。
+
+**天气服务**优先使用配置中的 `WEATHER_API_BASE_URL`。未传地址的 debug 构建才会按顺序探测本地服务：
 
 - 本机：`http://localhost:8080/api`（iOS 模拟器与 `adb reverse` 都走这条）
 - Android 模拟器：`http://10.0.2.2:8080/api`
-
-**仓库里没有线上接口地址**——公开仓库没必要把自家域名写进源码，地址只在构建时注入：
-
-- 发布包：Android 工作流按分支挂到对应的 GitHub Environment（`beta` → `server-beta`，
-  `main` → `server-prod`，与 `server.yml` 同一套），从里面的 `WEATHER_API_BASE_URL`
-  变量取地址写进 `--dart-define`。没配也能出包，只是首页不显示天气卡。
-- 本地：`cp .env.local.example .env.local` 填好地址，再 `tool/run_local.sh`
-  （等价于 `flutter run --dart-define-from-file=.env.local`）。`.env.local` 不入库。
 
 地址必须带 `/api` 前缀，且是 `https://`——release 构建不允许明文 HTTP
 （Android `network_security_config.xml` 与 iOS `Info.plist` 只为本机调试留了例外）。
@@ -201,18 +202,18 @@ App 只把两位小数的经纬度（或城市名）发给自家服务端，不�
 
 首页天气按下面的顺序取位置，前一条有值就不看后面的：
 
-1. 用户在天气卡片上点「使用我的位置」后拿到的坐标；
+1. 用户在「设置 → 天气定位」授权后拿到的坐标；
 2. `--dart-define=WEATHER_LOCATION` 指定的城市（联调时想固定看某个城市就用它）；
 3. 设备**已经授权过**定位时的静默取值（只查权限，不弹框）；
 4. 什么都不带，由服务端按请求 IP 兜底——**仅桌面端**。移动端（Android/iOS）拿不到
-   位置时不会发请求，卡片显示「位置未知 / 使用我的位置」：国内宽带与移动网络的 IP
+   位置时不会发请求，首页隐藏天气卡：国内宽带与移动网络的 IP
    归属地经常不在所在城市（深圳的出口登记成广州是典型），显示一个错到邻市的天气，
    比如实说「没有位置」糟糕得多。
 
 坐标以 `location=经度,纬度` 发出去（两位小数，约 1 km），服务端再用和风 GeoAPI 的坐标反查
 换成城市名——**App 里没有地图 SDK，也不做逆地理编码**，所以不会出现「先猜个城市名再传」那种错位。
 
-**定位权限只在用户点「使用我的位置」时申请，启动时不弹。** 只申请「大致位置」
+**定位权限只在用户点「天气定位」时申请，启动时不弹。** 只申请「大致位置」
 （`ACCESS_COARSE_LOCATION`，iOS 侧是 `NSLocationWhenInUseUsageDescription`）：城市级天气
 不需要精确到楼栋。拒绝、永久拒绝、系统定位总开关关着、定位超时这四种情况，卡片给的出路不同
 （重试 / 去设置），不会一律写成「稍后重试」。
@@ -243,7 +244,7 @@ network，而「可用」不代表「有信号」——室内它一个 fix 都�
 `lib/features/home/presentation/widgets/tonight_comfort.dart`。天气拿不到时整张卡不出现，不画占位。
 建议按城市级预报推算，不是卧室实测；它不预测睡眠质量，也不改任何睡眠记录。
 
-真机或独立服务可覆盖接口基址（改 `.env.local` 里那一行），也可以直接在命令行给：
+联调本地服务时，可复制 `config/dev.local.example.json` 为不入库的 `config/dev.local.json`，修改地址后用 `flutter run --dart-define-from-file=config/dev.local.json` 启动。也可以直接在命令行指定地址：
 
 ```bash
 flutter run -d <设备ID> \
@@ -260,11 +261,7 @@ flutter run -d <设备ID> \
 ```
 
 `--dart-define` 是编译期参数，修改后必须完整停止并重新执行 `flutter run`；热重载不会更新接口地址。
-本地请求的 IP 是私有地址，服务端无法据此定位城市，所以真机本地调试要么在卡片上点一次
-「使用我的位置」，要么传 `WEATHER_LOCATION`，或在 `server/.env` 中设置 `WEATHER_DEFAULT_LOCATION`。
-
-给了地址就跳过本地探测、直接用它；不发地址就依次探本机两个候选，都没有就不请求——**不存在
-「默认连线上」的兜底**，这是为了让公开仓库里不出现服务地址。不要把和风天气密钥写进 App。
+在手机或模拟器上通过「设置 → 天气定位」授权，或在联调时额外传入 `--dart-define=WEATHER_LOCATION=上海`。
 
 ### 构建
 

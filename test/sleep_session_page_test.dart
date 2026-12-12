@@ -666,8 +666,7 @@ void main() {
     // 开关常驻，状态说明也必须跟着常驻——但它必须是**真的**。
     expect(find.textContaining('尚未接入录音'), findsNothing,
         reason: '偏差 #7 在 plan B 落地后作废，这句假话不许再出现');
-    expect(find.textContaining('有声响的片段'), findsOneWidget,
-        reason: '说清楚它录的是「有声响的片段」，不是「鼾声」——没有自动识别');
+    expect(find.text('已关闭，仅录有声片段'), findsOneWidget);
   });
 
   testWidgets('拨动鼾声开关会写回设置', (tester) async {

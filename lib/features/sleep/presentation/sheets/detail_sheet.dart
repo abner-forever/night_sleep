@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +14,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_basics.dart';
 import '../../../../core/widgets/app_icons.dart';
 import '../../../../core/widgets/app_sheet.dart';
+import '../../../../core/widgets/atmosphere.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../../core/widgets/quiet_surface.dart';
 import '../../../../core/widgets/subpage.dart';
@@ -287,21 +286,16 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-        data: AppTheme.dark(),
-        child: Builder(builder: _buildContent),
-      );
-
-  Widget _buildContent(BuildContext context) {
+  Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final entry = _entry;
     final score = entry.score;
     final hours = entry.duration.inHours;
     final minutes = entry.durationMinutes.remainder(60);
-    final metricLabel = TextStyle(fontSize: 12, color: tokens.textSecondary);
-    final metricUnit = metricLabel.copyWith(fontSize: 14, letterSpacing: 0);
-    final durationStyle =
-        AppTheme.num(context, size: 42, weight: FontWeight.w500);
+    final metricLabel = TextStyle(fontSize: 15, color: tokens.textSecondary);
+    final metricUnit = metricLabel.copyWith(fontSize: 17, letterSpacing: 0);
+    final durationStyle = AppTheme.num(context,
+        sleepMetric: true, size: 64, weight: FontWeight.w500);
     // The tag has to describe the text printed next to it, so both come from
     // the same place: model output when the model produced usable content,
     // otherwise the local rule-based summary. A model insight that came back
@@ -335,24 +329,29 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
                 children: [
                   Text('睡眠时长', style: metricLabel),
                   const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(children: [
-                      if (hours > 0) ...[
-                        TextSpan(text: '$hours'),
-                        TextSpan(text: '\u00a0小时', style: metricUnit),
-                      ],
-                      if (minutes > 0 || hours == 0) ...[
-                        if (hours > 0) const TextSpan(text: ' '),
-                        TextSpan(text: '$minutes'),
-                        TextSpan(
-                          text: hours > 0 ? '\u00a0分' : '\u00a0分钟',
-                          style: metricUnit,
-                        ),
-                      ],
-                    ]),
-                    semanticsLabel: formatDuration(entry.duration),
-                    style: durationStyle,
-                  ),
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text.rich(
+                        textScaler: TextScaler.noScaling,
+                        TextSpan(children: [
+                          if (hours > 0) ...[
+                            TextSpan(text: '$hours'),
+                            TextSpan(
+                                text: '\u00a0小时',
+                                style: metricUnit.copyWith(fontSize: 26)),
+                          ],
+                          if (minutes > 0 || hours == 0) ...[
+                            if (hours > 0) const TextSpan(text: ' '),
+                            TextSpan(text: '$minutes'),
+                            TextSpan(
+                              text: hours > 0 ? '\u00a0分' : '\u00a0分钟',
+                              style: metricUnit.copyWith(fontSize: 26),
+                            ),
+                          ],
+                        ]),
+                        semanticsLabel: formatDuration(entry.duration),
+                        style: durationStyle,
+                      )),
                 ],
               ),
               if (score != null)
@@ -369,7 +368,8 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
                       strutStyle: StrutStyle.fromTextStyle(durationStyle),
                       style: AppTheme.num(
                         context,
-                        size: 29,
+                        sleepMetric: true,
+                        size: 36,
                         weight: FontWeight.w500,
                       ),
                     ),
@@ -378,13 +378,12 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
             ],
           ),
           const SizedBox(height: 12),
-          SleepTimes(entry: entry, size: 12),
+          SleepTimes(entry: entry, size: 15),
         ]),
       ),
       QuietSurface(
-        tint: const Color(0xDD293F32),
-        borderColor: const Color(0x0DD8DDCE),
-        borderRadius: BorderRadius.circular(20),
+        tint: tokens.clearGlass,
+        borderRadius: BorderRadius.circular(AppRadii.hero),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SectionHeader('睡眠阶段', padding: EdgeInsets.zero),
@@ -482,14 +481,8 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
       // 常显，不再是「有内容才出现」：这一块现在挂着「重新生成」入口，
       // 而最需要它的场景恰恰是「这一晚还什么都没有」的记录。
       const SizedBox(height: 16),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: tokens.accentSoft,
-          borderRadius: BorderRadius.circular(AppRadii.panel),
-          border: Border.all(color: tokens.accent.withValues(alpha: 0.19)),
-        ),
+      QuietSurface(
+        padding: const EdgeInsets.all(NativeLayout.padding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -502,7 +495,7 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: tokens.accent,
+                    color: tokens.textPrimary,
                   ),
                 ),
                 if (isModelInsight || entry.isEstimated) ...[
@@ -618,8 +611,8 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
       ],
 
       // ── Actions ────────────────────────────────────────────────────
-      const SizedBox(height: 24),
-      if (_isEditable)
+      if (_isEditable) ...[
+        const SizedBox(height: 24),
         Row(
           children: [
             Expanded(
@@ -646,28 +639,8 @@ class _DetailSheetState extends ConsumerState<DetailSheet> {
               ),
             ),
           ],
-        )
-      else
-        InsetPanel(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AppIcons.sparkle(
-                  size: 16, color: tokens.textMuted, strokeWidth: 1.8),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '这是演示数据，不能编辑或删除。可在「设置 › 演示数据」中一次性清除。',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.5,
-                    color: tokens.textMuted,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
+      ],
     ];
 
     // 面板定高，正文一律**按需构建**：第一帧只建视口里那几张卡，不再把整晚的
@@ -732,25 +705,9 @@ class _DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
         Opacity(
           key: const ValueKey('sleep-detail-header-band'),
           opacity: collapse,
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xF2192A22),
-                      Color(0xCC192A22),
-                      Color(0x00192A22),
-                    ],
-                    stops: [0, 0.72, 1],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          child: MediaQuery.highContrastOf(context)
+              ? ColoredBox(color: tokens.bgBase)
+              : const NavigationBackdrop(),
         ),
         Positioned(
           left: 16,
@@ -788,48 +745,15 @@ class _DetailHeaderDelegate extends SliverPersistentHeaderDelegate {
       oldDelegate.topInset != topInset || oldDelegate.onBack != onBack;
 }
 
-/// A full-width action button in the detail sheet's footer.
 class _DetailBackground extends StatelessWidget {
   const _DetailBackground();
 
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-        color: DuskColors.canvas,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            height: 340,
-            width: double.infinity,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                  image: DecorationImage(
-                      image: AssetImage('assets/images/night-lake.jpg'),
-                      fit: BoxFit.cover,
-                      alignment: Alignment(0, -.12))),
-              child: DecoratedBox(
-                  decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xED475344),
-                    Color(0xCE293F32),
-                    DuskColors.canvas,
-                  ],
-                  stops: [0, .48, 1],
-                ),
-              )),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => const Atmosphere(
+        scenic: true,
+        child: SizedBox.expand(),
       );
 }
-
-/// 「重新生成」按钮。
-///
-/// 与洞察配置页那三个动作同一套观感（胶囊 + 转圈），但底色用卡片自身的
-/// 强调色系而不是 `accentSoft`：它嵌在已经铺了 `accentSoft` 的洞察卡里，
-/// 同色会糊成一片。
 
 /// The provider and model a 「重新生成」 would use.
 ///

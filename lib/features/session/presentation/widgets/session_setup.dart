@@ -291,8 +291,7 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
                 .build(size: 20, color: AppTokens.dark.accentBlue),
             title: '白噪音',
             subtitle: _noiseSummary(noise),
-            trailing: AppIcons.chevronRight(
-                size: 17, color: NightStyle.iconInk, strokeWidth: 1.8),
+            trailing: AppIcons.disclosure(NightStyle.iconInk),
             onTap: (rowContext) =>
                 showNightNoiseSheet(rowContext, fromRow: true),
           ),
@@ -322,7 +321,7 @@ class _SessionSetupBodyState extends ConsumerState<SessionSetupBody> {
             icon: FeatureIcon.recording
                 .build(size: 20, color: AppTokens.dark.good),
             title: '夜间声音录制',
-            subtitle: '有声响的片段仅存本机，可在睡眠记录里试听和标注。',
+            subtitle: '仅在本机保存声音片段',
             isLast: true,
             trailing: IosToggle(
               value: _recordingEnabled,
@@ -631,9 +630,8 @@ class _SetupRow extends StatelessWidget {
     );
 
     if (onTap == null) return row;
-    return Pressable(
+    return Pressable.listRow(
       onTap: () => onTap!(context),
-      scale: 1,
       semanticLabel: '$title，$subtitle',
       child: ExcludeSemantics(child: row),
     );
@@ -651,6 +649,7 @@ class _WakeTimeButton extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       feedbackRadius: appButtonRadius,
+      pressedTint: NightStyle.textPrimary,
       feedbackColor: NightStyle.alarmTimeInk,
       semanticLabel: '修改起床时间 $value',
       child: ExcludeSemantics(
@@ -662,6 +661,7 @@ class _WakeTimeButton extends StatelessWidget {
             value,
             style: AppTheme.num(
               context,
+              sleepMetric: true,
               size: 12,
               weight: FontWeight.w600,
               letterSpacing: 0,

@@ -163,7 +163,7 @@ void main() {
     expect(find.text('暂无可导出的记录'), findsOneWidget);
     expect(find.text('睡眠数据管理'), findsOneWidget);
     expect(find.text('从备份恢复'), findsOneWidget);
-    expect(find.textContaining('已排除 2 条演示记录'), findsOneWidget);
+    expect(find.textContaining('已排除 2 条演示记录'), findsNothing);
 
     // 禁用态的文字必须降级，规格明写「置灰」。
     final emptyColor = tester.widget<Text>(find.text('导出 CSV')).style?.color;
@@ -227,7 +227,7 @@ void main() {
 
     expect(find.text('2'), findsOneWidget, reason: '记录数');
     expect(find.text('4'), findsOneWidget, reason: '阶段段数');
-    expect(find.textContaining('已排除 1 条演示记录'), findsOneWidget);
+    expect(find.textContaining('已排除 1 条演示记录'), findsNothing);
     expect(find.text('暂无可导出的记录'), findsNothing);
   });
 

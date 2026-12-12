@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/platform/haptics.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -294,11 +293,7 @@ class _PeriodPager extends StatelessWidget {
       borderColor: tokens.glassBorder,
       child: Transform.flip(
         flipX: !forward,
-        child: AppIcons.chevronRight(
-          size: 15,
-          color: enabled ? tokens.accent : tokens.textMuted,
-          strokeWidth: 2.2,
-        ),
+        child: AppIcons.disclosure(enabled ? tokens.accent : tokens.textMuted),
       ),
     );
   }
@@ -456,6 +451,7 @@ class _SummaryCardState extends State<_SummaryCard> {
                             average == null ? '—' : average.toStringAsFixed(1),
                             style: AppTheme.num(
                               context,
+                              sleepMetric: true,
                               size: 36,
                               weight: FontWeight.w700,
                               letterSpacing: -1.44,
@@ -554,7 +550,7 @@ class _SummaryCardState extends State<_SummaryCard> {
                 children: [
                   Expanded(
                     child: _Metric(
-                      label: '平均评分',
+                      label: '平均评分', isScore: true,
                       // 一条都没评分时写「—」：一个 0 会被读成「大家都打了 0 分」。
                       value: score == null ? '—' : '$score',
                       color:
@@ -579,26 +575,11 @@ class _SummaryCardState extends State<_SummaryCard> {
                 ],
               ),
             ),
-            if (_demoCount(widget.window) > 0) ...[
-              const SizedBox(height: 10),
-              Text(
-                '其中 ${_demoCount(widget.window)} 条是演示数据，不是你的记录',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: tokens.textMuted,
-                ),
-              ),
-            ],
           ],
         ),
       ),
     );
   }
-
-  int _demoCount(HistoryWindow window) => window.entries
-      .where((entry) => entry.source == AppConfig.demoSource)
-      .length;
 
   double _maxBarWidthFor(HistoryWindow window) => switch (window.grouping) {
         HistoryGrouping.week => 28,
@@ -825,6 +806,7 @@ class _Column extends StatelessWidget {
                       value.toStringAsFixed(1),
                       style: AppTheme.num(
                         context,
+                        sleepMetric: true,
                         size: 10,
                         weight: FontWeight.w600,
                         color: tokens.textSecondary,
@@ -857,7 +839,12 @@ class _Column extends StatelessWidget {
 
 /// 三格指标里的一格：数值在上、标签在下。
 class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, this.color});
+  const _Metric(
+      {required this.label,
+      required this.value,
+      this.color,
+      this.isScore = false});
+  final bool isScore;
 
   final String label;
   final String value;
@@ -873,6 +860,7 @@ class _Metric extends StatelessWidget {
           value,
           style: AppTheme.num(
             context,
+            sleepMetric: isScore,
             size: 20,
             weight: FontWeight.w700,
             color: color,
@@ -922,7 +910,7 @@ class _RecordRow extends StatelessWidget {
     final quality = entry.quality;
     final score = entry.score;
 
-    return Pressable(
+    return Pressable.listRow(
       // 开详情弹层：编辑与删除走它既有的两条路径，这一页不新增写路径。
       onTap: () => showSleepDetailSheet(context, entry),
       semanticLabel:
@@ -944,6 +932,7 @@ class _RecordRow extends StatelessWidget {
                         '${entry.durationHours.toStringAsFixed(1)} 小时',
                         style: AppTheme.num(
                           context,
+                          sleepMetric: true,
                           size: 18,
                           weight: FontWeight.w700,
                         ),
@@ -973,6 +962,7 @@ class _RecordRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       color: tokens.textMuted,
+                      fontFamily: AppTheme.sleepDigits,
                       fontFeatures: AppTheme.tabular,
                     ),
                   ),
@@ -989,17 +979,14 @@ class _RecordRow extends StatelessWidget {
                 '${entry.isEstimated ? '估算' : '评分'} $score',
                 style: AppTheme.num(
                   context,
+                  sleepMetric: true,
                   size: 14,
                   weight: FontWeight.w700,
                   color: scoreBandColor(tokens, score),
                 ),
               ),
             const SizedBox(width: 4),
-            AppIcons.chevronRight(
-              size: 14,
-              color: tokens.textMuted,
-              strokeWidth: 2,
-            ),
+            AppIcons.disclosure(tokens.textMuted),
           ],
         ),
       ),
@@ -1023,9 +1010,7 @@ class _DateBadge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: tokens.accentSoft,
-        // 44px 的方徽章：14 是它在圆角基数（16 / 24）之外的第三档，
-        // 16 会圆到看不出是方形，12 又太方。
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppRadii.ribbon),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

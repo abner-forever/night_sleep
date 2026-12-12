@@ -297,8 +297,8 @@ class SegmentedControl<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.expand = false,
-    this.fontSize = 12,
-    this.minSegmentHeight = 44,
+    this.fontSize = 13,
+    this.minSegmentHeight = 28,
     this.trackColor,
   });
 
@@ -340,19 +340,18 @@ class SegmentedControl<T> extends StatelessWidget {
         }
         final desiredWidth = expand && constraints.hasBoundedWidth
             ? constraints.maxWidth
-            : (widest + 32) * segments.length + 6;
+            : (widest + 32) * segments.length + 4;
         final totalWidth = constraints.constrainWidth(desiredWidth);
-        final segmentWidth = math.max(0.0, totalWidth - 6) / segments.length;
+        final segmentWidth = math.max(0.0, totalWidth - 4) / segments.length;
 
         return SizedBox(
           width: totalWidth,
           child: Container(
             decoration: BoxDecoration(
-              color: trackColor ??
-                  colorMix(tokens.textMuted, 0.18, tokens.bgMuted),
+              color: trackColor ?? tokens.bgMuted,
               borderRadius: appButtonRadius,
             ),
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(2),
             child: Stack(
               children: [
                 Positioned.fill(
@@ -374,7 +373,8 @@ class SegmentedControl<T> extends StatelessWidget {
                         active: segment.value == selected,
                         width: segmentWidth,
                         textStyle: textStyle,
-                        minHeight: minSegmentHeight,
+                        minHeight: math.max(
+                            appButtonTarget(context), minSegmentHeight),
                         onTap: () {
                           AppHaptics.select();
                           onChanged(segment.value);
@@ -406,14 +406,14 @@ class _SegmentCapsule extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
-            ? tokens.accentSoft
-            : tokens.bgCardSolid,
+            ? DuskColors.raised
+            : Colors.white,
         borderRadius: appButtonRadius,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 3,
+            offset: const Offset(0, 1),
           ),
         ],
       ),
@@ -458,14 +458,15 @@ class _Segment extends StatelessWidget {
         child: Container(
           constraints: BoxConstraints(minHeight: minHeight),
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
           child: AnimatedDefaultTextStyle(
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : AppDurations.control,
             curve: AppMotion.standardCurve,
             style: textStyle.copyWith(
-              color: active ? tokens.textPrimary : tokens.textSecondary,
+              color: tokens.textPrimary,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
             ),
             child: Text(
               label,
@@ -554,7 +555,7 @@ class IosListGroup extends StatelessWidget {
   }
 }
 
-/// `ios-list-item` — a 56px minimum row with a 12px internal gap.
+/// `ios-list-item` — a 54px minimum row with a 12px internal gap.
 ///
 /// 可点的行在按下时垫一层淡色底（iOS 表格那种按压反馈）。底色是矩形的，
 /// 但行总是住在 `IosListGroup` 的圆角裁剪里，首行 / 末行的圆角由容器裁出来，
@@ -565,7 +566,7 @@ class IosListItem extends StatelessWidget {
     required this.child,
     this.onTap,
     this.padding,
-    this.minHeight = 56,
+    this.minHeight = NativeLayout.row,
     this.haptic = true,
   });
 
@@ -579,47 +580,29 @@ class IosListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = Container(
       constraints: BoxConstraints(minHeight: minHeight),
-      padding:
-          padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      padding: padding ??
+          const EdgeInsets.symmetric(
+              horizontal: NativeLayout.padding, vertical: 10),
       child: child,
     );
     if (onTap == null) return row;
-    return Pressable(
+    return Pressable.listRow(
       onTap: onTap,
       haptic: haptic,
-      scale: 1,
-      feedbackRadius: BorderRadius.zero,
       child: row,
     );
   }
 }
 
-/// The rounded square icon badge used at the leading edge of list rows.
+/// 行首图标共用 30pt 对齐列。
 class ListIconBadge extends StatelessWidget {
-  const ListIconBadge({
-    super.key,
-    required this.child,
-    required this.background,
-    this.size = 32,
-    this.radius = 12,
-  });
+  const ListIconBadge({super.key, required this.child});
 
   final Widget child;
-  final Color background;
-  final double size;
-  final double radius;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      alignment: Alignment.center,
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => SizedBox.square(
+        dimension: 30,
+        child: Center(child: child),
+      );
 }

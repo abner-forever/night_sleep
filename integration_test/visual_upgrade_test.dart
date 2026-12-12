@@ -179,8 +179,19 @@ void main() {
         expect(find.text('68%'), findsOneWidget);
       }
       await checkpoint(tester, 'sound-controls-$mode');
+      // 播放设置叠在音效目录上，两层都关闭后才可切换测试主题。
       closeSheet(tester);
       await settle(tester);
+      expect(find.byType(NoiseSheet), findsOneWidget);
+      final panel = tester.getRect(find.byType(NoiseSheet));
+      await tester.dragFrom(
+          panel.centerLeft + const Offset(6, 0), Offset(panel.width * .7, 0));
+      await settle(tester);
+      expect(find.byType(NoiseSheet), findsOneWidget);
+      await tester.dragFrom(
+          tester.getCenter(find.text('助眠音效')), Offset(0, panel.height * .45));
+      await settle(tester);
+      expect(openSheetCount.value, 0);
     }
   });
 
@@ -263,6 +274,7 @@ void main() {
     final database = container.read(databaseProvider);
     final originalSettings = (await tester.runAsync(database.getSettings))!;
     final originalRecords = (await tester.runAsync(database.allRecords))!;
+    final supportsGlass = await tester.runAsync(loadIosGlassSupport) ?? false;
     final router = tester
         .widget<MaterialApp>(find.byType(MaterialApp))
         .routerConfig! as GoRouter;
@@ -278,6 +290,11 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(AppTokens.of(tester.element(find.byType(AppScaffold))),
             mode == 'light' ? AppTokens.light : AppTokens.dark);
+        final nativeTabs = find.byWidgetPredicate(
+          (widget) =>
+              widget is IosGlassView && widget.control == IosGlassControl.tabs,
+        );
+        expect(nativeTabs, supportsGlass ? findsOneWidget : findsNothing);
         final homeScroll =
             tester.state<ScrollableState>(find.byType(Scrollable).last);
         homeScroll.position.jumpTo(0);
@@ -293,8 +310,8 @@ void main() {
             await tester.pump();
             await gesture.moveBy(const Offset(0, 276));
             await tester.pump();
-            expect(find.byKey(const ValueKey('home-pull-background')),
-                findsOneWidget);
+            expect(homeScroll.position.pixels,
+                lessThan(homeScroll.position.minScrollExtent));
             await checkpoint(tester, 'home-pull-$mode');
             await gesture.moveBy(const Offset(0, 400));
             await checkpoint(tester, 'home-pull-extended-$mode');
@@ -304,8 +321,8 @@ void main() {
             await tester.pump(const Duration(seconds: 2));
             await settle(tester);
           }
-          expect(
-              find.byKey(const ValueKey('home-pull-background')), findsNothing);
+          expect(homeScroll.position.pixels,
+              closeTo(homeScroll.position.minScrollExtent, 1));
         }
         if (homePullOnly) continue;
         await Scrollable.ensureVisible(
@@ -338,10 +355,6 @@ void main() {
           expect(find.byType(DetailSheet), findsNothing);
         }
 
-        final nativeTabs = find.byWidgetPredicate(
-          (widget) =>
-              widget is IosGlassView && widget.control == IosGlassControl.tabs,
-        );
         if (nativeTabs.evaluate().isEmpty) {
           await tester.tap(find.text('设置').last);
         } else {
@@ -443,9 +456,16 @@ void main() {
         );
         await settle(tester);
         expect(find.text('助眠音效').first.hitTestable(), findsOneWidget);
+        final platformTab =
+            find.descendant(of: nativeTabs, matching: find.byType(UiKitView));
+        final originalTab = supportsGlass ? tester.state(platformTab) : null;
         await tester.tap(find.text('助眠音效').first);
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(AppSheet), findsOneWidget);
+        if (supportsGlass) {
+          expect(tester.state(platformTab), same(originalTab));
+          expect(platformTab.hitTestable(), findsNothing);
+        }
         await checkEdges(tester, 'sound-sheet-$mode');
         final nativeBack = find.descendant(
           of: find.byType(AppSheet),
@@ -460,6 +480,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(AppSheet), findsNothing);
         expect(openSheetCount.value, 0);
+        if (supportsGlass) {
+          expect(tester.state(platformTab), same(originalTab));
+          expect(platformTab.hitTestable(), findsOneWidget);
+        }
       }
       expect(
           (await tester.runAsync(database.allRecords))!
@@ -769,9 +793,13 @@ void main() {
         await tapVisible(tester, find.bySemanticsLabel('打开播放设置'));
         await tapVisible(tester, find.text('15分'));
         await checkpoint(tester, '${prefix}noise-playing-timed');
+        closeSheet(tester);
+        await settle(tester);
+        expect(find.byType(NoiseSheet), findsOneWidget);
       }
       closeSheet(tester);
       await settle(tester);
+      expect(openSheetCount.value, 0);
       if (!largeText) {
         await tapVisible(tester, find.bySemanticsLabel(RegExp(r'^展开悬浮播放器')));
         await checkpoint(tester, '${prefix}noise-floating-expanded');

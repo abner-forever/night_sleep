@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,30 +48,39 @@ void main() {
 
   final navigation = find.byKey(const ValueKey('app-bottom-navigation'));
 
-  testWidgets('底栏内容下移且保留底部安全距离，总高度不变', (tester) async {
+  testWidgets('悬浮导航保留左右边距与底部安全距离', (tester) async {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
       for (final safeBottom in [0.0, 16.0, 20.0, 34.0]) {
         await pump(tester, safeBottom: safeBottom, themeMode: mode);
         final bar = tester.getRect(navigation);
-        expect(bar.left, 0);
-        expect(bar.right, screen.width);
-        expect(bar.bottom, screen.height);
-        final bottomInset = safeBottom < 10 ? 10 : safeBottom;
-        expect(bar.height, 54 + bottomInset);
-        final label = tester.getRect(find.text('首页'));
-        expect(screen.height - label.bottom,
-            greaterThanOrEqualTo(bottomInset - 4));
-        expect(screen.height - label.bottom, closeTo(bottomInset + 4, 0.01));
+        expect(bar.left, 20);
+        expect(bar.right, screen.width - 20);
+        final inset =
+            safeBottom == 34 && defaultTargetPlatform == TargetPlatform.iOS
+                ? 20.0
+                : safeBottom < 12
+                    ? 12.0
+                    : safeBottom;
+        expect(bar.bottom, screen.height - inset);
+        expect(bar.height, 62);
+        expect(bar.contains(tester.getCenter(find.text('首页'))), isTrue);
         final reserve = tester
             .widget<ListView>(find.byType(ListView))
             .padding!
             .resolve(TextDirection.ltr)
             .bottom;
-        expect(reserve, closeTo(bar.height + 16, 0.01));
+        expect(reserve, closeTo(80 + inset, 0.01));
         expect(tester.takeException(), isNull);
       }
     }
   }, variant: TargetPlatformVariant.all());
+
+  testWidgets('iPhone 胶囊下移并保留手势条净空，横屏不压缩安全区', (tester) async {
+    await pump(tester, safeBottom: 34);
+    expect(screen.height - tester.getRect(navigation).bottom, 20);
+    await pump(tester, safeBottom: 21, size: const Size(874, 402));
+    expect(402 - tester.getRect(navigation).bottom, 21);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('点击切换仍交给原有外壳回调', (tester) async {
     AppTab? selected;
@@ -102,14 +112,15 @@ void main() {
         .padding!
         .resolve(TextDirection.ltr)
         .bottom;
-    expect(reserve, closeTo(tester.getRect(navigation).height + 16, 0.01));
+    expect(reserve, closeTo(114, 0.01));
   });
 
-  testWidgets('宽屏使用侧栏并取消底栏预留', (tester) async {
+  testWidgets('宽屏底栏居中限宽并预留滚动空间', (tester) async {
     for (final mode in [ThemeMode.light, ThemeMode.dark]) {
       await pump(tester,
           safeBottom: 20, size: const Size(1024, 900), themeMode: mode);
-      expect(navigation, findsNothing);
+      expect(tester.getRect(navigation).center.dx, 512);
+      expect(tester.getSize(navigation).width, 560);
       expect(find.text('首页'), findsOneWidget);
       expect(
           tester
@@ -117,7 +128,7 @@ void main() {
               .padding!
               .resolve(TextDirection.ltr)
               .bottom,
-          60);
+          100);
       expect(tester.takeException(), isNull);
     }
   });

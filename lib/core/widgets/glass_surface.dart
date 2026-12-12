@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'quiet_surface.dart';
 
-/// 保留原有调用接口，统一使用新版实体卡片材质。
+/// 保留原有调用接口，统一使用磨砂玻璃材质。
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -38,6 +38,7 @@ class GlassSurface extends StatelessWidget {
         borderRadius: borderRadius,
         padding: padding,
         margin: margin,
+        blur: blur,
         tint: tint,
         borderColor: borderColor,
         shadow: shadow,

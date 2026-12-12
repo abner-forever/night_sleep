@@ -281,7 +281,7 @@ void main() {
     expect(find.text('编辑记录'), findsOneWidget);
   });
 
-  testWidgets('详情页上滑后标题与统一返回按钮保持吸顶，底板渐隐融入夜色', (tester) async {
+  testWidgets('详情页上滑后标题与统一返回按钮保持吸顶，底板渐隐融入主题背景', (tester) async {
     final entry = await seedNight(clips: 12);
     await pumpSheet(
       tester,
@@ -315,7 +315,7 @@ void main() {
     );
     final gradient =
         (backdrop.decoration as BoxDecoration).gradient! as LinearGradient;
-    expect(gradient.colors.last, DuskColors.canvas.withValues(alpha: 0));
+    expect(gradient.colors.last, AppTokens.light.bgBase.withValues(alpha: 0));
   });
 
   testWidgets('分析抛错时给出「分析失败」，不静默', (tester) async {

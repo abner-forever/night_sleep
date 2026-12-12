@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// 开屏只在归位时读取真实布局框，宽屏侧栏、安全区和大字号都参与定位。
+import '../../../../core/theme/app_tokens.dart';
+
+/// 开屏只在归位时读取真实布局框，宽屏布局、安全区和大字号都参与定位。
 class HomeLaunchTargets {
   final title = GlobalKey();
   final lake = GlobalKey();
@@ -32,13 +34,13 @@ class HomeBrandTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text('夜深',
       style: TextStyle(
-          fontSize: 28,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
           color: color,
-          letterSpacing: -.84));
+          letterSpacing: 0));
 }
 
-/// 开屏与首页共用的月湖底图、月面颜色和照片坐标。
+/// 和系统启动画面衔接的首帧底图。
 const moonLakePhoto = AssetImage('assets/images/launch-lake.jpg');
 
 /// 云的水平位移按当前天空宽度计算，归位时接入首页的慢速漂移。
@@ -74,37 +76,13 @@ class LakeClouds extends StatelessWidget {
                 height: math.min(width * .26, height * .68),
                 child: Transform.translate(
                   offset: Offset(width * drift, 0),
-                  child: const RepaintBoundary(
-                    child: ColorFiltered(
-                      // 保留薄云的纹理，提高云丝的不透明度，让蓝灰天空上也看得到漂移。
-                      colorFilter: ColorFilter.matrix([
-                        0,
-                        0,
-                        0,
-                        0,
-                        195,
-                        0,
-                        0,
-                        0,
-                        0,
-                        211,
-                        0,
-                        0,
-                        0,
-                        0,
-                        230,
-                        0,
-                        0,
-                        0,
-                        3,
-                        0,
-                      ]),
-                      child: Image(
-                          image: AssetImage('assets/images/launch-clouds.png'),
-                          fit: BoxFit.fill,
-                          excludeFromSemantics: true),
-                    ),
-                  ),
+                  child: DecoratedBox(
+                      decoration: BoxDecoration(
+                    gradient: RadialGradient(radius: .6, colors: [
+                      Colors.white.withValues(alpha: .035),
+                      Colors.white.withValues(alpha: 0)
+                    ]),
+                  )),
                 ),
               ),
             ]);
@@ -185,7 +163,7 @@ class _HomeCloudDriftState extends State<HomeCloudDrift>
 class LakeMoon extends StatelessWidget {
   const LakeMoon({super.key});
 
-  static const color = Color(0xFFF1E6C8);
+  static const color = AppTokens.sun;
 
   // 1200 × 800 原图中的月心和直径，与 iOS 原生启动图的位置一致。
   static Rect openingRect(Size viewport) {
@@ -204,9 +182,6 @@ class LakeMoon extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: color,
-          border: Border.fromBorderSide(
-              BorderSide(color: Color(0x807F704F), width: .6)),
-          boxShadow: [BoxShadow(color: Color(0x26F1E6C8), blurRadius: 9)],
         ),
       );
 }
@@ -228,24 +203,18 @@ class HomeLakeBackground extends StatelessWidget {
         ).createShader(rect),
         blendMode: BlendMode.dstIn,
         child: const Stack(fit: StackFit.expand, children: [
-          Image(
-            key: ValueKey('home-header-background'),
-            image: moonLakePhoto,
-            fit: BoxFit.cover,
-            alignment: Alignment(0, -.2),
-          ),
-          HomeCloudDrift(),
+          HomeCloudDrift(key: ValueKey('home-header-background')),
         ]),
       ),
       Positioned(
-        top: inset + 8,
+        top: inset + 78,
         left: 0,
         right: 0,
         child: Align(
-            alignment: const Alignment(.16, 0),
+            alignment: const Alignment(.66, 0),
             child: SizedBox.square(
                 key: targets?.moon,
-                dimension: 22,
+                dimension: 24,
                 child: Opacity(
                     opacity: targets == null ? 1 : 0,
                     child: const LakeMoon()))),

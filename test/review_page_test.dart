@@ -9,6 +9,7 @@ import 'package:night_sleep/core/config/app_config.dart';
 import 'package:night_sleep/core/database/app_database.dart'
     hide SleepStageSegment;
 import 'package:night_sleep/core/theme/app_theme.dart';
+import 'package:night_sleep/core/theme/app_tokens.dart';
 import 'package:night_sleep/core/widgets/app_button.dart';
 import 'package:night_sleep/core/widgets/wheel_picker.dart';
 import 'package:night_sleep/features/log/presentation/review_page.dart';
@@ -149,10 +150,10 @@ void main() {
     }
   });
 
-  testWidgets('只有演示数据时说明不可补充', (tester) async {
+  testWidgets('只有演示数据时展示普通空状态', (tester) async {
     await pumpReview(tester, entries: [demoEntry()]);
 
-    expect(find.textContaining('演示'), findsWidgets);
+    expect(find.textContaining('演示'), findsNothing);
     expect(find.text('手动补录某一晚'), findsOneWidget);
   });
 
@@ -268,7 +269,7 @@ void main() {
       final bounds = tester.getRect(talk);
       expect(bounds.left - tester.getRect(snore).right, closeTo(6, 0.1));
       expect(top('辗转难眠') - bounds.bottom, closeTo(7, 0.1));
-      expect(tester.widget<Text>(find.text('说梦话')).style?.fontSize, 14);
+      expect(tester.widget<Text>(find.text('说梦话')).style?.fontSize, 13);
       final icon = find.descendant(of: talk, matching: find.byType(SvgPicture));
       expect(tester.getRect(icon).left - bounds.left,
           closeTo(bounds.right - tester.getRect(find.text('说梦话')).right, 0.1));
@@ -287,7 +288,12 @@ void main() {
       final container = tester.widget<AnimatedContainer>(
           find.descendant(of: chip, matching: find.byType(AnimatedContainer)));
       final fill = (container.decoration! as BoxDecoration).color!;
-      expect(fill.a, selected ? greaterThan(0) : equals(0));
+      final tokens = AppTokens.of(tester.element(chip));
+      expect(
+          fill,
+          selected
+              ? tokens.primaryActionFill.withValues(alpha: .22)
+              : tokens.bgMuted);
     }
 
     final snoreRect = tester.getRect(snore);

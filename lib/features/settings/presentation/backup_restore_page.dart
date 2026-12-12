@@ -185,7 +185,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                               horizontal: 12, vertical: 9),
                           decoration: BoxDecoration(
                             color: brandActionInk.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
                           ),
                           child: Text(
                             '选择文件',

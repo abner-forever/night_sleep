@@ -25,17 +25,9 @@ abstract final class AppConfig {
 
   /// 天气接口基址，**只从构建时注入**（`--dart-define=WEATHER_API_BASE_URL=...`）。
   ///
-  /// 仓库里不保存线上地址：这是公开仓库，接口域名没必要写进源码。注入有两条路：
-  ///
-  /// - 发布包：GitHub Actions 按分支挂到对应的 Environment（`server-beta` /
-  ///   `server-prod`），从里面的 `WEATHER_API_BASE_URL` 变量取值后写进这个变量
-  ///   （见 `android.yml`）；
-  /// - 本地调试：未入库的 `.env.local`，
-  ///   `flutter run --dart-define-from-file=.env.local`（`tool/run_local.sh` 的用法）。
-  ///
-  /// 两条路都没提供时是空串，此时**不发任何天气请求**——首页那张卡不出现。
-  /// 这是「没有的能力就显示为没有」，不是错误状态。
-  ///
+  /// VS Code 与 Android 发布工作流通过 --dart-define-from-file 选择环境：
+  /// 开发用 config/dev.json，测试用 config/beta.json，正式用 config/prod.json。
+  /// 未传入地址时，调试构建仍可探测本地服务，发布构建不请求天气。
   /// 值必须带 `/api` 前缀，且是 `https://`：release 构建不允许明文 HTTP
   /// （Android `network_security_config.xml` 与 iOS `Info.plist` 都没开对线上的例外）。
   static const String weatherApiBaseUrl = String.fromEnvironment(

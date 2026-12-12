@@ -18,11 +18,13 @@ void main() {
     for (final tokens in [AppTokens.light, AppTokens.dark]) {
       expect(
           contrast(tokens.primaryActionFill, brandActionInk), greaterThan(4.5));
+      expect(contrast(tokens.primaryActionPressed, brandActionInk),
+          greaterThan(4.5));
       final lightMode = tokens == AppTokens.light;
       final surface = lightMode ? tokens.bgMuted : tokens.bgRaised;
       for (final color in [
         tokens.textMuted,
-        tokens.accent,
+        tokens.accentText,
         tokens.danger,
         tokens.warn,
         tokens.caution,
@@ -43,6 +45,46 @@ void main() {
         theme: AppTheme.light(),
         home: Scaffold(body: Center(child: child)),
       );
+
+  for (final tokens in [AppTokens.light, AppTokens.dark]) {
+    testWidgets('金色主按钮按住时只加深底色，松开恢复（${tokens.isDark ? "深色" : "浅色"}）',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: tokens.isDark ? AppTheme.dark() : AppTheme.light(),
+        home: Scaffold(
+            body: Center(
+                child: SizedBox(
+                    width: 350,
+                    child: AppButton(
+                      label: '进入睡眠模式',
+                      variant: AppButtonVariant.filled,
+                      onTap: () {},
+                    )))),
+      ));
+      final label = find.text('进入睡眠模式');
+      Color? fill() => (tester
+              .widget<Container>(find
+                  .ancestor(of: label, matching: find.byType(Container))
+                  .first)
+              .decoration! as BoxDecoration)
+          .color;
+      expect(fill(), tokens.primaryActionFill);
+      final bounds = tester.getRect(label);
+      final gesture = await tester.startGesture(tester.getCenter(label));
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(fill(), tokens.primaryActionPressed);
+      expect(tester.getRect(label), bounds);
+      expect(tester.widget<Text>(label).style!.color, brandActionInk);
+      expect(
+          find.descendant(
+              of: find.byType(Pressable),
+              matching: find.byType(FadeTransition)),
+          findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(fill(), tokens.primaryActionFill);
+    });
+  }
 
   /// 顶边那条 1px 镜面高光。颜色就是设计里写死的 `rgba(255,255,255,.25)`。
   ///
@@ -100,6 +142,26 @@ void main() {
   }
 
   group('共用按钮', () {
+    testWidgets('纯文字动作按住时仅变色，取消后恢复', (tester) async {
+      await tester.pumpWidget(host(AppButton(label: '查看更多', onTap: () {})));
+      final target = find.byType(AppButton);
+      final tint =
+          find.descendant(of: target, matching: find.byType(ColorFiltered));
+      final before = tester.getRect(find.text('查看更多'));
+      final decorations =
+          find.descendant(of: target, matching: find.byType(DecoratedBox));
+      final count = decorations.evaluate().length;
+      expect(tint, findsNothing);
+      final gesture = await tester.press(target);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tint, findsOneWidget);
+      expect(tester.getRect(find.text('查看更多')), before);
+      expect(decorations, findsNWidgets(count));
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(tint, findsNothing);
+    });
+
     testWidgets('窄屏大字号下标签可换行，深浅主题均保持胶囊形', (tester) async {
       for (final theme in [AppTheme.light(), AppTheme.dark()]) {
         await tester.pumpWidget(MaterialApp(
@@ -193,14 +255,14 @@ void main() {
       expect(litHighlight(), findsNothing, reason: '禁用态不该有顶边高光');
     });
 
-    testWidgets('不画蓝色投影', (tester) async {
+    testWidgets('使用凹槽底色且没有投影', (tester) async {
       await tester.pumpWidget(
         host(const PrimaryAction(label: '导入', onTap: null)),
       );
 
       final decoration = buttonDecoration(tester);
       expect(decoration.boxShadow, isNull, reason: '禁用态不该有那圈蓝色投影');
-      expect(decoration.color, AppTokens.light.primaryActionFill);
+      expect(decoration.color, AppTokens.light.bgMuted);
     });
   });
 

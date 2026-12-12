@@ -202,10 +202,8 @@ class _IntroCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ListIconBadge(
-                background: tokens.accentSoft,
-                size: 40,
                 child: AppIcons.clock(
-                    size: 20, color: tokens.accent, strokeWidth: 1.8),
+                    size: 18, color: tokens.textSecondary, strokeWidth: 1.8),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -279,11 +277,7 @@ class _ActionRow extends StatelessWidget {
             ),
           ),
         ),
-        AppIcons.chevronRight(
-          size: 15,
-          color: tokens.textMuted,
-          strokeWidth: 2,
-        ),
+        AppIcons.disclosure(tokens.textMuted),
       ],
     );
   }

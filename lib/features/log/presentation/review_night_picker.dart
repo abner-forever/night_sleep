@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_basics.dart';
 import '../../../core/widgets/app_icons.dart';
@@ -54,11 +55,6 @@ class ReviewNightPicker extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: tokens.textPrimary,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '只列出你自己的记录，演示数据不在其中。',
-              style: TextStyle(fontSize: 13, color: tokens.textMuted),
             ),
             const SizedBox(height: 12),
             Flexible(
@@ -117,7 +113,10 @@ class _NightRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${entry.bedtimeLabel} → ${entry.wakeLabel} · ${hours}h ${minutes}m',
-                    style: TextStyle(fontSize: 12, color: tokens.textMuted),
+                    style: TextStyle(
+                        fontFamily: AppTheme.sleepDigits,
+                        fontSize: 12,
+                        color: tokens.textMuted),
                   ),
                 ],
               ),

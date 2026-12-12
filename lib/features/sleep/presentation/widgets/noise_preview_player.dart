@@ -273,20 +273,13 @@ class NoisePreviewSettings extends StatelessWidget {
           showPercentage: true,
         ),
         Text('定时关闭', style: text),
-        Wrap(
-          spacing: 4,
+        const SizedBox(height: 6),
+        TimerOptions(
           children: [
             for (final minutes in NoisePreviewController.timerChoices)
-              AppButton(
+              TimerChip(
                 label: minutes == null ? '不限' : '$minutes分',
                 selected: playback.timerMinutes == minutes,
-                variant: playback.timerMinutes == minutes
-                    ? AppButtonVariant.tonal
-                    : AppButtonVariant.text,
-                foregroundColor: playback.timerMinutes == minutes
-                    ? tokens.accent
-                    : tokens.textSecondary,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
                 onTap: () => playback.selectTimer(minutes),
               ),
           ],

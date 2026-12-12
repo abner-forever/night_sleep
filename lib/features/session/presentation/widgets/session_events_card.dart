@@ -109,7 +109,7 @@ class _SessionEventsCardState extends ConsumerState<SessionEventsCard> {
           ? '已开启，但现在没有在录。'
           // 措辞避开「未开启」三个字：这一页另一处状态字用的是它，两句话撞在一起
           // 会让「哪一行在说哪件事」变得要靠猜。
-          : '没开。打开后会在夜里录下有声响的片段。',
+          : '已关闭，仅录有声片段',
     };
   }
 
@@ -158,6 +158,7 @@ class _SessionEventsCardState extends ConsumerState<SessionEventsCard> {
               '${_hhmm(started)} 开始',
               style: AppTheme.num(
                 context,
+                sleepMetric: true,
                 size: 10,
                 color: NightStyle.textFaint,
               ),

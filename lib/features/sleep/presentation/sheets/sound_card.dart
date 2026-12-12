@@ -11,6 +11,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_icons.dart';
+import '../../../../core/widgets/quiet_surface.dart';
 import '../../data/sleep_repository.dart' show sleepEntriesProvider;
 import '../../domain/clip_analysis.dart';
 import '../../domain/sound_event.dart';
@@ -437,25 +438,10 @@ class _SoundCardState extends ConsumerState<SoundCard>
         : 0.0;
     final failed = playback.failed(clip.id);
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: widget.expanded ? 1 : 0),
-      duration: AppDurations.control,
-      curve: AppMotion.standardCurve,
-      builder: (context, expandedAmount, child) => Container(
-        decoration: BoxDecoration(
-          color: tokens.bgRaised,
-          borderRadius: BorderRadius.circular(AppRadii.panel),
-          border: Border.all(
-            color: Color.lerp(
-              tokens.border,
-              color.withValues(alpha: 0.27),
-              expandedAmount,
-            )!,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
+    return QuietSurface(
+      borderRadius: BorderRadius.circular(AppRadii.panel),
+      animateChanges: true,
+      tint: widget.expanded ? tokens.clearGlass : tokens.bgCard,
       child: Column(
         children: [
           Pressable(
@@ -472,8 +458,8 @@ class _SoundCardState extends ConsumerState<SoundCard>
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.09),
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadii.panel),
                     ),
                     alignment: Alignment.center,
                     // **没人判断过**（既没标过、机器也没把握）才用中性的声音图标，
@@ -510,7 +496,7 @@ class _SoundCardState extends ConsumerState<SoundCard>
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: color.withValues(alpha: 0.09),
+                                color: Colors.transparent,
                                 borderRadius:
                                     BorderRadius.circular(AppRadii.pill),
                               ),
@@ -659,7 +645,8 @@ class _SoundCardState extends ConsumerState<SoundCard>
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: tokens.bgMuted,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.panel),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -694,7 +681,8 @@ class _SoundCardState extends ConsumerState<SoundCard>
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: tokens.accentSoft,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadii.panel),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -986,7 +974,7 @@ class _AutoBasisRow extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: tokens.bgMuted,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadii.panel),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

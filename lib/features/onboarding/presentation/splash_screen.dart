@@ -134,7 +134,6 @@ class _SplashScreenState extends State<SplashScreen>
                   final destination = title?.topLeft ??
                       Offset(padding.left + 20, padding.top + 24);
                   final position = Offset.lerp(start, destination, dock)!;
-                  final wide = size.width >= kWideLayoutBreakpoint;
                   return Stack(
                       clipBehavior: Clip.hardEdge,
                       fit: StackFit.expand,
@@ -181,12 +180,8 @@ class _SplashScreenState extends State<SplashScreen>
                                     scale: lerpDouble(1.54, 1, dock)!,
                                     child: HomeBrandTitle(
                                         key: const ValueKey('launch-title'),
-                                        color: Color.lerp(
-                                            DuskColors.cream,
-                                            wide
-                                                ? tokens.textPrimary
-                                                : Colors.white,
-                                            dock)!)))),
+                                        color: Color.lerp(DuskColors.cream,
+                                            tokens.textPrimary, dock)!)))),
                       ]);
                 });
           }),

@@ -208,6 +208,7 @@ class _NoiseSheetState extends ConsumerState<NoiseSheet> {
           const SizedBox(height: 12),
           Expanded(
             child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

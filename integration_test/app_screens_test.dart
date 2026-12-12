@@ -320,6 +320,17 @@ void main() {
     });
 
     await step(tester, 'review', () async {
+      // 结束会话后还要等待评分弹层退出与导航恢复，避免拖动下层列表。
+      for (var i = 0;
+          i < 20 &&
+              find
+                  .byKey(const ValueKey('app-bottom-navigation'))
+                  .hitTestable()
+                  .evaluate()
+                  .isEmpty;
+          i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await selectTab(tester, AppTab.log);
       await Future<void>.delayed(hold);
     });

@@ -100,7 +100,7 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
         records.where((entry) => entry.source != AppConfig.demoSource).toList();
     final selected = _resolve(real);
     if (selected == null) {
-      return _NoNightState(hasDemoData: records.isNotEmpty, inset: inset);
+      return _NoNightState(inset: inset);
     }
 
     return ListView(
@@ -120,9 +120,8 @@ class _ReviewPageState extends ConsumerState<ReviewPage> {
 
 /// 空状态：没有可回顾的真实记录。
 class _NoNightState extends StatelessWidget {
-  const _NoNightState({required this.hasDemoData, required this.inset});
+  const _NoNightState({required this.inset});
 
-  final bool hasDemoData;
   final EdgeInsets inset;
 
   @override
@@ -134,16 +133,8 @@ class _NoNightState extends StatelessWidget {
         final sideBySide = constraints.maxWidth - inset.horizontal >= 500 &&
             MediaQuery.textScalerOf(context).scale(16) <= 21;
         final alignment = sideBySide ? TextAlign.start : TextAlign.center;
-        final illustration = Container(
-          width: 124,
-          height: 124,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: tokens.accentSoft,
-            borderRadius: BorderRadius.circular(AppRadii.card),
-          ),
-          child: AppIcons.reviewJournal(size: 92, color: tokens.accent),
-        );
+        final illustration =
+            AppIcons.reviewJournal(size: 52, color: tokens.textSecondary);
         final details = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment:
@@ -159,7 +150,7 @@ class _NoNightState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              hasDemoData ? '目前只有演示数据。补录一晚后，就能在这里回顾。' : '记录一晚睡眠后，就能在这里回顾。',
+              '记录一晚睡眠后，就能在这里回顾。',
               textAlign: alignment,
               style: theme.bodyMedium?.copyWith(color: tokens.textSecondary),
             ),
@@ -194,7 +185,6 @@ class _NoNightState extends StatelessWidget {
                       child: QuietSurface(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 24, vertical: 32),
-                        tint: tokens.bgCardSolid,
                         child: sideBySide
                             ? Row(
                                 children: [
@@ -382,11 +372,13 @@ class _ReviewEditorState extends ConsumerState<_ReviewEditor> {
                       ),
                       _FieldRow(
                         label: '入睡时间',
+                        isTime: true,
                         value: _bedtime,
                         onTap: () => _pickTime(bedtime: true),
                       ),
                       _FieldRow(
                         label: '起床时间',
+                        isTime: true,
                         value: _wakeTime,
                         onTap: () => _pickTime(bedtime: false),
                       ),
@@ -483,8 +475,9 @@ class _ReviewNightSummary extends StatelessWidget {
       'import' => ('导入', FeatureIcon.importedRecord, tokens.accentBlue),
       _ => ('手动记录', FeatureIcon.manualRecord, tokens.good),
     };
-    final number = AppTheme.num(context, size: 35, weight: FontWeight.w600);
-    final unit = TextStyle(fontSize: 14, color: tokens.textSecondary);
+    final number = AppTheme.num(context,
+        sleepMetric: true, size: 36, weight: FontWeight.w500);
+    final unit = TextStyle(fontSize: 15, color: tokens.textSecondary);
     return QuietSurface(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: Row(
@@ -576,7 +569,8 @@ class _ReviewSaveAction extends StatelessWidget {
       onTap: onTap,
       loading: saving,
       variant: AppButtonVariant.filled,
-      minHeight: 54,
+      minHeight: NativeLayout.saveButton,
+      textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
     );
   }
 }
@@ -620,11 +614,13 @@ class _ReviewSectionHeading extends StatelessWidget {
 
 class _FieldRow extends StatelessWidget {
   const _FieldRow({
+    this.isTime = false,
     required this.label,
     required this.value,
     required this.onTap,
   });
 
+  final bool isTime;
   final String label;
   final String value;
   final VoidCallback onTap;
@@ -659,18 +655,15 @@ class _FieldRow extends StatelessWidget {
                     alignment: Alignment.centerRight,
                     style: AppTheme.num(
                       context,
+                      sleepMetric: isTime,
                       size: 14,
                       weight: FontWeight.w600,
-                      color: tokens.accent,
+                      color: tokens.textSecondary,
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                AppIcons.chevronRight(
-                  size: 16,
-                  color: tokens.borderStrong,
-                  strokeWidth: 2,
-                ),
+                AppIcons.disclosure(tokens.textMuted),
               ],
             ),
           ),
@@ -690,7 +683,7 @@ class _ManualEntryLink extends StatelessWidget {
       child: AppButton(
         label: '手动补录某一晚',
         onTap: () => context.push('/log/new'),
-        trailing: AppIcons.chevronRight(size: 14, color: tokens.accent),
+        trailing: AppIcons.disclosure(tokens.accent),
       ),
     );
   }

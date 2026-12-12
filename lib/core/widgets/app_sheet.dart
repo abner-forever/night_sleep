@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
 import '../platform/haptics.dart';
@@ -39,7 +40,7 @@ const double kPanelDismissFraction = 0.28;
 ///    a child of the sheet, it inherits the sheet's slide transition and appears
 ///    to be dragged in from the bottom edge.
 ///
-/// [_SheetRoute] 只是 `RawDialogRoute` 加了一条「退场时长」。`showGeneralDialog`
+/// [_SheetRoute] 接管转场和退场时长。`showGeneralDialog`
 /// 不暴露那个参数，而进场 340ms / 退场 240ms 的差别正是「升起来从容、收回去干脆」
 /// 的来处——两者共用一个时长时，关闭看起来像先愣了一下再走。
 Future<T?> showAppSheet<T>({
@@ -79,7 +80,11 @@ class _SheetRoute<T> extends RawDialogRoute<T> {
     required super.barrierLabel,
     required super.transitionDuration,
     required this.reduceMotion,
-  });
+  }) : super(
+          // 面板自己处理位移，只有蒙层需要淡入淡出。
+          transitionBuilder: (context, animation, secondaryAnimation, child) =>
+              child,
+        );
 
   final bool reduceMotion;
 
@@ -128,33 +133,8 @@ class _SheetHost extends StatefulWidget {
   State<_SheetHost> createState() => _SheetHostState();
 }
 
-class _SheetHostState extends State<_SheetHost>
-    with SingleTickerProviderStateMixin {
-  /// 进场 / 退场各用各的曲线。`FadeTransition` 与 `SlideTransition` 共用它，
-  /// 蒙层才不会在面板收回去之后还多留一截。
-  late final CurvedAnimation _curved = CurvedAnimation(
-    parent: widget.animation,
-    curve: AppMotion.sheetEnterCurve,
-    reverseCurve: AppMotion.sheetExitCurve,
-  );
-
-  /// 面板的下拉位移（逻辑像素，正数向下）。
-  ///
-  /// 用控制器而不是 `setState` 的数字：松手没够着关闭阈值时要**弹回去**，
-  /// 直接赋 0 是瞬移，没有回弹。
-  late final AnimationController _drag = AnimationController.unbounded(
-    vsync: this,
-    value: 0,
-  );
-
-  /// 进场时面板从 98.5% 长到 100%，落位有一点「压下来」的重量感。
-  late final Animation<double> _scale = Tween<double>(
-    begin: 0.985,
-    end: 1,
-  ).animate(_curved);
-
-  double _panelHeight = 0;
-
+/// 自定义弹窗与通用弹窗共享生命周期，退场完成后才恢复底层原生控件。
+mixin SheetVisibility<T extends StatefulWidget> on State<T> {
   @override
   void initState() {
     super.initState();
@@ -166,8 +146,6 @@ class _SheetHostState extends State<_SheetHost>
     // Paired with `initState` rather than with the route future, so the count
     // cannot drift if a host goes away without being popped.
     _adjustSheetCount(-1);
-    _curved.dispose();
-    _drag.dispose();
     super.dispose();
   }
 
@@ -185,6 +163,89 @@ class _SheetHostState extends State<_SheetHost>
       openSheetCount.value = next < 0 ? 0 : next;
     });
   }
+}
+
+class _SheetHostState extends State<_SheetHost>
+    with SingleTickerProviderStateMixin, SheetVisibility {
+  /// 进场 / 退场各用各的曲线。`FadeTransition` 与 `SlideTransition` 共用它，
+  /// 蒙层才不会在面板收回去之后还多留一截。
+  late final CurvedAnimation _curved = CurvedAnimation(
+    parent: widget.animation,
+    curve: AppMotion.sheetEnterCurve,
+    reverseCurve: AppMotion.sheetExitCurve,
+  );
+
+  /// 面板沿关闭方向的位移（逻辑像素）。
+  ///
+  /// 用控制器而不是 `setState` 的数字：松手没够着关闭阈值时要**弹回去**，
+  /// 直接赋 0 是瞬移，没有回弹。
+  late final AnimationController _drag = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
+
+  /// 进场时面板从 98.5% 长到 100%，落位有一点「压下来」的重量感。
+  late final Animation<double> _scale = Tween<double>(
+    begin: widget.expanded ? 1 : 0.985,
+    end: 1,
+  ).animate(_curved);
+
+  double _panelHeight = 0;
+  bool _pullFromTop = false;
+
+  // 只接管从顶部开始的下拉，正文从中途滚回顶部时不能顺势关掉面板。
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    if (notification is ScrollStartNotification) {
+      _pullFromTop = notification.dragDetails != null &&
+          notification.metrics.extentBefore == 0;
+    } else if (_pullFromTop &&
+        notification is OverscrollNotification &&
+        notification.dragDetails != null &&
+        notification.overscroll < 0) {
+      _onDragUpdate(-notification.overscroll);
+    } else if (_pullFromTop &&
+        notification is ScrollUpdateNotification &&
+        notification.metrics.extentBefore > 0) {
+      _pullFromTop = false;
+      _resetDrag();
+    } else if (_pullFromTop && notification is ScrollEndNotification) {
+      _pullFromTop = false;
+      if (_drag.value > 0) {
+        _onDragEnd(notification.dragDetails?.primaryVelocity ?? 0);
+      }
+    }
+    return false;
+  }
+
+  Widget _panelGestures(Widget child) {
+    if (!widget.expanded || !widget.isDismissible) return child;
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        dragStartBehavior: DragStartBehavior.down,
+        // 固定标题和短列表没有滚动通知，直接跟随手指。
+        onVerticalDragUpdate: (details) => _onDragUpdate(details.delta.dy),
+        onVerticalDragEnd: (details) =>
+            _onDragEnd(details.primaryVelocity ?? 0),
+        onVerticalDragCancel: () {
+          if (_drag.value > 0) _resetDrag();
+        },
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    _drag.dispose();
+    super.dispose();
+  }
 
   void _onDragUpdate(double delta) {
     if (!widget.isDismissible) return;
@@ -196,14 +257,18 @@ class _SheetHostState extends State<_SheetHost>
   void _onDragEnd(double velocity) {
     if (!widget.isDismissible) return;
     final flung = velocity > kPanelDismissVelocity;
-    final pulled =
-        _panelHeight > 0 && _drag.value > _panelHeight * kPanelDismissFraction;
-    if (flung || pulled) {
+    final extent = _panelHeight;
+    final pulled = extent > 0 && _drag.value > extent * kPanelDismissFraction;
+    if ((flung || pulled) && ModalRoute.isCurrentOf(context) == true) {
       // 不复位位移：路由的退场动画接着从这里往下滑走。复位会让面板先跳回
       // 原位再下滑，是一次看得见的闪跳。
       Navigator.of(context).pop();
       return;
     }
+    _resetDrag();
+  }
+
+  void _resetDrag() {
     // 没够着阈值：弹回原位，而不是瞬移回去。
     if (MediaQuery.disableAnimationsOf(context)) {
       _drag.value = 0;
@@ -281,7 +346,9 @@ class _SheetHostState extends State<_SheetHost>
                   alignment: Alignment.bottomCenter,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      _panelHeight = constraints.maxHeight;
+                      _panelHeight = widget.expanded && isWide
+                          ? math.max(0, constraints.maxHeight - 56)
+                          : constraints.maxHeight;
                       return ConstrainedBox(
                         // 宽屏限宽，但**下沿一律贴屏幕底**。原型那条「宽屏浮起
                         // 24px」是桌面浏览器的规则：这里照搬会在面板下缘留出
@@ -294,7 +361,7 @@ class _SheetHostState extends State<_SheetHost>
                           maxHeight: math.max(
                             0,
                             widget.expanded
-                                ? constraints.maxHeight - (isWide ? 56 : 0)
+                                ? _panelHeight
                                 : math.min(constraints.maxHeight * 0.92,
                                     constraints.maxHeight - media.padding.top),
                           ),
@@ -304,7 +371,7 @@ class _SheetHostState extends State<_SheetHost>
                           onDragEnd: _onDragEnd,
                           onHandleTap: _dismiss,
                           isDismissible: widget.isDismissible,
-                          child: widget.child,
+                          child: _panelGestures(widget.child),
                         ),
                       );
                     },
@@ -339,12 +406,12 @@ class _SheetHandle extends StatelessWidget {
       height: canDismiss ? 44 : 28,
       child: Center(
         child: Container(
-          width: 34,
+          width: 36,
           height: 5,
           decoration: BoxDecoration(
-            color: tokens.textMuted.withValues(
-              alpha: MediaQuery.highContrastOf(context) ? 1 : 0.64,
-            ),
+            color: MediaQuery.highContrastOf(context)
+                ? tokens.textSecondary
+                : tokens.ink3,
             borderRadius: BorderRadius.circular(AppRadii.pill),
           ),
         ),
@@ -425,6 +492,7 @@ class AppSheet extends StatelessWidget {
     final Widget content;
     if (slivers != null) {
       content = CustomScrollView(
+        physics: expanded ? const ClampingScrollPhysics() : null,
         slivers: [
           ...slivers!,
           // 安全区留白放在滚动内容**里面**，与 `scrollable` 那条路同一个口径。
@@ -438,6 +506,7 @@ class AppSheet extends StatelessWidget {
       );
       if (scrollable) {
         padded = SingleChildScrollView(
+          physics: expanded ? const ClampingScrollPhysics() : null,
           padding: EdgeInsets.only(bottom: media.padding.bottom),
           child: padded,
         );
@@ -450,24 +519,16 @@ class AppSheet extends StatelessWidget {
       content = padded;
     }
 
+    // 全屏面板从第一帧起遮住底页；UIKit 底栏上方也避免跨平台模糊产生色带。
+    final solid = expanded || IosGlassScope.of(context);
     final panel = QuietSurface(
       borderRadius: expanded
-          ? (media.size.width >= 768
-              ? BorderRadius.circular(25)
-              : BorderRadius.zero)
+          ? const BorderRadius.all(radius)
           : const BorderRadius.vertical(top: radius),
-      tint: tokens.sheetBg,
+      tint: solid ? tokens.sheetBg : tokens.bgCard,
+      blur: solid ? 0 : NativeLayout.blur,
       // 弹层按内容收放：不要像卡片那样强行撑满宿主宽度。
       expandWidth: false,
-      borderColor: Colors.transparent,
-      // 阴影放在裁剪之外才不会被丢掉；原先写在 `ClipRRect` 里面，实际是看不见的。
-      shadow: const [
-        BoxShadow(
-          color: Color(0x15091729),
-          blurRadius: 30,
-          offset: Offset(0, -6),
-        ),
-      ],
       // A sheet is not a `Dialog`, and `showGeneralDialog` — unlike
       // `showDialog` — wraps its route in nothing. Without a `Material`
       // ancestor every `Text` in here falls back to Flutter's error style,

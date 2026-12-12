@@ -239,7 +239,7 @@ void main() {
       );
     });
 
-    testWidgets('演示记录不给编辑删除入口，并说明原因', (tester) async {
+    testWidgets('演示记录仍不能编辑或删除', (tester) async {
       await DemoSeed.install(database, now: DateTime(2026, 9, 27, 12));
       final entries = await repository.loadAll();
       await pump(tester, home(), entries: entries);
@@ -249,7 +249,7 @@ void main() {
 
       expect(find.text('编辑记录'), findsNothing);
       expect(find.text('删除记录'), findsNothing);
-      expect(find.textContaining('这是演示数据，不能编辑或删除'), findsOneWidget);
+      expect(find.textContaining('这是演示数据，不能编辑或删除'), findsNothing);
     });
   });
 

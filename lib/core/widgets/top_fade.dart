@@ -24,8 +24,7 @@ class TopFade extends StatelessWidget {
   final bool visible;
   final double height;
 
-  /// 覆盖在模糊层上的渐变色。为空时跟随页面底色；首页浅色模式的深色头部
-  /// 传入低透明度蓝色，只保留轻量柔化，避免白色或黑色阴影盖在夜景上。
+  /// 覆盖在模糊层上的渐变色。为空时跟随页面底色；首页浅色模式沿用顶部雾色。
   final Color? tint;
 
   final double blurSigma;

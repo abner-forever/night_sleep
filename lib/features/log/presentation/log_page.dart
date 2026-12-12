@@ -192,12 +192,12 @@ class _LogPageState extends ConsumerState<LogPage> {
                 Expanded(
                     child: Text('睡眠时长',
                         style: TextStyle(
-                            fontSize: 12, color: tokens.textSecondary))),
+                            fontSize: 15, color: tokens.textSecondary))),
                 AppIcons.moon(size: 22, color: tokens.accent),
               ],
             ),
             const SizedBox(height: 12),
-            SleepDuration(hours: hours, size: 46),
+            SleepDuration(hours: hours, size: 64),
             const SizedBox(height: 15),
             Row(
               children: [
@@ -216,8 +216,7 @@ class _LogPageState extends ConsumerState<LogPage> {
                       : hours >= 6
                           ? '略显不足'
                           : '睡眠不足',
-                  style: TextStyle(
-                      fontSize: 11, color: durationBandColor(tokens, hours)),
+                  style: TextStyle(fontSize: 15, color: tokens.textSecondary),
                 ),
               ],
             ),
@@ -235,10 +234,12 @@ class _LogPageState extends ConsumerState<LogPage> {
           _FieldRow(label: '日期', value: _date, onTap: _pickDate),
           _FieldRow(
               label: '入睡时间',
+              isTime: true,
               value: _bedtime,
               onTap: () => _pickTime(bedtime: true)),
           _FieldRow(
               label: '起床时间',
+              isTime: true,
               value: _wakeTime,
               onTap: () => _pickTime(bedtime: false)),
         ],
@@ -283,8 +284,8 @@ class _LogPageState extends ConsumerState<LogPage> {
         onTap: _saving ? null : _save,
         loading: _saving,
         variant: AppButtonVariant.filled,
-        minHeight: 54,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        minHeight: NativeLayout.saveButton,
+        textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
       ),
     ];
 
@@ -315,7 +316,7 @@ class _LogPageState extends ConsumerState<LogPage> {
               SizedBox(
                 width: wide ? available / 2.2 * 1.2 : available,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: items.skip(5).toList(),
                 ),
               ),
@@ -329,8 +330,12 @@ class _LogPageState extends ConsumerState<LogPage> {
 
 class _FieldRow extends StatelessWidget {
   const _FieldRow(
-      {required this.label, required this.value, required this.onTap});
+      {this.isTime = false,
+      required this.label,
+      required this.value,
+      required this.onTap});
 
+  final bool isTime;
   final String label;
   final String value;
   final VoidCallback onTap;
@@ -342,8 +347,8 @@ class _FieldRow extends StatelessWidget {
     final fieldLabel = Text(
       label,
       style: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
+        fontSize: 17,
+        fontWeight: FontWeight.w400,
         color: tokens.textPrimary,
       ),
     );
@@ -356,18 +361,15 @@ class _FieldRow extends StatelessWidget {
             alignment: Alignment.centerRight,
             style: AppTheme.num(
               context,
-              size: 15,
-              weight: FontWeight.w600,
-              color: tokens.accent,
+              sleepMetric: isTime,
+              size: 17,
+              weight: FontWeight.w400,
+              color: tokens.textSecondary,
             ),
           ),
         ),
         const SizedBox(width: 6),
-        AppIcons.chevronRight(
-          size: 16,
-          color: tokens.borderStrong,
-          strokeWidth: 2,
-        ),
+        AppIcons.disclosure(tokens.textMuted),
       ],
     );
     return IosListItem(

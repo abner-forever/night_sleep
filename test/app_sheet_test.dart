@@ -15,6 +15,9 @@ void main() {
   Future<void> openSheet(
     WidgetTester tester, {
     VoidCallback? onClosed,
+    bool expanded = false,
+    bool dismissible = true,
+    bool settle = true,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -26,9 +29,18 @@ void main() {
                 onPressed: () async {
                   await showAppSheet<void>(
                     context: context,
-                    builder: (context) => const AppSheet(
-                      child: SizedBox(height: 120, width: 400),
-                    ),
+                    expanded: expanded,
+                    isDismissible: dismissible,
+                    builder: (context) => expanded
+                        ? const AppSheet(
+                            expanded: true,
+                            showHandle: false,
+                            slivers: [
+                                SliverToBoxAdapter(
+                                    child: SizedBox(height: 1600)),
+                              ])
+                        : const AppSheet(
+                            child: SizedBox(height: 120, width: 400)),
                   );
                   onClosed?.call();
                 },
@@ -40,7 +52,8 @@ void main() {
       ),
     );
     await tester.tap(find.text('打开'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    if (settle) await tester.pumpAndSettle();
   }
 
   /// The grabber: a 28px band at the top of the panel.
@@ -48,6 +61,88 @@ void main() {
     final rect = tester.getRect(find.byType(AppSheet));
     return Offset(rect.center.dx, rect.top + 12);
   }
+
+  testWidgets('全屏弹层忽略横滑，下拉跟手，短滑回弹', (tester) async {
+    await openSheet(tester, expanded: true);
+    final sheet = find.byType(AppSheet);
+    final rect = tester.getRect(sheet);
+    final edge = rect.centerLeft + const Offset(6, 0);
+    await tester.dragFrom(rect.center, const Offset(240, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(sheet), rect);
+    await tester.dragFrom(edge, const Offset(250, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(sheet), rect);
+    final gesture = await tester.startGesture(rect.center);
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.moveBy(const Offset(0, 55));
+    await tester.pump();
+    expect(tester.getRect(sheet).top, greaterThan(rect.top));
+    expect(tester.getRect(sheet).left, rect.left);
+    await tester.pump(const Duration(milliseconds: 500));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(sheet), rect);
+    await tester.dragFrom(edge, const Offset(0, 250));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+  });
+
+  testWidgets('全屏弹层正文滚回顶部不关闭，再下拉才关闭', (tester) async {
+    await openSheet(tester, expanded: true);
+    final list = find.byType(CustomScrollView);
+    await tester.drag(list, const Offset(0, -220));
+    await tester.pumpAndSettle();
+    expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+        greaterThan(0));
+    await tester.drag(list, const Offset(0, 520));
+    await tester.pumpAndSettle();
+    expect(list, findsOneWidget);
+    await tester.drag(list, const Offset(0, 240));
+    await tester.pumpAndSettle();
+    expect(list, findsNothing);
+  });
+
+  testWidgets('不可关闭的全屏弹层不响应侧滑和下拉', (tester) async {
+    await openSheet(tester, expanded: true, dismissible: false);
+    final sheet = find.byType(AppSheet);
+    await tester.dragFrom(tester.getRect(sheet).centerLeft + const Offset(4, 0),
+        const Offset(280, 0));
+    await tester.drag(sheet, const Offset(0, 280));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('全屏弹窗滑入途中保持不透明且左右贴边', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await openSheet(tester, expanded: true, settle: false);
+    await tester.pump(const Duration(milliseconds: 90));
+    final sheet = find.byType(AppSheet);
+    expect(tester.getRect(sheet).top, inExclusiveRange(0, 844));
+    expect(tester.getRect(sheet).left, closeTo(0, .01));
+    expect(find.ancestor(of: sheet, matching: find.byType(FadeTransition)),
+        findsNothing);
+    final surface = tester.widget<AnimatedContainer>(
+      find
+          .descendant(of: sheet, matching: find.byType(AnimatedContainer))
+          .first,
+    );
+    final decoration = surface.decoration! as BoxDecoration;
+    expect(decoration.color!.a, 1);
+    expect(decoration.borderRadius, BorderRadius.circular(AppRadii.sheet));
+    final clip = tester.widget<ClipRRect>(
+        find.descendant(of: sheet, matching: find.byType(ClipRRect)).first);
+    expect(clip.borderRadius, decoration.borderRadius);
+    expect(clip.clipBehavior, Clip.antiAlias);
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('打开时只滑入面板，蒙层独立淡入', (tester) async {
     await openSheet(tester);

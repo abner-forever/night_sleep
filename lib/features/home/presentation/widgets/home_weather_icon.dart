@@ -132,11 +132,11 @@ class _WeatherPainter extends CustomPainter {
   final bool isDay;
   final bool dark;
 
-  Color get _gold => dark ? const Color(0xFFFFD58B) : const Color(0xFFAC6924);
-  Color get _cloudInk => dark ? DuskColors.cream : DuskColors.raised;
-  Color get _cloudFill =>
-      dark ? const Color(0xFFCEDACC) : const Color(0xFFD9E5D6);
-  Color get _water => dark ? const Color(0xFFA5DDF3) : const Color(0xFF3C7287);
+  AppTokens get _tokens => dark ? AppTokens.dark : AppTokens.light;
+  Color get _gold => _tokens.accent;
+  Color get _cloudInk => _tokens.textPrimary;
+  Color get _cloudFill => _tokens.bgMuted;
+  Color get _water => _tokens.textSecondary;
 
   @override
   void paint(Canvas canvas, Size size) {

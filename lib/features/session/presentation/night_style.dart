@@ -5,8 +5,8 @@ import '../../../core/theme/app_tokens.dart';
 abstract final class NightStyle {
   // ── 卡片 ────────────────────────────────────────────────────────────────
   /// Version 19 的暖梅色事件面板。
-  static const eventsFillTop = Color(0xD9293F32);
-  static const eventsFillBottom = Color(0xD9293F32);
+  static const eventsFillTop = Color(0x992C2C30);
+  static const eventsFillBottom = Color(0x992C2C30);
 
   /// `.sleep-option-card`：`1px rgba(255,255,255,.09)` 描边。
   static const cardStroke = Color(0x17FFFFFF); // rgba(255,255,255,.09)
@@ -23,7 +23,7 @@ abstract final class NightStyle {
   /// `.sleep-event-row small`。
   static const textMuted = DuskColors.muted;
 
-  /// `.sleep-hold-wrap > p` / `.sleep-elapsed-label`。
+  /// `.sleep-elapsed-label`。
   static const textFaint = DuskColors.muted;
 
   /// `.sleep-live-status`。
@@ -39,7 +39,7 @@ abstract final class NightStyle {
   static const liveDot = Color(0xFFFF6B6B);
 
   static const iconInk = DuskColors.sage;
-  static const iconFill = Color(0x1FBED99B);
+  static const iconFill = Color(0x1FE9B45C);
 
   /// `.sleep-event-state`（「记录中」「已设置」）。
   static const stateInk = DuskColors.sage;
@@ -73,17 +73,17 @@ abstract final class NightStyle {
   static const glassFill = Color(0x11FFFFFF); // rgba(255,255,255,.065)
   static const glassInk = Color(0xD1E1E8FF); // rgba(225,232,255,.82)
   static const holdInk = Color(0xD1F2F4FC); // rgba(242,244,252,.82)
-  /// `.sleep-hold-fill`。
-  static const holdFill = Color(0x5780917C);
+  static const holdFill = brandActionFill;
+  static const holdFilledInk = brandActionInk;
 
   // ── 白噪音弹窗 ──────────────────────────────────────────────────────────
   static const sheetFillTop = DuskColors.raised;
   static const sheetFillBottom = DuskColors.panel;
-  static const sheetStroke = Color(0x33BED99B);
+  static const sheetStroke = Color(0x33E9B45C);
   static const scrim = Color(0x9402050C); // rgba(2,5,12,.58)
   static const handle = Color(0x33E1E5F4); // rgba(225,229,244,.20)
   /// 弹窗里「音量」「播放时长」两块的内底色：`rgba(255,255,255,.035)`。
-  static const fieldFill = Color(0x14576451);
+  static const fieldFill = Color(0x992C2C30);
 
   /// `.sleep-settings-sheet` 的 `box-shadow: 0 -22px 70px rgba(0,0,0,.38)`。
   static const sheetShadow = Color(0x61000000); // rgba(0,0,0,.38)
@@ -104,7 +104,7 @@ abstract final class NightStyle {
   static const noiseTileFill = brandActionFill;
 
   /// 同上选中态格的 `border-color: rgba(172,188,255,.34)`（文字色即 [selectedInk]）。
-  static const noiseTileStroke = Color(0x57BED99B);
+  static const noiseTileStroke = Color(0x57E9B45C);
 
   /// `.sleep-setting-block`（「音量」「播放时长」两块外框）的
   /// `border: 1px solid rgba(255,255,255,.07)`。
@@ -119,7 +119,7 @@ abstract final class NightStyle {
   //
   // 取自 Version 19 最终生效的照片场景与实体面板规则。
   static const deckFill = DuskColors.panel;
-  static const deckStroke = Color(0x0ABED99B);
+  static const deckStroke = Color(0x0AE9B45C);
 
   /// `.sleep-mode-kicker`（「睡眠模式」）。
   static const kickerInk = textMuted;
@@ -149,11 +149,11 @@ abstract final class NightStyle {
 
   /// `.sleep-quick-sound-list button` 的三态。
   static const quickSoundInk = textMuted;
-  static const quickSoundFill = Color(0x14576451);
+  static const quickSoundFill = Color(0x992C2C30);
   static const quickSoundStroke = Color(0x0FFFFFFF); // rgba(255,255,255,.06)
   static const quickSoundSelectedInk = brandActionInk;
   static const quickSoundSelectedFill = noiseTileFill;
-  static const quickSoundSelectedStroke = Color(0x47BED99B);
+  static const quickSoundSelectedStroke = Color(0x47E9B45C);
 
   /// 新版开始按钮采用品牌色胶囊。
   static const startGradient = [noiseTileFill, noiseTileFill];
@@ -162,17 +162,17 @@ abstract final class NightStyle {
   static const startInnerHighlight = Color(0x00000000);
 
   // ── 尺寸 ────────────────────────────────────────────────────────────────
-  static const cardRadius = 22.0; // .sleep-option-card / .sleep-events
-  static const sheetRadius = 24.0; // .sleep-settings-sheet
-  static const pickerRadius = 20.0; // 激活态的场景选择器
-  static const previewRadius = 9.0; // .sleep-scene-preview
+  static const cardRadius = AppRadii.card; // .sleep-option-card / .sleep-events
+  static const sheetRadius = AppRadii.sheet; // .sleep-settings-sheet
+  static const pickerRadius = AppRadii.panel; // 激活态的场景选择器
+  static const previewRadius = 8.0; // .sleep-scene-preview
   static const eventIconSize = 34.0; // .sleep-event-icon
-  static const eventIconRadius = 12.0;
+  static const eventIconRadius = 8.0;
   static const eventRowMinHeight = 61.0; // .sleep-event-row
   /// setup 的控制行图标底板：`.sleep-control-row .sleep-option-icon` 是 35，
   /// 比事件行的 34 大一格——原型里这两条规则各写各的，故不合并。
   static const setupIconSize = 35.0; // .sleep-control-row .sleep-option-icon
-  static const deckRadius = 20.0; // .sleep-control-deck
+  static const deckRadius = AppRadii.card; // .sleep-control-deck
   static const quickSoundMinHeight = 47.0; // .sleep-quick-sound-list button
   static const setupStartMinHeight = 55.0; // .sleep-start-button
   static const holdButtonMinHeight = 56.0;
