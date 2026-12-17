@@ -1,3 +1,4 @@
+import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
 const brandActionFill = Color(0xFFF2C97A);
@@ -103,6 +104,19 @@ class AppTokens extends ThemeExtension<AppTokens> {
   Color get navRim => isDark ? liquidSpecular : const Color(0x24111113);
   Color get navSelection => Colors.black.withValues(alpha: isDark ? .52 : .08);
   Color get clearGlass => bgCard.withValues(alpha: isDark ? .4 : .5);
+
+  /// 确认弹窗的磨砂底：比普通卡片略实，保证正文压在任意页面上都读得清。
+  Color get dialogFill =>
+      isDark ? const Color(0xDB2C2C30) : const Color(0xD1FBFBFA);
+
+  /// 确认弹窗里非主操作胶囊的填色；主操作用 [primaryActionFill]。
+  Color get dialogActionFill =>
+      isDark ? const Color(0x14FFFFFF) : const Color(0x0D000000);
+
+  /// 确认弹窗的蒙层：浅色轻压一层，深色压暗一半。
+  Color get dialogScrim =>
+      isDark ? const Color(0x7A0B0B0D) : const Color(0x33111113);
+
   Color get ink3 => isDark ? const Color(0xFF4A4A50) : const Color(0xFFB4B4B9);
   Color get mist => isDark ? const Color(0xFF141A20) : const Color(0xFFDCE5EB);
   Color get horizon => isDark ? bgBase : const Color(0xFFF3EFE8);
@@ -275,6 +289,11 @@ abstract final class NativeLayout {
   static const double saveButton = 54;
   static const double blur = 24;
   static const double rim = .5;
+
+  /// iOS 27 确认弹窗：320 宽的浮层、16 的磨砂高斯模糊、48 高的胶囊按钮。
+  static const double alertWidth = 320;
+  static const double alertBlur = 16;
+  static const double alertButton = 48;
 }
 
 abstract final class AppRadii {
@@ -284,6 +303,7 @@ abstract final class AppRadii {
   static const double group = 26;
   static const double sheet = 28;
   static const double hero = 28;
+  static const double alert = 34;
   static const double wheelHighlight = 8;
   static const double pill = 999;
   static const double tabBar = pill;
@@ -309,6 +329,10 @@ abstract final class AppDurations {
 
   /// 弹层被拉下一截、没够着关闭阈值后弹回原位。
   static const sheetSettle = Duration(milliseconds: 260);
+
+  /// iOS 27 确认弹窗的进场弹簧落定时间与淡出时长。
+  static const alertIn = Duration(milliseconds: 404);
+  static const alertOut = Duration(milliseconds: 200);
 }
 
 abstract final class AppMotion {
@@ -323,6 +347,28 @@ abstract final class AppMotion {
 
   /// 弹层退场：加速离场，不拖泥带水。
   static const sheetExitCurve = Cubic(0.4, 0, 1, 1);
+
+  /// 确认弹窗进场：质量 1、刚度 522.35、临界阻尼的弹簧。
+  static const Curve alertEnterCurve = _AlertSpringCurve();
+}
+
+class _AlertSpringCurve extends Curve {
+  const _AlertSpringCurve();
+
+  static const _settleSeconds = .404;
+  static final _simulation = SpringSimulation(
+    SpringDescription.withDampingRatio(mass: 1, stiffness: 522.35),
+    0,
+    1,
+    0,
+  );
+
+  @override
+  double transformInternal(double t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    return _simulation.x(t * _settleSeconds).clamp(0.0, 1.0);
+  }
 }
 
 /// 首页宽屏布局与导航快捷入口的断点。

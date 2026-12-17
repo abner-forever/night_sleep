@@ -19,18 +19,6 @@ Future<bool> loadIosGlassSupport() async {
   }
 }
 
-Future<bool?> tryShowIosGlassConfirmation(
-    Map<String, Object?> properties) async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return null;
-  try {
-    return await _channel.invokeMethod<bool>('confirm', properties);
-  } on MissingPluginException {
-    return null;
-  } on PlatformException {
-    return null;
-  }
-}
-
 Future<Map<String, Object?>?> tryShowIosPicker(
   String method,
   Map<String, Object?> properties,

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1661,7 +1660,7 @@ void main() {
 
       // **v3.10 起先过二次确认**：没点「清除」之前一个文件都不许删。
       expect(
-        find.byType(CupertinoAlertDialog),
+        find.byKey(const ValueKey('confirm-dialog-surface')),
         findsOneWidget,
         reason: '清除缓存是不可撤销的删除，必须先弹确认',
       );
@@ -1704,7 +1703,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(cache.cleared, isFalse);
-      expect(find.byType(CupertinoAlertDialog), findsNothing);
+      expect(
+          find.byKey(const ValueKey('confirm-dialog-surface')), findsNothing);
     });
 
     testWidgets('读不到占用时如实说读不到，不编一个 0 B', (tester) async {

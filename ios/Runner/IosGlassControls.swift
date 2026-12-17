@@ -7,7 +7,6 @@ enum IosGlassControls {
   static func register(with registrar: FlutterPluginRegistrar) -> FlutterMethodChannel {
     let messenger = registrar.messenger()
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
-    let confirmation = GlassConfirmation()
     channel.setMethodCallHandler { call, result in
       switch call.method {
       case "isSupported":
@@ -16,13 +15,6 @@ enum IosGlassControls {
         } else {
           result(false)
         }
-      case "confirm":
-        guard let arguments = call.arguments as? [String: Any],
-              let presenter = registrar.viewController else {
-          result(nil)
-          return
-        }
-        confirmation.present(from: presenter, arguments: arguments, result: result)
       case "pickTime", "pickDate":
         guard let arguments = call.arguments as? [String: Any],
               let presenter = registrar.viewController,
@@ -256,73 +248,6 @@ private func glassColor(_ argb: UInt32) -> UIColor {
     blue: CGFloat(argb & 0xff) / 255,
     alpha: CGFloat(argb >> 24) / 255
   )
-}
-
-private final class GlassConfirmation: NSObject, UIGestureRecognizerDelegate {
-  private weak var alert: UIAlertController?
-  private var outsideTap: UITapGestureRecognizer?
-  private var pendingResult: FlutterResult?
-
-  func present(
-    from presenter: UIViewController, arguments: [String: Any], result: @escaping FlutterResult
-  ) {
-    guard pendingResult == nil else {
-      result(false)
-      return
-    }
-    guard presenter.viewIfLoaded?.window != nil, presenter.presentedViewController == nil,
-          let title = arguments["title"] as? String,
-          let message = arguments["message"] as? String,
-          let cancelLabel = arguments["cancelLabel"] as? String,
-          let confirmLabel = arguments["confirmLabel"] as? String else {
-      result(nil)
-      return
-    }
-    let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-    alert.overrideUserInterfaceStyle = arguments["dark"] as? Bool == true ? .dark : .light
-    if let tint = arguments["tint"] as? NSNumber {
-      alert.view.tintColor = glassColor(tint.uint32Value)
-    }
-    alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { [weak self] _ in
-      self?.finish(false)
-    })
-    let destructive = arguments["destructive"] as? Bool == true
-    let style: UIAlertAction.Style = destructive ? .destructive : .default
-    let confirm = UIAlertAction(title: confirmLabel, style: style) { [weak self] _ in
-      self?.finish(true)
-    }
-    alert.addAction(confirm)
-    if !destructive {
-      alert.preferredAction = confirm
-    }
-    self.alert = alert
-    pendingResult = result
-    presenter.present(alert, animated: true) { [weak self, weak alert] in
-      guard let self, let container = alert?.presentationController?.containerView else { return }
-      let tap = UITapGestureRecognizer(target: self, action: #selector(self.cancelFromOutside))
-      tap.delegate = self
-      container.addGestureRecognizer(tap)
-      self.outsideTap = tap
-    }
-  }
-
-  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-    guard let view = alert?.view else { return false }
-    return !view.bounds.contains(touch.location(in: view))
-  }
-
-  @objc private func cancelFromOutside() {
-    alert?.dismiss(animated: true) { [weak self] in self?.finish(false) }
-  }
-
-  private func finish(_ confirmed: Bool) {
-    if let outsideTap { outsideTap.view?.removeGestureRecognizer(outsideTap) }
-    outsideTap = nil
-    alert = nil
-    let result = pendingResult
-    pendingResult = nil
-    result?(confirmed)
-  }
 }
 
 @available(iOS 26.0, *)
